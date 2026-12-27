@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Node
+node_modules/
+dist/
+build/
+
+# Go
+*.test
+*.out
+bin/
+
+# Local runtime / data
+downloads/
+out/
+tmp/
+.cache/
+.env
+.env.*
+cookies.txt
+*.cookies
+*.pem
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Reference checkouts (read-only upstream copies, not vendored in git)
+reference/

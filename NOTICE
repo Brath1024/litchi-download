@@ -1,0 +1,14 @@
+litchi-download
+Copyright (c) 2026 荔枝宇宙 / Brath
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Upstream projects this work is based on / references:
+
+- yt-dlp (https://github.com/yt-dlp/yt-dlp)
+  Released under The Unlicense (public domain).
+
+- res-downloader (https://github.com/putyy/res-downloader)
+  Copyright (c) putyy, licensed under Apache License 2.0.
+
+If code is copied or adapted from an upstream project, the original copyright
+notice and license apply; changes should be noted in file headers and commit messages.
