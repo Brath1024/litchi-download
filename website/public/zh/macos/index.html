@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>macOS 安装与发布状态 — litchi-download 文档</title>
+<meta name="description" content="已发布的 litchi-download v0.5.0 unsigned/unnotarized macOS arm64 .pkg 技术预览说明；v0.5.1 DMG 尚未发布；系统可能阻止运行，不提供 Gatekeeper 绕过指引。">
+<link rel="canonical" href="https://litchi-download.litchiuniverse.com/zh/macos/">
+<link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/macos/">
+<link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/macos/">
+<link rel="alternate" hreflang="x-default" href="https://litchi-download.litchiuniverse.com/zh/macos/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="litchi-download">
+<meta property="og:title" content="macOS 安装与发布状态 — litchi-download 文档">
+<meta property="og:description" content="已发布的 litchi-download v0.5.0 unsigned/unnotarized macOS arm64 .pkg 技术预览说明；v0.5.1 DMG 尚未发布；系统可能阻止运行，不提供 Gatekeeper 绕过指引。">
+<meta property="og:url" content="https://litchi-download.litchiuniverse.com/zh/macos/">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#08090c">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/favicon.svg">
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/site.js" defer></script>
+</head>
+<body class="is-doc">
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="ambient" aria-hidden="true">
+  <span class="ambient-a"></span>
+  <span class="ambient-b"></span>
+  <span class="ambient-c"></span>
+</div>
+<header class="nav-wrap">
+  <nav class="nav" aria-label="主导航">
+    <a class="brand" href="/zh/" aria-label="litchi-download">
+      <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+      <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+    </a>
+    <div class="nav-links">
+<a href="/zh/start/">快速开始</a>
+      <a href="/zh/architecture/">架构</a>
+      <a href="/zh/mcp/">Agent 接入</a>
+      <a href="/zh/platforms/">平台矩阵</a>
+    </div>
+    <div class="nav-actions">
+      <a class="lang-switch" href="/en/macos/" hreflang="en" lang="en">English</a>
+      <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
+      <a class="nav-cta" href="/zh/start/">开始使用</a>
+      <button class="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="mobile-menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </nav>
+  <div class="mobile-menu" id="mobile-menu" hidden>
+<a href="/zh/start/">快速开始</a>
+    <a href="/zh/macos/" aria-current="page">macOS 安装</a>
+    <a href="/zh/mcp/">MCP 快速入门</a>
+    <a href="/zh/architecture/">架构总览</a>
+    <a href="/zh/platforms/">平台实测矩阵</a>
+    <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
+  </div>
+</header>
+<main id="main">
+<div class="doc-shell">
+  <aside class="docs-sidebar" id="docs-sidebar" aria-label="文档导航">
+    <div class="docs-sidebar-head">
+      <p class="sidebar-label">文档目录</p>
+      <button class="docs-sidebar-close" type="button" data-docs-close aria-label="关闭目录">×</button>
+    </div>
+    <button class="sidebar-search" type="button" data-search-open>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m10.2 10.2 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span>搜索文档</span>
+      <kbd>⌘K</kbd>
+    </button>
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">开始使用</p>
+      <nav class="docs-nav" aria-label="开始使用">
+        <a href="/zh/start/">快速开始</a>
+        <a href="/zh/macos/" aria-current="page">macOS 安装</a>
+        <a href="/zh/mcp/">MCP 快速入门</a>
+      </nav>
+    </div>
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">参考</p>
+      <nav class="docs-nav" aria-label="参考">
+        <a href="/zh/architecture/">架构总览</a>
+        <a href="/zh/platforms/">平台实测矩阵</a>
+      </nav>
+    </div>
+    <div class="docs-sidebar-foot">技术预览 · 状态核对 2026-12-28<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+  </aside>
+  <div class="docs-content">
+    <div class="docs-mobile-bar">
+      <button class="docs-menu-btn" type="button" data-docs-toggle aria-expanded="false" aria-controls="docs-sidebar">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>目录</span>
+      </button>
+      <button class="search-trigger" type="button" data-search-open>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m10.2 10.2 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>搜索文档</span>
+      </button>
+    </div>
+    <article class="doc-sheet">
+      <details class="toc-mobile">
+        <summary>本页目录</summary>
+        <ul class="toc-list"><li><a href="#s1">已发布产物（v0.5.0）</a></li><li><a href="#s2">未发布 / 不要当作已发布</a></li><li><a href="#s3">使用边界与未验证项</a></li><li><a href="#s4">从源码了解与构建</a></li></ul>
+      </details>
+      <nav class="breadcrumbs" aria-label="面包屑">
+      <ol>
+        <li><a href="/zh/">首页</a></li>
+        <li><a href="/zh/start/">文档</a></li>
+        <li aria-current="page">macOS 安装</li>
+      </ol>
+      <span class="doc-updated">更新于 2026-12-28</span>
+    </nav>
+      <section class="hero">
+  <p class="eyebrow">macOS · Apple Silicon</p>
+  <h1>macOS 安装与发布状态</h1>
+  <p class="lead">litchi-download 目前只面向 macOS arm64 发布<strong>未签名、未公证</strong>的技术预览安装包。请以下方实际发布状态为准，不要把尚未发布的产物当作可用安装包。</p>
+</section>
+
+<div class="callout ok">
+  <p><strong>当前已发布：v0.5.0 GitHub prerelease</strong>（2026-12-28 核对）。附件为 unsigned/unnotarized macOS arm64 <code>.pkg</code>，系统可能阻止运行。下载与说明见 <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">Releases · v0.5.0</a>。</p>
+</div>
+
+<section>
+<h2 id="s1">已发布产物（v0.5.0）<a class="heading-anchor" href="#s1" aria-label="链接到本节">#</a></h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>项目</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>发布类型</td><td>GitHub prerelease（技术预览，非正式稳定版）</td></tr>
+<tr><td>文件名</td><td><code>litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg</code></td></tr>
+<tr><td>大小</td><td>14,919,198 bytes</td></tr>
+<tr><td>SHA-256</td><td><code>15c1f6397bfa083e1dcc237536a4a5b5929f95f3a76ed2ff65e7a34cada123aa</code></td></tr>
+<tr><td>校验文件</td><td>Release 附件 <code>SHA256SUMS.txt</code></td></tr>
+<tr><td>平台</td><td>仅 macOS arm64（Apple Silicon）；未提供 x86_64 / universal / Windows / Linux 安装包</td></tr>
+<tr><td>签名 / 公证</td><td><span class="pill warn">unsigned / unnotarized</span> 系统可能阻止运行；Gatekeeper 会拒绝未签名包</td></tr>
+</tbody>
+</table>
+</div>
+<p>发布页还包含随包许可与源码获取指引（项目 Apache-2.0、CPython PSF-2.0、yt-dlp Unlicense 等）。</p>
+</section>
+
+<section>
+<h2 id="s2">未发布 / 不要当作已发布<a class="heading-anchor" href="#s2" aria-label="链接到本节">#</a></h2>
+<div class="callout warn">
+  <p><strong>v0.5.1 DMG 尚未发布。</strong>该产物只在仓库内完成本机无凭据验证（只读挂载/解包 + 隐藏原生 WKWebView 验收），截至 2026-12-28 <strong>没有 v0.5.1 GitHub Release，也没有公开下载链接</strong>。在正式发布前请继续使用上面已发布的 v0.5.0 prerelease，或从源码构建。</p>
+</div>
+<p>已发布 v0.5.0 保留不覆盖；后续版本的 DMG 必须经过合并、tag、CI 构建与哈希/许可复核后再以 GitHub prerelease 发布。</p>
+</section>
+
+<section>
+<h2 id="s3">使用边界与未验证项<a class="heading-anchor" href="#s3" aria-label="链接到本节">#</a></h2>
+<ul class="list">
+  <li><strong>unsigned / unnotarized</strong>：不提供任何绕过 Gatekeeper 的指引，也不建议修改系统安全设置；安装包可能被系统阻止，请仅在你明确信任来源并自行评估风险时使用。</li>
+  <li><strong>桌面端已验证范围</strong>：无头构建/测试、隐藏窗口原生 WKWebView 真实 IPC 验证（首启健康、解析、本机合成媒体下载与取消、错误路径、10k 队列）。</li>
+  <li><strong>桌面端未验证</strong>：可见前台窗口、真实 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU、服务端完全停滞时的协作取消；未做真实双击安装/可见首次启动；未捆绑 ffmpeg；无 <code>.icns</code> 图标；无自动更新。</li>
+  <li><strong>能力边界</strong>：真实第三方平台 extractor / 下载尚未实测；不承诺全平台覆盖、原画/无损、无水印或任何受保护内容绕过。</li>
+  <li><strong>许可与安全</strong>：仅用于合法、获授权的内容与技术研究；仓库不含任何账号、Cookie 或密钥。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s4">从源码了解与构建<a class="heading-anchor" href="#s4" aria-label="链接到本节">#</a></h2>
+<p>开发者的隔离工具链安装、无头构建/测试、手动运行步骤与完整未测项见 <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a>；签名/公证策略与发布闸门见 <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/macos-release-signing.md">docs/macos-release-signing.md</a>。源代码与问题反馈在 <a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a>。</p>
+</section>
+      <nav class="page-nav" aria-label="文档翻页">
+      <a class="page-nav-link prev" href="/zh/start/"><span>← 上一页</span><strong>快速开始</strong></a>
+      <a class="page-nav-link next" href="/zh/mcp/"><span>下一页 →</span><strong>MCP 快速入门</strong></a>
+    </nav>
+    </article>
+  </div>
+  <aside class="docs-toc" aria-label="本页目录">
+    <p class="toc-title">本页目录</p><ul class="toc-list"><li><a href="#s1">已发布产物（v0.5.0）</a></li><li><a href="#s2">未发布 / 不要当作已发布</a></li><li><a href="#s3">使用边界与未验证项</a></li><li><a href="#s4">从源码了解与构建</a></li></ul>
+  </aside>
+</div>
+<div class="docs-scrim" data-docs-scrim hidden></div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="/zh/" aria-label="litchi-download">
+        <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+        <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+      </a>
+      <p>面向合法、获授权内容工作流的开源技术参考实现。Python 统一核心，薄适配器，默认收紧。</p>
+    </div>
+    <div class="footer-col">
+      <h4>文档</h4>
+      <a href="/zh/start/">快速开始</a>
+      <a href="/zh/macos/">macOS 安装</a>
+      <a href="/zh/mcp/">MCP 快速入门</a>
+    </div>
+    <div class="footer-col">
+      <h4>参考</h4>
+      <a href="/zh/architecture/">架构总览</a>
+      <a href="/zh/platforms/">平台实测矩阵</a>
+      <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
+    </div>
+    <div class="footer-col">
+      <h4>项目</h4>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
+      <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">安全策略</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>© 2026 litchi-download · Apache-2.0</span>
+    <span class="footer-legal">仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。</span>
+  </div>
+</footer>
+<dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">
+  <div class="search-head">
+    <h2 id="search-title">搜索文档</h2>
+    <button class="search-close" type="button" data-search-close aria-label="关闭搜索">Esc</button>
+  </div>
+  <form class="search-form" role="search">
+    <label class="sr-only" for="search-input">搜索文档</label>
+    <input class="search-input" id="search-input" type="search" placeholder="搜索页面、标题或关键词…" autocomplete="off" spellcheck="false">
+  </form>
+  <div class="search-results" id="search-results" aria-live="polite"></div>
+</dialog>
+</body>
+</html>

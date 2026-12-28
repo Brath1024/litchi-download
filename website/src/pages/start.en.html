@@ -1,0 +1,93 @@
+<!--
+title: Quick start — litchi-download Docs
+description: Start litchi-download with local synthetic media: install the Python core and yt-dlp, run CLI and stdio MCP, run 60 local tests, and review network boundaries.
+-->
+<section class="hero">
+  <p class="eyebrow">QUICK START · START HERE</p>
+  <h1>Quick start</h1>
+  <p class="lead">Run one complete path with local synthetic media: install the Python core and the pinned yt-dlp version, resolve and download a 1-second self-made clip through the CLI, then connect stdio MCP if needed. <strong>Every step below uses only local loopback fixtures and synthetic media — no third-party site is contacted.</strong></p>
+  <p class="actions">
+    <a class="button primary" href="/en/macos/">macOS install</a>
+    <a class="button" href="/en/mcp/">MCP quick start</a>
+    <a class="button" href="/en/architecture/">Architecture</a>
+  </p>
+</section>
+
+<div class="callout warn">
+  <p><strong>For lawful, authorized content and technical research only.</strong> Respect target-platform terms, robots rules, and copyright law; never bypass DRM, paywalls, CAPTCHAs, risk controls, or access controls. The repository contains no accounts, cookies, or secrets.</p>
+</div>
+
+<section>
+<h2>Prerequisites</h2>
+<ul class="list">
+  <li>Python ≥ 3.11 (the project manages CPython 3.12 with uv) and <code>uv</code>;</li>
+  <li><code>ffmpeg</code> / <code>ffprobe</code> (media merging and synthetic test media);</li>
+  <li>Go ≥ 1.22 (optional, only to build the loopback capture service).</li>
+</ul>
+<p>Run the commands below from the repository root: <a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a>.</p>
+</section>
+
+<section>
+<h2>1. Install the Python core</h2>
+<pre><code>cd core
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python 'yt-dlp==2026.12.12'
+
+PYTHONPATH=src .venv/bin/python -m litchi_download version
+PYTHONPATH=src .venv/bin/python -m litchi_download health
+PYTHONPATH=src .venv/bin/python -m litchi_download platforms --json</code></pre>
+<p><code>platforms --json</code> reads the 15-platform registry and compliance probe snapshot offline; <strong>it is not proof of availability or coverage</strong>.</p>
+</section>
+
+<section>
+<h2>2. Synthetic media quickstart (local only)</h2>
+<p>Generate a 1-second clip with ffmpeg, serve it over <code>127.0.0.1</code> loopback HTTP, then resolve and download it with the CLI. No third-party site is contacted.</p>
+<pre><code>DEMO="$(mktemp -d)"
+mkdir -p "$DEMO/out"
+ffmpeg -hide_banner -loglevel error -y \
+  -f lavfi -i "testsrc=size=320x240:rate=15:duration=1" \
+  -f lavfi -i "sine=frequency=440:duration=1" \
+  -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$DEMO/clip.mp4"
+python3 -m http.server 18765 --bind 127.0.0.1 --directory "$DEMO" >/dev/null 2>&1 &
+SERVER_PID=$!
+sleep 0.5
+cd core
+PYTHONPATH=src .venv/bin/python -m litchi_download resolve http://127.0.0.1:18765/clip.mp4
+PYTHONPATH=src .venv/bin/python -m litchi_download download http://127.0.0.1:18765/clip.mp4 --output "$DEMO/out"
+cd ..
+kill "$SERVER_PID"
+ls "$DEMO/out"</code></pre>
+<p>The output directory contains the media file plus <code>manifest.json</code> with sizes and SHA-256 checksums, matching <code>contracts/manifest.schema.json</code>. If port <code>18765</code> is busy, pick another local port.</p>
+</section>
+
+<section>
+<h2>3. Connect stdio MCP</h2>
+<p>An MCP client explicitly launches <code>python -m litchi_download mcp</code>, exposing 11 fixed tools over stdio JSON-RPC 2.0 with no network listener.</p>
+<pre><code>cd &lt;repo&gt;
+PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
+  --output-dir /absolute/path/to/downloads
+
+# Only for trusted local tests / desktop flows that need URL network tools:
+#   --allow-network</code></pre>
+<p>URL resolve, formats, and download return <code>network_disabled</code> by default; only a trusted local / desktop flow that passes <code>--allow-network</code> enables them. <a href="/en/mcp/">See the 11 tools and Claude Code / Codex / Cursor setup →</a></p>
+</section>
+
+<section>
+<h2>4. Run local regression tests</h2>
+<pre><code>cd capture
+test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./... && go build -o bin/litchi-capture ./cmd/litchi-capture
+
+cd ../core
+LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin/python -m unittest discover -s tests</code></pre>
+<p>The Python core covers 60 local loopback / defensive regression tests. The Go capture service is disabled by default and only targets an explicitly configured local loopback HTTP test upstream.</p>
+</section>
+
+<section>
+<h2>Next steps</h2>
+<ul class="list">
+  <li><a href="/en/macos/">macOS install &amp; release status</a> — published v0.5.0 prerelease, checksums, and unpublished items.</li>
+  <li><a href="/en/mcp/">MCP quick start</a> — 11 tools, default security boundaries, and client configuration.</li>
+  <li><a href="/en/architecture/">Architecture overview</a> — layers, entry-point matrix, shared contracts, and the desktop shell.</li>
+  <li><a href="/en/platforms/">Platform test matrix</a> — 15-platform read-only registry and compliance probe snapshot.</li>
+</ul>
+</section>

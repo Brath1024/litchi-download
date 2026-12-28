@@ -1,0 +1,116 @@
+<!--
+title: 平台实测矩阵 — litchi-download 文档
+description: litchi-download 的 15 平台覆盖矩阵：yt-dlp 2026.12.12 只读登记与 2026-12-27 合规元数据探测快照（found 6 / missing 4 / skipped_robots 5）。未运行任何真实平台 extractor，不等同平台可用或覆盖。
+-->
+<section class="hero">
+  <p class="eyebrow">平台矩阵 · 合规探测快照</p>
+  <h1>平台实测矩阵</h1>
+  <p class="lead">下表来自 yt-dlp <code>2026.12.12</code> 的只读支持度登记与 <strong>2026-12-27（UTC）</strong>的一次性合规元数据探测。<strong>登记为 supported 不等于平台可用或已覆盖</strong>；项目没有运行任何真实平台 extractor，也没有下载任何第三方媒体。</p>
+</section>
+
+<div class="callout warn">
+  <p><strong>汇总（15 个平台）：</strong><code>metadata_found</code> 6（youku、iqiyi、tencent、tiktok、vimeo、twitch）；<code>metadata_missing</code> 4（bilibili、xigua、douyin、youtube）；<code>skipped_robots</code> 5（xiaohongshu、weibo、kuaishou、x、instagram）；<code>blocked</code> / <code>http_error</code> / <code>error</code> / <code>untested</code> 均为 0。</p>
+</div>
+
+<section>
+<h2>15 平台登记与探测结果</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>平台</th><th>区域</th><th>yt-dlp 登记</th><th>合规探测结果</th><th>说明 / 边界</th></tr></thead>
+<tbody>
+<tr>
+  <td>B 站 <code>bilibili</code></td><td>cn</td><td>supported</td><td><code>metadata_missing</code></td>
+  <td>公开视频页 200 / 51,037 B，匿名静态 HTML 未解析到标题或 OpenGraph；<code>b23.tv</code> 短链需先解析；未运行 extractor。</td>
+</tr>
+<tr>
+  <td>小红书 <code>xiaohongshu</code></td><td>cn</td><td>supported</td><td><code>skipped_robots</code></td>
+  <td>robots.txt 对 <code>*</code> 为 <code>Disallow: /</code>，未请求页面；仅匹配 <code>/explore/&lt;id&gt;</code> 与 <code>/discovery/item/&lt;id&gt;</code>；<code>xhslink.com</code> 短链需先解析。</td>
+</tr>
+<tr>
+  <td>微博 <code>weibo</code></td><td>cn</td><td>supported</td><td><code>skipped_robots</code></td>
+  <td>robots 拒绝，未请求页面；登录态 / 风控内容不在范围。</td>
+</tr>
+<tr>
+  <td>西瓜视频 <code>xigua</code></td><td>cn</td><td>supported</td><td><code>metadata_missing</code></td>
+  <td>首页探测 200 / 7,765 B，未解析到静态标题或 OpenGraph；登录 / 会员内容不在范围。</td>
+</tr>
+<tr>
+  <td>优酷 <code>youku</code></td><td>cn</td><td>supported</td><td><code>metadata_found</code></td>
+  <td>首页重定向后读取 512 KiB 触顶截断，解析到标题、description 与 og；会员 / 付费内容不在范围。</td>
+</tr>
+<tr>
+  <td>爱奇艺 <code>iqiyi</code></td><td>cn</td><td>supported</td><td><code>metadata_found</code></td>
+  <td>首页 9,122 B，解析到标题、description 与 1 段 JSON-LD；含 iq.com 国际版，部分内容需 VIP 登录。</td>
+</tr>
+<tr>
+  <td>腾讯视频 <code>tencent</code></td><td>cn</td><td>supported</td><td><code>metadata_found</code></td>
+  <td><code>v.qq.com</code> 141,898 B，解析到 og / twitter / description / JSON-LD；VIP 内容不在范围。</td>
+</tr>
+<tr>
+  <td>抖音 <code>douyin</code></td><td>cn</td><td><strong>partial</strong></td><td><code>metadata_missing</code></td>
+  <td>上游仅匹配 <code>douyin.com/video/&lt;id&gt;</code>；不支持短链、图文 note、用户主页批量。公开页 200 / 72,914 B 未解析到静态元数据；P2 增加离线 fixture 级分享文本/短链规范化插件与安全跳转限制，<strong>未做真实短链在线跳转</strong>；图文 note 返回 <code>unsupported_note</code>，在请求前拒绝；媒体 CDN 直链未提取、未验证。</td>
+</tr>
+<tr>
+  <td>快手 <code>kuaishou</code></td><td>cn</td><td><strong>not_supported</strong></td><td><code>skipped_robots</code></td>
+  <td>yt-dlp <code>2026.12.12</code> 无快手 extractor；robots 拒绝探测；后续方案仅记录、未实现。</td>
+</tr>
+<tr>
+  <td>YouTube <code>youtube</code></td><td>global</td><td>supported</td><td><code>metadata_missing</code></td>
+  <td>读取上限 512 KiB 内未出现静态标题/OpenGraph（已触顶截断），不能据此断言页面无元数据；extractor 未实测。</td>
+</tr>
+<tr>
+  <td>TikTok <code>tiktok</code></td><td>global</td><td>supported</td><td><code>metadata_found</code></td>
+  <td>官方账号页 402,463 B，仅有静态标题，无 OpenGraph/meta；extractor 未实测。</td>
+</tr>
+<tr>
+  <td>X <code>x</code></td><td>global</td><td>supported</td><td><code>skipped_robots</code></td>
+  <td>robots 拒绝，未请求页面；未登录访问常受限，不绕过；extractor 未实测。</td>
+</tr>
+<tr>
+  <td>Instagram <code>instagram</code></td><td>global</td><td>supported</td><td><code>skipped_robots</code></td>
+  <td>robots.txt 声明未经许可禁止自动化数据采集，规则拒绝探测 UA；未请求页面；extractor 未实测。</td>
+</tr>
+<tr>
+  <td>Vimeo <code>vimeo</code></td><td>global</td><td>supported</td><td><code>metadata_found</code></td>
+  <td>已按 crawl-delay 等待 2 秒；13,437 B，解析到标题、og / twitter / description / og:image；extractor 未实测。</td>
+</tr>
+<tr>
+  <td>Twitch <code>twitch</code></td><td>global</td><td>supported</td><td><code>metadata_found</code></td>
+  <td>官方频道页 237,884 B，解析到标题、og / twitter / description / JSON-LD；extractor 未实测。</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>探测方法与合规边界</h2>
+<ol class="list">
+  <li>每个平台先抓取 <code>robots.txt</code>，用探测 UA <code>litchi-download-probe/0.1</code> 调用标准 <code>urllib.robotparser</code> 判定是否允许访问目标 URL。</li>
+  <li>robots 不允许、不可达或返回 401/403 时：<strong>不请求目标页面</strong>，直接记为 <code>skipped_robots</code> / <code>skipped_robots_unreachable</code> 并写明原因。</li>
+  <li>robots 允许时按 <code>Crawl-delay</code> 等待（上限 5 秒），然后只发 <strong>1 次</strong>匿名 HTTPS GET：不带 Cookie、不带登录态、不带 Authorization、不执行 JavaScript、不安装 CA、不修改系统代理。</li>
+  <li>每站最多读取 512 KiB（<code>truncated</code> 标记是否触顶），超时 15 秒，TLS 证书正常校验；只解析静态 HTML 的 <code>&lt;title&gt;</code> 与少量 <code>meta</code>，<strong>不下载任何媒体</strong>。</li>
+</ol>
+<p><code>metadata_found</code> 只表示页面静态 HTML 中存在标题等页面级元数据，<strong>不等于</strong> yt-dlp extractor 可用，也不等于能拿到媒体流。</p>
+</section>
+
+<section>
+<h2>补充阶段：抖音规范化与本机回环采集</h2>
+<ul class="list">
+  <li><strong>抖音（P2）</strong>：<code>normalize</code> 可从分享文本提取受允许域名下的抖音 URL；短链只用匿名 GET 读取 <code>Location</code>（仅 https、仅允许域名、最多 4 跳、拒绝循环与 URL 凭据）；插件 <code>LitchiDouyinShareIE</code> 委派给上游 <code>DouyinIE</code>。真实短链在线跳转、真实分享页、媒体 CDN 直链与图文 note 均未验证或未实现。</li>
+  <li><strong>快手（P2）</strong>：仅有后续方案记录（仅在自有/明确授权环境、用户主动开启，默认关闭，不安装 CA、不修改系统代理、不拦截/解密第三方 TLS）；<strong>未实现任何提取或采集</strong>。</li>
+  <li><strong>本机回环采集（P3）</strong>：Go 服务 <code>litchi-capture</code> 仅面向显式配置的自有回环 HTTP 测试源，验证了受限代理、会话令牌、Host/Origin 校验、限额、资源列表不泄露查询参数、下载 manifest、停止释放等；<strong>不代表第三方平台覆盖</strong>，HTTPS 上游、外部目标、CONNECT、第三方流量、长时压力与异常退出清理未测。</li>
+</ul>
+</section>
+
+<section>
+<h2>明确未测项</h2>
+<ul class="list">
+  <li>15 个平台均<strong>未调用 yt-dlp extractor 实测</strong>；<code>supported</code> / <code>partial</code> / <code>not_supported</code> 只是对锁定版本 <code>2026.12.12</code> 的只读源码核对，平台随时可能改版。</li>
+  <li>抖音短链真实在线跳转未测；抖音规范视频页仅验证到 URL 规范化/识别层，未下载或提取媒体；图文 note 未实现、未探测；快手未实现。</li>
+  <li>内容页覆盖不全：西瓜、优酷、爱奇艺、腾讯视频、抖音只探测了公开首页；小红书、微博、快手、X、Instagram 受 robots 限制未请求页面。</li>
+  <li>robots 是时点快照，站点更新后结果可能失效；每次探测前重新检查，不复用历史放行结论。</li>
+  <li>未绕过任何验证码、付费墙、DRM 或风控；未下载第三方媒体；不承诺全平台覆盖、原画/无损或无水印。</li>
+</ul>
+<p class="muted">完整证据与机器可读数据：<a href="https://github.com/Brath1024/litchi-download/blob/main/docs/platform-coverage.md">docs/platform-coverage.md</a>、<a href="https://github.com/Brath1024/litchi-download/blob/main/core/src/litchi_download/data/platform_probes.json">platform_probes.json</a>。</p>
+</section>

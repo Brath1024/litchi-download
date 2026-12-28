@@ -1,0 +1,56 @@
+<!--
+title: macOS 安装与发布状态 — litchi-download 文档
+description: 已发布的 litchi-download v0.5.0 unsigned/unnotarized macOS arm64 .pkg 技术预览说明；v0.5.1 DMG 尚未发布；系统可能阻止运行，不提供 Gatekeeper 绕过指引。
+-->
+<section class="hero">
+  <p class="eyebrow">macOS · Apple Silicon</p>
+  <h1>macOS 安装与发布状态</h1>
+  <p class="lead">litchi-download 目前只面向 macOS arm64 发布<strong>未签名、未公证</strong>的技术预览安装包。请以下方实际发布状态为准，不要把尚未发布的产物当作可用安装包。</p>
+</section>
+
+<div class="callout ok">
+  <p><strong>当前已发布：v0.5.0 GitHub prerelease</strong>（2026-12-28 核对）。附件为 unsigned/unnotarized macOS arm64 <code>.pkg</code>，系统可能阻止运行。下载与说明见 <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">Releases · v0.5.0</a>。</p>
+</div>
+
+<section>
+<h2>已发布产物（v0.5.0）</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>项目</th><th>内容</th></tr></thead>
+<tbody>
+<tr><td>发布类型</td><td>GitHub prerelease（技术预览，非正式稳定版）</td></tr>
+<tr><td>文件名</td><td><code>litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg</code></td></tr>
+<tr><td>大小</td><td>14,919,198 bytes</td></tr>
+<tr><td>SHA-256</td><td><code>15c1f6397bfa083e1dcc237536a4a5b5929f95f3a76ed2ff65e7a34cada123aa</code></td></tr>
+<tr><td>校验文件</td><td>Release 附件 <code>SHA256SUMS.txt</code></td></tr>
+<tr><td>平台</td><td>仅 macOS arm64（Apple Silicon）；未提供 x86_64 / universal / Windows / Linux 安装包</td></tr>
+<tr><td>签名 / 公证</td><td><span class="pill warn">unsigned / unnotarized</span> 系统可能阻止运行；Gatekeeper 会拒绝未签名包</td></tr>
+</tbody>
+</table>
+</div>
+<p>发布页还包含随包许可与源码获取指引（项目 Apache-2.0、CPython PSF-2.0、yt-dlp Unlicense 等）。</p>
+</section>
+
+<section>
+<h2>未发布 / 不要当作已发布</h2>
+<div class="callout warn">
+  <p><strong>v0.5.1 DMG 尚未发布。</strong>该产物只在仓库内完成本机无凭据验证（只读挂载/解包 + 隐藏原生 WKWebView 验收），截至 2026-12-28 <strong>没有 v0.5.1 GitHub Release，也没有公开下载链接</strong>。在正式发布前请继续使用上面已发布的 v0.5.0 prerelease，或从源码构建。</p>
+</div>
+<p>已发布 v0.5.0 保留不覆盖；后续版本的 DMG 必须经过合并、tag、CI 构建与哈希/许可复核后再以 GitHub prerelease 发布。</p>
+</section>
+
+<section>
+<h2>使用边界与未验证项</h2>
+<ul class="list">
+  <li><strong>unsigned / unnotarized</strong>：不提供任何绕过 Gatekeeper 的指引，也不建议修改系统安全设置；安装包可能被系统阻止，请仅在你明确信任来源并自行评估风险时使用。</li>
+  <li><strong>桌面端已验证范围</strong>：无头构建/测试、隐藏窗口原生 WKWebView 真实 IPC 验证（首启健康、解析、本机合成媒体下载与取消、错误路径、10k 队列）。</li>
+  <li><strong>桌面端未验证</strong>：可见前台窗口、真实 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU、服务端完全停滞时的协作取消；未做真实双击安装/可见首次启动；未捆绑 ffmpeg；无 <code>.icns</code> 图标；无自动更新。</li>
+  <li><strong>能力边界</strong>：真实第三方平台 extractor / 下载尚未实测；不承诺全平台覆盖、原画/无损、无水印或任何受保护内容绕过。</li>
+  <li><strong>许可与安全</strong>：仅用于合法、获授权的内容与技术研究；仓库不含任何账号、Cookie 或密钥。</li>
+</ul>
+</section>
+
+<section>
+<h2>从源码了解与构建</h2>
+<p>开发者的隔离工具链安装、无头构建/测试、手动运行步骤与完整未测项见 <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a>；签名/公证策略与发布闸门见 <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/macos-release-signing.md">docs/macos-release-signing.md</a>。源代码与问题反馈在 <a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a>。</p>
+</section>

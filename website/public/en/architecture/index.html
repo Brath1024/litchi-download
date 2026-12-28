@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Architecture overview — litchi-download Docs</title>
+<meta name="description" content="litchi-download architecture: layered structure, entry-point matrix, shared JSON contracts, security model, and the Tauri 2 + Rust/WASM desktop shell.">
+<link rel="canonical" href="https://litchi-download.litchiuniverse.com/en/architecture/">
+<link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/architecture/">
+<link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/architecture/">
+<link rel="alternate" hreflang="x-default" href="https://litchi-download.litchiuniverse.com/zh/architecture/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="litchi-download">
+<meta property="og:title" content="Architecture overview — litchi-download Docs">
+<meta property="og:description" content="litchi-download architecture: layered structure, entry-point matrix, shared JSON contracts, security model, and the Tauri 2 + Rust/WASM desktop shell.">
+<meta property="og:url" content="https://litchi-download.litchiuniverse.com/en/architecture/">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#08090c">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/favicon.svg">
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/site.js" defer></script>
+</head>
+<body class="is-doc">
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="ambient" aria-hidden="true">
+  <span class="ambient-a"></span>
+  <span class="ambient-b"></span>
+  <span class="ambient-c"></span>
+</div>
+<header class="nav-wrap">
+  <nav class="nav" aria-label="Main navigation">
+    <a class="brand" href="/en/" aria-label="litchi-download">
+      <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+      <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+    </a>
+    <div class="nav-links">
+<a href="/en/start/">Quick start</a>
+      <a href="/en/architecture/" aria-current="page">Architecture</a>
+      <a href="/en/mcp/">Agent</a>
+      <a href="/en/platforms/">Platform matrix</a>
+    </div>
+    <div class="nav-actions">
+      <a class="lang-switch" href="/zh/architecture/" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+      <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
+      <a class="nav-cta" href="/en/start/">Get started</a>
+      <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </nav>
+  <div class="mobile-menu" id="mobile-menu" hidden>
+<a href="/en/start/">Quick start</a>
+    <a href="/en/macos/">macOS install</a>
+    <a href="/en/mcp/">MCP quick start</a>
+    <a href="/en/architecture/" aria-current="page">Architecture</a>
+    <a href="/en/platforms/">Platform matrix</a>
+    <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
+  </div>
+</header>
+<main id="main">
+<div class="doc-shell">
+  <aside class="docs-sidebar" id="docs-sidebar" aria-label="Docs navigation">
+    <div class="docs-sidebar-head">
+      <p class="sidebar-label">DOCS INDEX</p>
+      <button class="docs-sidebar-close" type="button" data-docs-close aria-label="Close docs navigation">×</button>
+    </div>
+    <button class="sidebar-search" type="button" data-search-open>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m10.2 10.2 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span>Search docs</span>
+      <kbd>⌘K</kbd>
+    </button>
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">GET STARTED</p>
+      <nav class="docs-nav" aria-label="GET STARTED">
+        <a href="/en/start/">Quick start</a>
+        <a href="/en/macos/">macOS install</a>
+        <a href="/en/mcp/">MCP quick start</a>
+      </nav>
+    </div>
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">REFERENCE</p>
+      <nav class="docs-nav" aria-label="REFERENCE">
+        <a href="/en/architecture/" aria-current="page">Architecture</a>
+        <a href="/en/platforms/">Platform matrix</a>
+      </nav>
+    </div>
+    <div class="docs-sidebar-foot">Technical preview · status checked 2026-12-28<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+  </aside>
+  <div class="docs-content">
+    <div class="docs-mobile-bar">
+      <button class="docs-menu-btn" type="button" data-docs-toggle aria-expanded="false" aria-controls="docs-sidebar">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>Contents</span>
+      </button>
+      <button class="search-trigger" type="button" data-search-open>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m10.2 10.2 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>Search docs</span>
+      </button>
+    </div>
+    <article class="doc-sheet">
+      <details class="toc-mobile">
+        <summary>On this page</summary>
+        <ul class="toc-list"><li><a href="#s1">Design principles</a></li><li><a href="#s2">Layered structure</a></li><li><a href="#s3">Entry-point matrix</a></li><li><a href="#s4">Shared contracts and state</a></li><li><a href="#s5">Security model</a></li><li><a href="#s6">Same-stack desktop</a></li><li><a href="#s7">Further reading</a></li></ul>
+      </details>
+      <nav class="breadcrumbs" aria-label="Breadcrumbs">
+      <ol>
+        <li><a href="/en/">Home</a></li>
+        <li><a href="/en/start/">Docs</a></li>
+        <li aria-current="page">Architecture</li>
+      </ol>
+      <span class="doc-updated">Updated 2026-12-28</span>
+    </nav>
+      <section class="hero">
+  <p class="eyebrow">ARCHITECTURE · SYSTEM MAP</p>
+  <h1>Architecture overview</h1>
+  <p class="lead">One Python core reused upward by CLI, stdio MCP, loopback-only REST/OpenAPI, the desktop shell, and AIHOT push. Downward it depends only on the pinned <code>yt-dlp==2026.12.12</code> external dependency (no source copied) and a disabled-by-default local loopback capture service.</p>
+</section>
+
+<div class="callout">
+  <p><strong>One-line principle:</strong> every entry point reuses the same core operations without duplicating business logic; the desktop shell calls only the fixed loopback core; capture runs only against an explicitly authorized loopback upstream; AIHOT is an optional standalone push client and never modifies AIHOT.</p>
+</div>
+
+<section>
+<h2 id="s1">Design principles<a class="heading-anchor" href="#s1" aria-label="Link to this section">#</a></h2>
+<ul class="list">
+  <li><strong>One core, thin adapters:</strong> CLI, stdio MCP (11 fixed tools), loopback-only REST + OpenAPI (11 routes), and the desktop shell call the same Python core operations and shared JSON contracts.</li>
+  <li><strong>Strict by default:</strong> REST is off by default and binds <code>127.0.0.1</code> only; MCP / REST URL resolve, formats, and download return <code>network_disabled</code> unless the operator passes <code>--allow-network</code>; MCP <code>push_to_aihot</code> is dry-run only.</li>
+  <li><strong>Honest boundaries:</strong> the project does not promise “full platform coverage”, “original / lossless quality”, “watermark removal”, or any protected-content bypass; no third-party platform extractor has been run.</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s2">Layered structure<a class="heading-anchor" href="#s2" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Layer</th><th>Components</th><th>Responsibility &amp; boundaries</th></tr></thead>
+<tbody>
+<tr>
+  <td><strong>Entry layer</strong></td>
+  <td>CLI · stdio MCP · loopback REST + OpenAPI · desktop · AIHOT push</td>
+  <td>Thin human and agent entry points; all reuse the same core operations and contracts without duplicating business logic.</td>
+</tr>
+<tr>
+  <td><strong>Core layer</strong></td>
+  <td>Unified Python core (<code>core/</code>); external dependency <code>yt-dlp==2026.12.12</code></td>
+  <td>Resolve / formats / download / jobs / cancel / platform matrix / capture control / AIHOT push / health. State is user-isolated (<code>0700</code> / <code>0600</code>, atomic writes, exclusive queue lock).</td>
+</tr>
+<tr>
+  <td><strong>Capture layer</strong></td>
+  <td>Go loopback capture service (<code>capture/</code>, disabled by default)</td>
+  <td>Starts only with explicit <code>--enable</code> + an explicit loopback <code>http://</code> upstream + a session token. The data plane is a fixed-upstream restricted reverse proxy with token and Host / Origin checks. No CA install, no TLS interception/decryption, no system proxy changes, no third-party traffic capture.</td>
+</tr>
+<tr>
+  <td><strong>Contract layer</strong></td>
+  <td><code>contracts/task.schema.json</code> · <code>metadata.schema.json</code> · <code>manifest.schema.json</code> · <code>openapi.json</code></td>
+  <td>OpenAPI 3.1 and shared JSON Schemas used by the Python core, Go capture service, and Rust desktop UI.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="muted">Full design notes and phase status: <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>.</p>
+</section>
+
+<section>
+<h2 id="s3">Entry-point matrix<a class="heading-anchor" href="#s3" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Entry</th><th>Transport / auth</th><th>Default state</th><th>Boundaries</th></tr></thead>
+<tbody>
+<tr>
+  <td><strong>CLI</strong></td>
+  <td>Local process command line</td>
+  <td>Explicit start</td>
+  <td>Direct invocation is kept and can access <code>http</code>/<code>https</code>; use only for lawful, authorized content and technical research.</td>
+</tr>
+<tr>
+  <td><strong>stdio MCP</strong></td>
+  <td>stdio JSON-RPC 2.0, launched explicitly by an MCP client</td>
+  <td>No network listener</td>
+  <td>11 fixed tools, all input schemas <code>additionalProperties: false</code>; URL network tools default to <code>network_disabled</code> (enabled by explicit <code>--allow-network</code>); <code>push_to_aihot</code> is dry-run only; <code>sniff_start</code> takes no arguments and only uses the operator-configured <code>LITCHI_CAPTURE_UPSTREAM</code>.</td>
+</tr>
+<tr>
+  <td><strong>REST + OpenAPI</strong></td>
+  <td><code>127.0.0.1</code> only; Bearer auth on every route with <code>LITCHI_REST_TOKEN</code> of at least 32 non-whitespace characters</td>
+  <td>Off by default; requires <code>--enable --port</code></td>
+  <td>11 routes; checks <code>Host</code> and <code>Origin</code>; POST needs <code>application/json</code> and a 64 KiB body limit; <code>/v1/resolve</code>, <code>/v1/formats</code>, <code>/v1/downloads</code> return 403 <code>network_disabled</code> by default; contract in <code>contracts/openapi.json</code> and <code>GET /openapi.json</code>.</td>
+</tr>
+<tr>
+  <td><strong>Desktop</strong></td>
+  <td>Tauri 2 shell + Rust/WASM page; 5 typed IPC commands</td>
+  <td>Explicit open</td>
+  <td>Calls only the fixed loopback core; no shell / fs / http / opener plugins; strict CSP; <code>LITCHI_REST_TOKEN</code> stays in the host process. Hidden-window native WKWebView real IPC is verified; visible foreground window and long-run stability are untested.</td>
+</tr>
+<tr>
+  <td><strong>AIHOT push</strong></td>
+  <td>Optional standalone client; destination and token come only from local environment variables</td>
+  <td>Dry-run by default; <code>--send</code> to send</td>
+  <td>MCP <code>push_to_aihot</code> is dry-run only; does not modify AIHOT; no write request to a real AIHOT instance has been made.</td>
+</tr>
+<tr>
+  <td><strong>Go loopback capture</strong></td>
+  <td><code>127.0.0.1</code> only; restricted reverse proxy + session token + Host / Origin checks</td>
+  <td>Disabled by default; requires <code>--enable</code> and an explicit loopback upstream</td>
+  <td>Only for local loopback plaintext <code>http://</code> test sources; HTTPS upstreams, external targets, CONNECT, third-party traffic, and long-run stress are untested.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2 id="s4">Shared contracts and state<a class="heading-anchor" href="#s4" aria-label="Link to this section">#</a></h2>
+<ul class="list">
+  <li><strong>Task contract</strong> (<code>contracts/task.schema.json</code>): <code>kind</code> is <code>metadata</code> / <code>capture</code> / <code>push</code> / <code>download</code>; <code>status</code> is <code>queued</code> / <code>running</code> / <code>paused</code> / <code>succeeded</code> / <code>failed</code> / <code>canceled</code>; <code>progress</code> ranges 0–1.</li>
+  <li><strong>Download manifest</strong> (<code>contracts/manifest.schema.json</code>): <code>schemaVersion=1.0</code>, written as <code>manifest.json</code> beside downloads; includes source metadata, output directory, files (size and SHA-256), engine (<code>yt-dlp</code> or <code>litchi-capture</code>), and ffmpeg merge info.</li>
+  <li><strong>Metadata and OpenAPI:</strong> <code>contracts/metadata.schema.json</code> normalizes resolve output; <code>contracts/openapi.json</code> is OpenAPI 3.1 with 11 routes.</li>
+  <li><strong>Local state:</strong> state directories are user-isolated with directory mode <code>0700</code>, file mode <code>0600</code>, and atomic writes; symlinks, non-owned directories, and relative paths are rejected; the AIHOT queue uses an exclusive file lock against concurrent writers.</li>
+  <li><strong>Log boundaries:</strong> tokens, query parameters, request headers, and request bodies are not logged.</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s5">Security model<a class="heading-anchor" href="#s5" aria-label="Link to this section">#</a></h2>
+<ul class="list">
+  <li><strong>No gateway:</strong> no CA installation, no TLS interception / decryption, no system proxy changes, no third-party traffic capture; no accounts, cookies, or secrets bundled.</li>
+  <li><strong>Loopback only:</strong> MCP has no network listener; REST is off by default and binds only <code>127.0.0.1</code>; capture binds only <code>127.0.0.1</code>.</li>
+  <li><strong>Minimal surface:</strong> the download output root is fixed by service startup arguments / environment variables; interfaces accept no arbitrary commands, file paths, or capture upstreams; <code>sniff_start</code> reads only <code>LITCHI_CAPTURE_UPSTREAM</code>.</li>
+  <li><strong>Risk after explicit opt-in:</strong> with <code>--allow-network</code>, yt-dlp can still reach arbitrary <code>http</code>/<code>https</code> targets; the switch is for trusted local / desktop flows, not a sandbox. A compromised local process under the same account is outside the token protection model.</li>
+</ul>
+<p class="muted">Full security model and vulnerability reporting: <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+</section>
+
+<section>
+<h2 id="s6">Same-stack desktop<a class="heading-anchor" href="#s6" aria-label="Link to this section">#</a></h2>
+<p>The desktop app lives in <code>desktop/</code>: a Tauri 2 shell plus a page written in Rust and compiled to WASM (no TypeScript / React). The production host exposes only five typed IPC commands:</p>
+<ul class="list">
+  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code>;</li>
+  <li>Calls only the fixed loopback core (<code>LITCHI_DESKTOP_CORE_URL</code>, default <code>http://127.0.0.1:8765</code>, allowing only <code>http://127.0.0.1:&lt;port&gt;</code>);</li>
+  <li>Manually starting the core requires explicit <code>--allow-network</code> to resolve / download URLs;</li>
+  <li>Implements link resolve, format selection, download progress and queue cancel, empty / error states, host pagination, and virtual lists;</li>
+  <li>Verified: headless build / tests and hidden-window native WKWebView real IPC checks (first-run health, resolve, local synthetic media download and cancel, error paths, 10k queue); unverified: visible foreground window, real rAF frame time, 4-hour / 50,000-event run, idle memory / CPU, cooperative cancel when the server is fully stalled, and a real double-click install.</li>
+</ul>
+<p class="muted">Details: <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a> and <a href="/en/macos/">macOS install &amp; release status</a>.</p>
+</section>
+
+<section>
+<h2 id="s7">Further reading<a class="heading-anchor" href="#s7" aria-label="Link to this section">#</a></h2>
+<ul class="list">
+  <li><a href="/en/start/">Quick start</a> — install the core and run resolve / download with local synthetic media.</li>
+  <li><a href="/en/mcp/">MCP quick start</a> — 11 fixed tools, client configuration, and default security boundaries.</li>
+  <li><a href="/en/platforms/">Platform test matrix</a> — 15-platform read-only registry and compliance probe snapshot.</li>
+  <li><a href="https://github.com/Brath1024/litchi-download/blob/main/docs/agent-integration.md">docs/agent-integration.md</a> — CLI / MCP / REST / AIHOT usage and configuration.</li>
+</ul>
+</section>
+      <nav class="page-nav" aria-label="Docs pagination">
+      <a class="page-nav-link prev" href="/en/mcp/"><span>← Previous</span><strong>MCP quick start</strong></a>
+      <a class="page-nav-link next" href="/en/platforms/"><span>Next →</span><strong>Platform matrix</strong></a>
+    </nav>
+    </article>
+  </div>
+  <aside class="docs-toc" aria-label="On this page">
+    <p class="toc-title">ON THIS PAGE</p><ul class="toc-list"><li><a href="#s1">Design principles</a></li><li><a href="#s2">Layered structure</a></li><li><a href="#s3">Entry-point matrix</a></li><li><a href="#s4">Shared contracts and state</a></li><li><a href="#s5">Security model</a></li><li><a href="#s6">Same-stack desktop</a></li><li><a href="#s7">Further reading</a></li></ul>
+  </aside>
+</div>
+<div class="docs-scrim" data-docs-scrim hidden></div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="/en/" aria-label="litchi-download">
+        <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+        <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+      </a>
+      <p>An open-source technical reference for lawful, authorized content workflows. One Python core, thin adapters, strict defaults.</p>
+    </div>
+    <div class="footer-col">
+      <h4>DOCS</h4>
+      <a href="/en/start/">Quick start</a>
+      <a href="/en/macos/">macOS install</a>
+      <a href="/en/mcp/">MCP quick start</a>
+    </div>
+    <div class="footer-col">
+      <h4>REFERENCE</h4>
+      <a href="/en/architecture/">Architecture</a>
+      <a href="/en/platforms/">Platform matrix</a>
+      <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
+    </div>
+    <div class="footer-col">
+      <h4>PROJECT</h4>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
+      <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">Security</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>© 2026 litchi-download · Apache-2.0</span>
+    <span class="footer-legal">For lawful, authorized content and technical research only. Based on repository docs and release status checked 2026-12-28.</span>
+  </div>
+</footer>
+<dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">
+  <div class="search-head">
+    <h2 id="search-title">Search docs</h2>
+    <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
+  </div>
+  <form class="search-form" role="search">
+    <label class="sr-only" for="search-input">Search docs</label>
+    <input class="search-input" id="search-input" type="search" placeholder="Search pages, headings or keywords…" autocomplete="off" spellcheck="false">
+  </form>
+  <div class="search-results" id="search-results" aria-live="polite"></div>
+</dialog>
+</body>
+</html>
