@@ -987,7 +987,7 @@ async fn run_verification(
             Ok(value)
                 if value["pill"]
                     .as_str()
-                    .map(|pill| pill.contains("核心已连接 · v0.5.1"))
+                    .map(|pill| pill.contains("核心已连接 · v0.5.2"))
                     .unwrap_or(false) =>
             {
                 ready = Some((started.elapsed().as_secs_f64() * 1000.0, rss_kb(), value));

@@ -74,7 +74,7 @@ dummy_pkg="$TMP_DIR/dummy.pkg"
 printf 'not a package\n' > "$dummy_pkg"
 printf '%s  dummy.pkg\n' "$(shasum -a 256 "$dummy_pkg" | awk '{print $1}')" > "$TMP_DIR/SHA256SUMS.txt"
 rc=0
-"$VERIFY_SCRIPT" "$dummy_pkg" "$TMP_DIR/SHA256SUMS.txt" 0.5.1 >"$TMP_DIR/dummy.log" 2>&1 || rc=$?
+"$VERIFY_SCRIPT" "$dummy_pkg" "$TMP_DIR/SHA256SUMS.txt" 0.5.2 >"$TMP_DIR/dummy.log" 2>&1 || rc=$?
 if [[ "$rc" -eq 0 ]]; then
   echo "signed verifier unexpectedly accepted a dummy package" >&2
   exit 1
@@ -82,7 +82,7 @@ fi
 echo "ok: signed-package verifier rejects dummy/unsigned package (exit=$rc)"
 
 rc=0
-"$DESKTOP_DIR/scripts/verify-macos-prerelease.sh" "$dummy_pkg" "$TMP_DIR/SHA256SUMS.txt" 0.5.1 >"$TMP_DIR/dummy-prerelease.log" 2>&1 || rc=$?
+"$DESKTOP_DIR/scripts/verify-macos-prerelease.sh" "$dummy_pkg" "$TMP_DIR/SHA256SUMS.txt" 0.5.2 >"$TMP_DIR/dummy-prerelease.log" 2>&1 || rc=$?
 if [[ "$rc" -eq 0 ]]; then
   echo "prerelease verifier unexpectedly accepted a dummy package" >&2
   exit 1
@@ -92,7 +92,7 @@ echo "ok: unsigned-preview verifier rejects dummy package (exit=$rc)"
 # Bundle compatibility checker must reject an incomplete app bundle.
 mkdir -p "$TMP_DIR/fake.app/Contents/MacOS"
 rc=0
-"$CHECK_SCRIPT" "$TMP_DIR/fake.app" 0.5.1 >"$TMP_DIR/fake.log" 2>&1 || rc=$?
+"$CHECK_SCRIPT" "$TMP_DIR/fake.app" 0.5.2 >"$TMP_DIR/fake.log" 2>&1 || rc=$?
 if [[ "$rc" -eq 0 ]]; then
   echo "bundle checker unexpectedly accepted an incomplete app" >&2
   exit 1

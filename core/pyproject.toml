@@ -1,6 +1,6 @@
 [project]
 name = "litchi-download-core"
-version = "0.5.1"
+version = "0.5.2"
 description = "litchi-download unified business core and CLI/MCP/HTTP adapters"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
