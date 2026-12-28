@@ -971,9 +971,11 @@ async fn run_verification(
 ) {
     let probe = r##"(() => {
       const pill = document.getElementById("core-pill");
+      const detail = document.getElementById("core-detail");
       return {
         ready: document.readyState,
         pill: pill ? pill.textContent : null,
+        detail: detail ? detail.textContent : null,
         hasTauri: !!window.__TAURI_INTERNALS__,
         href: location.href
       };
@@ -985,7 +987,7 @@ async fn run_verification(
             Ok(value)
                 if value["pill"]
                     .as_str()
-                    .map(|pill| pill.contains("核心已连接 · v0.5.0"))
+                    .map(|pill| pill.contains("核心已连接 · v0.5.1"))
                     .unwrap_or(false) =>
             {
                 ready = Some((started.elapsed().as_secs_f64() * 1000.0, rss_kb(), value));

@@ -252,16 +252,19 @@ cleanup_work() {
 trap cleanup_work EXIT
 
 if [[ "$UNSIGNED_PRERELEASE" == "1" ]]; then
-  UNSIGNED_NAME="litchi-download-${CORE_VERSION}-macos-arm64-unsigned-unnotarized.pkg"
+  command -v hdiutil >/dev/null 2>&1 || fail "hdiutil is required to build the DMG"
+  UNSIGNED_NAME="litchi-download-${CORE_VERSION}-macos-arm64-unsigned-unnotarized.dmg"
   UNSIGNED_TMP="$WORK_DIR/$UNSIGNED_NAME"
-  echo "== build unsigned/unnotarized technical preview package (no signing, no notarization)"
-  pkgbuild \
-    --root "$STAGE_DIR" \
-    --identifier "com.brath.litchidownload.pkg" \
-    --version "$CORE_VERSION" \
-    --install-location "/" \
-    --ownership recommended \
-    "$UNSIGNED_TMP"
+  DMG_ROOT="$WORK_DIR/dmgroot"
+  mkdir -p "$DMG_ROOT"
+  ditto "$APP_DIR" "$DMG_ROOT/litchi-download.app"
+  echo "== build unsigned/unnotarized technical preview DMG (no signing, no notarization)"
+  hdiutil create \
+    -volname "litchi-download ${CORE_VERSION}" \
+    -srcfolder "$DMG_ROOT" \
+    -ov \
+    -format UDZO \
+    "$UNSIGNED_TMP" >/dev/null
   FINAL_PATH="$OUT_DIR/$UNSIGNED_NAME"
   rm -f "$FINAL_PATH" "$OUT_DIR/SHA256SUMS.txt"
   cp "$UNSIGNED_TMP" "$FINAL_PATH"
@@ -270,7 +273,7 @@ if [[ "$UNSIGNED_PRERELEASE" == "1" ]]; then
     rm -f "$FINAL_PATH" "$OUT_DIR/SHA256SUMS.txt"
     exit 1
   fi
-  echo "== artifact (UNSIGNED / UNNOTARIZED technical preview; macOS may block it; no Gatekeeper bypass instructions)"
+  echo "== artifact (UNSIGNED / UNNOTARIZED technical preview DMG; macOS may block it; no Gatekeeper bypass instructions)"
   ls -lh "$FINAL_PATH"
   cat "$OUT_DIR/SHA256SUMS.txt"
   exit 0

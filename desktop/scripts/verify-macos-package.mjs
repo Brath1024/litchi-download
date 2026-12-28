@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Unpacks the macOS .pkg (or accepts an already-unpacked staged .app) into an
-// isolated temp directory and verifies the bundled hidden WKWebView host
-// against synthetic loopback media only. Never shows a window and never
-// modifies the host's Applications folder.
+// Mounts the macOS .dmg, unpacks .pkg, or accepts an already-unpacked staged
+// .app, then verifies the bundled hidden WKWebView host against synthetic
+// loopback media only. Never shows a window and never modifies the host's
+// Applications folder.
 
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -14,19 +14,21 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP_DIR = path.resolve(__dirname, "..");
+const EXPECTED_VERSION = process.env.LITCHI_EXPECTED_VERSION || "0.5.1";
 const PKG_PATH = path.resolve(
   process.argv[2] ||
     process.env.LITCHI_PKG ||
     path.join(
       DESKTOP_DIR,
       "dist-macos",
-      "litchi-download-0.5.0-macos-arm64.pkg"
+      `litchi-download-${EXPECTED_VERSION}-macos-arm64-unsigned-unnotarized.dmg`
     )
 );
 const INPUT_IS_APP =
   fs.existsSync(PKG_PATH) &&
   fs.statSync(PKG_PATH).isDirectory() &&
   PKG_PATH.endsWith(".app");
+const INPUT_IS_DMG = PKG_PATH.endsWith(".dmg");
 const HEADLESS_BIN =
   process.env.WEBVIEW_HEADLESS_BIN ||
   path.join(DESKTOP_DIR, "target", "release", "webview-headless");
@@ -227,10 +229,29 @@ async function main() {
   }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "litchi-pkg-verify-"));
   let fixture = null;
+  let mountDir = null;
   try {
     let unpackedApp;
     if (INPUT_IS_APP) {
       unpackedApp = PKG_PATH;
+    } else if (INPUT_IS_DMG) {
+      mountDir = path.join(tmp, "mnt");
+      fs.mkdirSync(mountDir, { recursive: true });
+      const attach = run("hdiutil", [
+        "attach",
+        "-nobrowse",
+        "-readonly",
+        "-mountpoint",
+        mountDir,
+        PKG_PATH,
+      ]);
+      if (attach.status !== 0) {
+        throw new Error(`hdiutil attach failed: ${attach.stderr || attach.stdout}`);
+      }
+      unpackedApp = path.join(mountDir, "litchi-download.app");
+      if (!fs.existsSync(unpackedApp)) {
+        throw new Error("no litchi-download.app found at DMG root");
+      }
     } else {
       const expanded = path.join(tmp, "expanded");
       const expand = run("pkgutil", ["--expand-full", PKG_PATH, expanded]);
@@ -243,9 +264,10 @@ async function main() {
     const plist = path.join(contents, "Info.plist");
     const appBinary = path.join(contents, "MacOS", "litchi-desktop");
     const resources = path.join(contents, "Resources");
-    const pkgSignature = INPUT_IS_APP
-      ? { stdout: "app-only input; no package signature checked\n", stderr: "" }
-      : run("pkgutil", ["--check-signature", PKG_PATH]);
+    const pkgSignature =
+      INPUT_IS_APP || INPUT_IS_DMG
+        ? { stdout: "media-only input; no pkg signature checked\n", stderr: "" }
+        : run("pkgutil", ["--check-signature", PKG_PATH]);
     const codesignVerify = run("codesign", ["--verify", "--deep", "--strict", "--verbose=2", unpackedApp]);
     const codesignInfo = run("codesign", ["-dv", "--verbose=4", unpackedApp]);
     const gatekeeper = run("spctl", ["--assess", "--type", "execute", "--verbose=4", unpackedApp]);
@@ -374,7 +396,7 @@ async function main() {
     const result = hostRun.result;
     const checks = {
       unpacked_ok: true,
-      bundle_version: bundle.version === "0.5.0",
+      bundle_version: bundle.version === EXPECTED_VERSION,
       bundle_arch_arm64: bundle.arch === "arm64",
       hidden_host_ok: result.ok === true,
       health_ready: result.mode === "full" && !!result.ready_probe,
@@ -393,7 +415,7 @@ async function main() {
         ? { path: PKG_PATH, kind: "staged-app", size_bytes: null, sha256: null }
         : {
             path: PKG_PATH,
-            kind: "pkg",
+            kind: INPUT_IS_DMG ? "dmg" : "pkg",
             size_bytes: fs.statSync(PKG_PATH).size,
             sha256: sha256File(PKG_PATH),
           },
@@ -420,13 +442,14 @@ async function main() {
       notes: [
         "Synthetic clip.mp4/slow.mp4 are generated locally by ffmpeg for verification only; no third-party media was downloaded.",
         "The production litchi-desktop window is not shown in this check; the hidden host exercises the same AppState bundled-core launch and UI IPC.",
-        "bundle signature and Gatekeeper status are recorded, not bypassed; an unsigned/not-notarized package is a release blocker.",
+        "bundle signature and Gatekeeper status are recorded, not bypassed; unsigned/unnotarized status is an explicit preview label.",
       ],
     };
     console.log(JSON.stringify(summary, null, 2));
     if (!summary.ok) process.exitCode = 1;
   } finally {
     if (fixture) await new Promise((resolve) => fixture.server.close(resolve));
+    if (mountDir) run("hdiutil", ["detach", mountDir]);
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 }

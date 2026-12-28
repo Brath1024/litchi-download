@@ -184,7 +184,7 @@ const MOCK_BRIDGE = String.raw`
     invoke: async (cmd, args = {}) => {
         state.calls.push({ cmd, args: clone(args) });
         if (cmd === "core_health") {
-          return { status: "ok", name: "litchi-download", version: "0.5.0", stage: "P5-aihot-push" };
+          return { status: "ok", name: "litchi-download", version: "0.5.1", stage: "P5-aihot-push" };
         }
         if (cmd === "resolve_link") {
           await new Promise((r) => setTimeout(r, 5));
@@ -369,7 +369,7 @@ async function main() {
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/index.html` });
     await waitFor(`document.readyState === "complete" && !!window.__TAURI_INTERNALS__`, "page load");
     await waitFor(
-      `document.getElementById("core-pill").textContent.includes("核心已连接 · v0.5.0")`,
+      `document.getElementById("core-pill").textContent.includes("核心已连接 · v0.5.1")`,
       "health pill"
     );
     results.initial = await evaluate(`({

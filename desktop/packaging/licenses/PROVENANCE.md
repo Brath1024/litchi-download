@@ -1,4 +1,4 @@
-# Bundled third-party license provenance (macOS installer, technical preview 0.5.0)
+# Bundled third-party license provenance (macOS installer, technical preview 0.5.1)
 
 This directory supplies license/notice texts that were missing from some Rust
 crate archives, plus the license bundle published by python-build-standalone

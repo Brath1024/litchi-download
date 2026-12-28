@@ -14,8 +14,8 @@ Include minimal reproduction steps, impact, and the affected version/commit. Mai
 
 ## 支持范围 / Supported versions
 
-- 当前为技术预览：候选分支 `preview/technical-preview-0.5.0` / 草稿 PR #1（核心包 `0.5.0`，尚未合并到 `main`）。尚无版本 tag、GitHub Release、预编译二进制或桌面安装包；候选分支 GitHub Actions CI（`test` + `desktop`）已通过，Release 工作流未触发。
-- Current status: technical preview on candidate branch `preview/technical-preview-0.5.0` / draft PR #1 (core package `0.5.0`, not yet merged to `main`). There are no version tags, GitHub Releases, prebuilt binaries, or desktop installers; candidate-branch GitHub Actions CI (`test` + `desktop`) has passed, and the Release workflow has not been triggered.
+- 当前为技术预览：`v0.5.0` 已发布为 unsigned/unnotarized macOS arm64 `.pkg` GitHub prerelease（保留不覆盖）；`v0.5.1` PR（DMG）待合并，核心包版本 `0.5.1`。安装包未签名/未公证，系统可能阻止运行；项目不提供绕过 Gatekeeper 指引，安全边界不变。
+- Current status: technical preview; `v0.5.0` is published as an unsigned/unnotarized macOS arm64 `.pkg` GitHub prerelease (retained untouched); the `v0.5.1` DMG PR is pending merge and the core package version is `0.5.1`. Installers are unsigned/unnotarized, macOS may block them, and no Gatekeeper bypass guidance is provided; security boundaries are unchanged.
 
 ## 安全模型与边界 / Security model and boundaries
 

@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "litchi-download loopback REST API",
-    "version": "0.5.0",
+    "version": "0.5.1",
     "description": "Loopback-only REST adapter over the unified Python core. Disabled by default; start explicitly with `serve --enable --port PORT` and LITCHI_REST_TOKEN (>= 32 chars). Binds 127.0.0.1 only, validates Host and Origin, and requires Bearer authentication on every route. URL network routes (/v1/resolve, /v1/formats, /v1/downloads) are disabled by default (`network_disabled`) because yt-dlp outbound destinations cannot be reliably constrained; the operator must explicitly add `--allow-network` for trusted local use. Capture start uses the operator-configured LITCHI_CAPTURE_UPSTREAM and rejects when unset."
   },
   "servers": [
