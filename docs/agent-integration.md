@@ -4,7 +4,9 @@
 `resolve_url`、`list_formats`、`download`、`job_status`、`cancel_job`、`platform_matrix`、`sniff_start`、`sniff_list`、`sniff_stop`、`aihot_push`、`health`。
 
 - CLI 与 stdio MCP 由使用者显式启动；REST 服务器默认关闭，必须显式传入 `--enable --port` 与 `LITCHI_REST_TOKEN`。
-- 不接受任意命令、任意文件路径或任意采集上游：下载输出固定写入服务启动时确定的输出根目录（每次作业建独立子目录），接口只接收 URL / 受限格式选择器 / 作业 ID。
+- 不接受任意命令、任意文件路径或任意采集上游：下载输出固定写入服务启动时确定的输出根目录（每次作业建独立子目录），接口只接收 URL / 受限格式选择器 / 作业 ID；**Cookie 例外仅限调用方显式授权的本机来源**：CLI `--cookies-from-browser` / `--cookies-file`，REST/Python API `cookiesFromBrowser` / `cookiesFile`（二者互斥、不默认、不自动探测、只读、Cookie 内容不进入日志/payload/manifest/响应）。Agent 使用的 **MCP 不暴露任何 Cookie 参数/路径/默认读取**，传入 `cookiesFromBrowser` / `cookiesFile` 会以 `invalid_arguments` 拒绝。
+- **匿名公开分享页前置**：抖音公开视频/短链在进入 yt-dlp 前先尝试匿名公开分享页 `_ROUTER_DATA` → 公开 `/aweme/v1/play/` 候选（0 Cookie、0 签名、仅标准库；`capabilities.douyin_public_ssr` 可查看启用状态）；默认 format `bestvideo*+bestaudio/best` 按 `public-play-1080p` → `public-play-720p` 尝试，`playwm` 候选显式 `watermark=true`；metadata format 的 `watermark` 字段（`false/true/null`）与 manifest `source.watermark` 显式区分；失败/限流/结构变化回退既有 yt-dlp/显式 Cookie 流程。`LITCHI_DOUYIN_PUBLIC_SSR=0` 可显式禁用；该前置不新增接口参数、不读取/保存 Cookie，MCP 仍无任何 Cookie 参数。仅公开分享视频；图文/图集/直播/付费/私密不保证。
+- **Cookie 错误可操作映射**：Fresh cookies 需要本机浏览器凭据 → `cookies_required`；Keychain 需交互/权限被拒 → `cookies_permission_denied`（中文说明授权方式）；浏览器数据库缺失/文件无效 → `cookies_unavailable`；来源非法/同时指定 → `invalid_cookie_source`。不泛化为 `download_failed`/`resolve_failed`。
 - **Agent 网络入口默认禁用**：yt-dlp 的出站请求（URL、重定向、提取器）无法在应用层可靠约束，因此 MCP 与 REST 的 `resolve_url` / `list_formats` / `download` 默认返回 `network_disabled`；仅受信本机 / 桌面流程显式传 `--allow-network` 才开启（不以主机名黑名单等字符串过滤冒充出站约束）。CLI 直接调用保留。
 - **Agent 采集上游固定**：MCP `sniff_start` 无参数，REST `POST /v1/sniff/start` 仅接受 `{}`；两者只读操作者环境变量 `LITCHI_CAPTURE_UPSTREAM`（显式回环 `http://host:port`），未配置返回 `capture_not_configured`。CLI `sniff start --upstream ...` 是人工显式路径。
 - **状态目录与并发**：状态目录默认按用户隔离（目录 `0700`、文件 `0600`），拒绝符号链接/非本人/相对路径并以原子方式写入；AIHOT 队列使用独占文件锁，并发写返回 `queue_busy`。
@@ -103,9 +105,9 @@ $PY -m litchi_download version
 $PY -m litchi_download health
 $PY -m litchi_download capabilities
 $PY -m litchi_download platforms --json
-$PY -m litchi_download formats <URL>
-$PY -m litchi_download resolve <URL>
-$PY -m litchi_download download <URL> --output <DIR>
+$PY -m litchi_download formats <URL> [--cookies-from-browser <BROWSER> | --cookies-file <PATH>]
+$PY -m litchi_download resolve <URL> [--cookies-from-browser <BROWSER> | --cookies-file <PATH>]
+$PY -m litchi_download download <URL> --output <DIR> [--cookies-from-browser <BROWSER> | --cookies-file <PATH>]
 $PY -m litchi_download normalize '<分享文本>'
 $PY -m litchi_download sniff start --upstream http://127.0.0.1:<port> [--capture-binary <PATH>]
 $PY -m litchi_download sniff list
@@ -160,16 +162,16 @@ curl -sS -H "Authorization: Bearer $LITCHI_REST_TOKEN" http://127.0.0.1:8765/ope
 | GET | `/health` | `health` |
 | GET | `/openapi.json` | OpenAPI 3.1 契约（同 `contracts/openapi.json`） |
 | GET | `/v1/platforms` | `platform_matrix` |
-| POST | `/v1/resolve` | `resolve_url`（body：`{"url": "..."}`；默认 403 `network_disabled`，需 `--allow-network`） |
-| POST | `/v1/formats` | `list_formats`（body：`{"url": "..."}`；默认 403 `network_disabled`，需 `--allow-network`） |
-| POST | `/v1/downloads` | `download` 入队（body：`{"url": "...", "format"?: "..."}`，返回 202；默认 403 `network_disabled`，需 `--allow-network`） |
+| POST | `/v1/resolve` | `resolve_url`（body：`{"url": "...", "cookiesFromBrowser"?: "...", "cookiesFile"?: "..."}`；默认 403 `network_disabled`，需 `--allow-network`） |
+| POST | `/v1/formats` | `list_formats`（body：`{"url": "...", "cookiesFromBrowser"?: "...", "cookiesFile"?: "..."}`；默认 403 `network_disabled`，需 `--allow-network`） |
+| POST | `/v1/downloads` | `download` 入队（body：`{"url": "...", "format"?: "...", "cookiesFromBrowser"?: "...", "cookiesFile"?: "..."}`，返回 202；默认 403 `network_disabled`，需 `--allow-network`） |
 | GET | `/v1/jobs/{jobId}` | `job_status` |
 | POST | `/v1/jobs/{jobId}/cancel` | `cancel_job`（body：`{}`） |
 | POST | `/v1/sniff/start` | `sniff_start`（body：`{}`；只能使用 `LITCHI_CAPTURE_UPSTREAM`，未配置返回 400 `capture_not_configured`） |
 | GET | `/v1/sniff` | `sniff_list` |
 | POST | `/v1/sniff/stop` | `sniff_stop`（body：`{}`） |
 
-日志只记录 `litchi-rest: <METHOD> <path-without-query> <status>`，不记录查询参数、请求头、请求体或令牌；错误响应不回显令牌。
+日志只记录 `litchi-rest: <METHOD> <path-without-query> <status>`，不记录查询参数、请求头、请求体或令牌；错误响应不回显令牌或 Cookie 内容。`cookiesFromBrowser` 允许 `chrome/safari/edge/firefox/chromium/brave/opera/vivaldi/whale`；`cookiesFile` 必须是显式绝对路径、可读普通文件，只读交给 yt-dlp 且不写回。MCP 工具 schema 不包含这两个字段。
 
 ## 4. AIHOT 推送
 

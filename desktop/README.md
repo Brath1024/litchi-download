@@ -1,6 +1,6 @@
 # desktop/ — Tauri 2 壳 + Rust/WASM 页面
 
-状态：**已实现桌面前端；无头构建/回归/Chrome 冒烟通过，并已用隐藏窗口原生 WKWebView 测试宿主验证真实 Tauri IPC 与 Rust/WASM 页面加载/解析/格式/下载/取消/错误路径**（2026-12-28）。**item 164 取消响应已修复**：核心读缓冲固定为 8KB 后，隐藏短程 10 轮点击→DOM「已取消」为 101–247ms（p50 119 / p95 247，≤300ms 目标）。**从未显示或聚焦可见窗口**；真实前台可见窗口、真实 rAF 帧时间与长时稳定性（4 小时等）未测。`v0.5.0` 已发布为 GitHub prerelease（unsigned/unnotarized macOS arm64 `.pkg`，保留不覆盖）。按业主最新要求，当前 PR 分支 `Brath1024/macos-dmg-0.5.1`（待总监合并）改为 **DMG** 并准备 `v0.5.1`：本机已验证明确标注 unsigned/unnotarized 的 `litchi-download-0.5.1-macos-arm64-unsigned-unnotarized.dmg`（37,330,306 bytes，SHA-256 `d26984f1070f445152502f91c17a49374eef72b34a76dc0059f93dad553bca01`；仅临时只读挂载解包/隐藏原生 WKWebView 验收通过；**未发布**，系统可能阻止运行，不提供绕过 Gatekeeper 指引；待合并后按唯一 `v0.5.1` tag 发布 prerelease，再按业主授权安装到 `/Applications/litchi-download.app`）。
+状态：**已实现桌面前端；无头构建/回归/Chrome 冒烟通过，并已用隐藏窗口原生 WKWebView 测试宿主验证真实 Tauri IPC 与 Rust/WASM 页面加载/解析/格式/下载/取消/错误路径**（2026-12-28）。当前版本 **0.5.3**（基于 0.5.2 图标 PR #4 堆叠，新增显式本机 Cookie 来源选择与中文授权/权限错误 + 抖音匿名公开分享页 SSR 前置候选与显式水印标签）；本机已离线构建/验收 `litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg`（36,974,705 bytes，SHA-256 `b9ba581291200ad6a0130cad57f7abcd16b0eb81fe667281ceb85358591ee4b6`；隐藏原生 WKWebView 11/11 通过；**未打 tag、未发布**，系统可能阻止运行，不提供绕过 Gatekeeper 指引），并将本地候选替换安装到 `/Applications/litchi-download.app`（2324 文件 + 2 符号链接 SHA 一致；旧 0.5.2 备份至 `/Users/apple/Library/Application Support/litchi-download/backups/0.5.2/litchi-download.app`，图标保留）。`v0.5.0` 已发布 pkg prerelease 保留不覆盖；`v0.5.1`/`v0.5.2` PR 历史见 CHANGELOG。
 
 - 技术栈：Tauri 2.13.1 壳 + 页面用 Rust 编译为 WASM（`wasm-bindgen 0.2.131` + `web-sys` 直接操作 DOM），**不使用 TypeScript / React**。
 - 假设：架构文档首选 Leptos CSR；本次为保持依赖链最小、构建可复现，改用 `wasm-bindgen` + `web-sys` 直接构建 DOM，仍满足「页面用 Rust/WASM、不用 TS」。
@@ -15,7 +15,7 @@ desktop/
   crates/host/                       受限回环核心客户端、QueueStore、100ms 轮询合批、错误脱敏
   crates/host/tests/loopback_core.rs 真实 Python 核心 REST + 合成媒体 fixture 端到端测试
   ui/                                Rust/WASM 页面（ui/src/lib.rs）+ 静态 HTML/CSS/boot.js
-  src-tauri/                         Tauri 2 壳、5 个类型化命令、最小 capability 与 CSP
+  src-tauri/                         Tauri 2 壳、6 个类型化命令、最小 capability 与 CSP
   src-tauri/src/bin/webview-headless.rs
                                      隐藏窗口原生 WKWebView 测试宿主（不 show/focus；仅测试宿主多 seed 命令，并包装 shared cancel_job_impl 记录 IPC 时刻）
   scripts/rust-env.sh                项目隔离工具链环境
@@ -28,12 +28,13 @@ desktop/
 
 ## 桥接与最小权限
 
-- 生产宿主命令（唯一给页面的接口，Tauri IPC，**仅 5 个**）：
+- 生产宿主命令（唯一给页面的接口，Tauri IPC，**仅 6 个**）：
   - `core_health() -> HealthSummary`
-  - `resolve_link(url) -> Metadata`（调用核心 `POST /v1/resolve`，返回含 `formats` 的 metadata）
-  - `submit_download(url, format?) -> Task`（`POST /v1/downloads`）
+  - `resolve_link(url, cookies_from_browser?, cookies_file?) -> Metadata`（调用核心 `POST /v1/resolve`，返回含 `formats` 的 metadata；两个 Cookie 参数仅在用户显式选择后传入）
+  - `submit_download(url, format?, cookies_from_browser?, cookies_file?) -> Task`（`POST /v1/downloads`）
   - `cancel_job(job_id) -> Task`（`POST /v1/jobs/{id}/cancel`）
   - `queue_page(offset, limit) -> JobPage`（宿主视图缓存分页，`1..=200`，100ms 轮询核心 `GET /v1/jobs/{id}` 合批）
+  - `pick_cookie_file() -> Option<String>`（仅用户点击「选择 cookie 文件…」时调起 macOS 原生文件选择器，仅返回路径；取消返回 `null`）
   - 仅测试宿主 `webview-headless.rs` 额外注册 `headless_seed_queue`（给 10k 队列性能测试写入合成任务），并用同名测试包装命令调用与生产完全相同的 `commands::cancel_job_impl` 以记录 IPC 时刻；生产 `litchi-desktop` 不注册 seed 命令且直接注册 `cancel_job`。
 - 核心 URL 网络入口默认禁用：桌面是受信本机合法流程，需由人工启动核心时显式加 `--allow-network`（见下方手动运行），否则 `resolve_link` / `submit_download` 会收到 `network_disabled`；采集与 AIHOT 边界不受影响。
 - 核心地址与令牌只来自宿主进程环境：`LITCHI_DESKTOP_CORE_URL`（默认 `http://127.0.0.1:8765`，仅允许 `http://127.0.0.1:<显式端口>`，拒绝路径/查询/凭据/非回环）与 `LITCHI_REST_TOKEN`（≥32 非空白字符）；令牌不进页面、不进日志、不进错误消息、不进队列，`Debug` 脱敏。
@@ -45,7 +46,8 @@ desktop/
 ## 已实现界面行为
 
 - 链接解析：空输入 / 非法协议 / 核心错误均显示明确错误态；成功显示标题、平台、extractor、作者、时长与格式下拉框。
-- 格式选择：默认「默认最佳（video+audio → mp4）」+ metadata 中每个唯一 `formatId`，标签含分辨率/扩展名/编码/大小；所选格式随 `submit_download` 传给核心。
+- Cookie 来源（可选，默认匿名）：下拉框显式选择本机浏览器（Chrome/Safari/Edge/Firefox/Chromium/Brave/Opera/Vivaldi/Whale）或点击「选择 cookie 文件…」使用原生选择器；浏览器与文件互斥，文件仅显示 basename（不渲染完整路径），清除按钮可恢复匿名。仅在点击解析/下载时传给核心；绝不自动读取默认浏览器，也绝不进入 DOM 全文/payload/manifest/日志。`cookies_required`、`cookies_permission_denied`、`cookies_unavailable`、`invalid_cookie_source` 均有中文错误标签与可操作说明（钥匙串授权指引见核心消息）。
+- 格式选择：默认「默认最佳（video+audio → mp4）」+ metadata 中每个唯一 `formatId`，标签含分辨率/扩展名/编码/大小；metadata format 的 `watermark` 字段显式追加「带水印」或「无水印候选」（抖音公开分享页 SSR 前置候选：`public-play-1080p/720p` 标 `false`，`public-playwm-*` 标 `true`）；所选格式随 `submit_download` 传给核心。抖音公开分享视频优先匿名 SSR，失败/限流/结构变化回退显式 Cookie 路径，不自动读默认浏览器。
 - 下载进度与队列：任务加入后显示队列计数、状态徽章（排队中/下载中/已完成/失败/已取消）、进度条与百分比；宿主 100ms 轮询活动作业，页面活动时 120ms / 空闲时 400ms 分页刷新；若滚动/轮询期间有抓取在途，`queue_fetch_pending` 会在完成后立即补取最新可见页。
 - 取消：活动行显示「取消」按钮；点击后调用 `cancel_job`，显示「取消中…」，终态后更新为「已取消」；错误显示在队列错误条。
 - 空态 / 错误态：解析区空态与队列空态；解析错误、下载提交错误、队列刷新错误、核心未配置/不可用与任务失败原因均有独立可见状态。真实核心把解析 404 映射为 `download_failed`，页面标签中性显示为「解析/下载失败（download_failed）」（不改核心行为）。

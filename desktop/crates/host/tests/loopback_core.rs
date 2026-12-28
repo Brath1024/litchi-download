@@ -285,7 +285,7 @@ fn host_bridge_round_trip_with_loopback_core_and_synthetic_media() {
     let health = client.health().expect("health");
     assert_eq!(health.status, "ok");
     assert_eq!(health.name, "litchi-download");
-    assert_eq!(health.version, "0.5.2");
+    assert_eq!(health.version, "0.5.3");
 
     // Wrong bearer token is rejected with a typed error and never echoed.
     let unauthorized = CoreClient::new(
@@ -312,6 +312,21 @@ fn host_bridge_round_trip_with_loopback_core_and_synthetic_media() {
         .find(|f| !f.format_id.is_empty())
         .map(|f| f.format_id.clone());
     assert!(selected_format.is_some());
+
+    // Explicit local cookie file is forwarded, read-only, and absent from payloads.
+    let cookie_file = tmp.0.join("cookies.txt");
+    let cookie_bytes =
+        b"# Netscape HTTP Cookie File\n.example.com\tTRUE\t/\tFALSE\t0\tname\tSECRET-VALUE\n";
+    fs::write(&cookie_file, cookie_bytes).unwrap();
+    let cookie_metadata = client
+        .resolve_with_cookies(&clip_url, None, Some(cookie_file.to_str().unwrap()))
+        .expect("resolve fixture with explicit cookie file");
+    assert_eq!(cookie_metadata.title.as_deref(), Some("clip"));
+    assert_eq!(fs::read(&cookie_file).unwrap(), cookie_bytes);
+    let invalid_cookie = client
+        .resolve_with_cookies(&clip_url, Some("not-a-browser"), None)
+        .expect_err("invalid cookie browser must fail");
+    assert_eq!(invalid_cookie.code, "invalid_cookie_source");
 
     let submitted = client
         .submit_download(&clip_url, selected_format.as_deref())

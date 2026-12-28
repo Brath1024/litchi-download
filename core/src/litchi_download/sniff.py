@@ -433,6 +433,7 @@ def download_resource(resource_id: str, output_dir: str | Path) -> tuple[dict, P
             "title": name,
             "uploader": None,
             "durationSeconds": None,
+            "watermark": None,
         },
         output_dir=out,
         files=[target],

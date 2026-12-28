@@ -24,6 +24,9 @@ def _float_or_none(value) -> float | None:
 def normalize_format(fmt: dict) -> dict:
     vcodec = fmt.get("vcodec")
     acodec = fmt.get("acodec")
+    watermark = fmt.get("watermark")
+    if not isinstance(watermark, bool):
+        watermark = None
     return {
         "formatId": str(fmt["format_id"]) if fmt.get("format_id") is not None else "",
         "ext": fmt.get("ext"),
@@ -39,6 +42,7 @@ def normalize_format(fmt: dict) -> dict:
         ),
         "bitrateKbps": _float_or_none(fmt.get("tbr")),
         "protocol": fmt.get("protocol"),
+        "watermark": watermark,
     }
 
 
@@ -47,6 +51,7 @@ def normalize_metadata(
     *,
     original_url: str,
     engine_version: str,
+    engine_name: str = "yt-dlp",
     fetched_at: str | None = None,
 ) -> dict:
     webpage_url = info.get("webpage_url") or original_url
@@ -78,5 +83,5 @@ def normalize_metadata(
             for language, ext in sorted(subtitle_pairs)
         ],
         "fetchedAt": fetched_at or datetime.now(UTC).isoformat(timespec="seconds"),
-        "engine": {"name": "yt-dlp", "version": engine_version},
+        "engine": {"name": engine_name, "version": engine_version},
     }

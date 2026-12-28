@@ -6,6 +6,7 @@ import re
 import sys
 
 from . import __version__, aihot, mcp_server, operations, rest_server
+from .cookies import COOKIE_ERROR_CODES, SUPPORTED_BROWSERS
 from .douyin import normalize_douyin_url
 from .downloader import download
 
@@ -61,6 +62,24 @@ def main(argv: list[str] | None = None) -> int:
     download_parser.add_argument("--format", default="bestvideo*+bestaudio/best")
     download_parser.add_argument("--merge-output-format", default="mp4")
     download_parser.add_argument("--ffmpeg-location")
+    for target in (formats_parser, resolve_parser, download_parser):
+        target.add_argument(
+            "--cookies-from-browser",
+            metavar="BROWSER",
+            help=(
+                "explicit local browser cookie source (one of: "
+                + ", ".join(SUPPORTED_BROWSERS)
+                + "); never auto-detected"
+            ),
+        )
+        target.add_argument(
+            "--cookies-file",
+            metavar="PATH",
+            help=(
+                "explicit user-selected Netscape cookie file; read only, never "
+                "saved or written to task output"
+            ),
+        )
     sniff_parser = sub.add_parser("sniff")
     sniff_sub = sniff_parser.add_subparsers(dest="sniff_command", required=True)
     sniff_start = sniff_sub.add_parser("start")
@@ -117,7 +136,11 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "formats":
         try:
-            result = operations.list_formats(args.url)
+            result = operations.list_formats(
+                args.url,
+                cookies_from_browser=args.cookies_from_browser,
+                cookies_file=args.cookies_file,
+            )
         except Exception as exc:  # noqa: BLE001 - CLI boundary converts library errors to JSON
             code, _ = operations.error_payload(exc)
             return _fail(code if code != "operation_failed" else "formats_failed", exc)
@@ -125,9 +148,16 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.command == "resolve":
         try:
-            metadata = operations.resolve_url(args.url)
+            metadata = operations.resolve_url(
+                args.url,
+                cookies_from_browser=args.cookies_from_browser,
+                cookies_file=args.cookies_file,
+            )
         except Exception as exc:  # noqa: BLE001 - CLI boundary converts library errors to JSON
-            return _fail("resolve_failed", exc)
+            code, _ = operations.error_payload(exc)
+            if code not in COOKIE_ERROR_CODES:
+                code = "resolve_failed"
+            return _fail(code, exc)
         print(json.dumps(metadata, ensure_ascii=False, indent=2))
         return 0
     if args.command == "sniff":
@@ -175,9 +205,14 @@ def main(argv: list[str] | None = None) -> int:
             format_selector=args.format,
             merge_output_format=args.merge_output_format,
             ffmpeg_location=args.ffmpeg_location,
+            cookies_from_browser=args.cookies_from_browser,
+            cookies_file=args.cookies_file,
         )
     except Exception as exc:  # noqa: BLE001 - CLI boundary converts library errors to JSON
-        return _fail("download_failed", exc)
+        code, _ = operations.error_payload(exc)
+        if code not in COOKIE_ERROR_CODES:
+            code = "download_failed"
+        return _fail(code, exc)
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
     return 0
 

@@ -67,7 +67,11 @@
           "hasAudio": { "type": "boolean" },
           "filesizeBytes": { "type": ["integer", "null"], "minimum": 0 },
           "bitrateKbps": { "type": ["number", "null"], "minimum": 0 },
-          "protocol": { "type": ["string", "null"] }
+          "protocol": { "type": ["string", "null"] },
+          "watermark": {
+            "type": ["boolean", "null"],
+            "description": "true=explicitly watermarked candidate (e.g. playwm), false=no-watermark endpoint candidate, null=unknown/not reported"
+          }
         }
       }
     },
@@ -89,7 +93,7 @@
       "required": ["name", "version"],
       "additionalProperties": false,
       "properties": {
-        "name": { "const": "yt-dlp" },
+        "name": { "enum": ["yt-dlp", "litchi-douyin-public"] },
         "version": { "type": "string" }
       }
     }

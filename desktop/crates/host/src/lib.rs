@@ -4,8 +4,8 @@
 //! is reachable; the bearer token stays in the host process and is never serialized.
 
 use litchi_desktop_model::{
-    task_query_offset, validate_format, validate_job_id, validate_url, BridgeError, HealthSummary,
-    JobPage, Task,
+    task_query_offset, validate_cookie_source, validate_format, validate_job_id, validate_url,
+    BridgeError, HealthSummary, JobPage, Task,
 };
 use serde::de::DeserializeOwned;
 use std::collections::HashMap;
@@ -198,18 +198,59 @@ impl CoreClient {
     }
 
     pub fn resolve(&self, url: &str) -> Result<litchi_desktop_model::Metadata, BridgeError> {
+        self.resolve_with_cookies(url, None, None)
+    }
+
+    pub fn resolve_with_cookies(
+        &self,
+        url: &str,
+        cookies_from_browser: Option<&str>,
+        cookies_file: Option<&str>,
+    ) -> Result<litchi_desktop_model::Metadata, BridgeError> {
         let url = validate_url(url)?;
-        let body = serde_json::json!({ "url": url }).to_string();
+        let (browser, file) = validate_cookie_source(cookies_from_browser, cookies_file)?;
+        let mut payload = serde_json::Map::new();
+        payload.insert("url".to_string(), serde_json::Value::String(url));
+        if let Some(browser) = browser {
+            payload.insert(
+                "cookiesFromBrowser".to_string(),
+                serde_json::Value::String(browser),
+            );
+        }
+        if let Some(file) = file {
+            payload.insert("cookiesFile".to_string(), serde_json::Value::String(file));
+        }
+        let body = serde_json::Value::Object(payload).to_string();
         self.request("POST", "/v1/resolve", Some(body))
     }
 
     pub fn submit_download(&self, url: &str, format: Option<&str>) -> Result<Task, BridgeError> {
+        self.submit_download_with_cookies(url, format, None, None)
+    }
+
+    pub fn submit_download_with_cookies(
+        &self,
+        url: &str,
+        format: Option<&str>,
+        cookies_from_browser: Option<&str>,
+        cookies_file: Option<&str>,
+    ) -> Result<Task, BridgeError> {
         let url = validate_url(url)?;
         let selector = validate_format(format)?;
+        let (browser, file) = validate_cookie_source(cookies_from_browser, cookies_file)?;
         let mut payload = serde_json::Map::new();
         payload.insert("url".to_string(), serde_json::Value::String(url));
         if format.is_some() {
             payload.insert("format".to_string(), serde_json::Value::String(selector));
+        }
+        if let Some(browser) = browser {
+            payload.insert(
+                "cookiesFromBrowser".to_string(),
+                serde_json::Value::String(browser),
+            );
+        }
+        if let Some(file) = file {
+            payload.insert("cookiesFile".to_string(), serde_json::Value::String(file));
         }
         let body = serde_json::Value::Object(payload).to_string();
         self.request("POST", "/v1/downloads", Some(body))

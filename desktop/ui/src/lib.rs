@@ -1,7 +1,7 @@
 use litchi_desktop_model::{
-    format_option_label, validate_format, validate_job_id, validate_url, virtual_window,
-    BridgeError, HealthSummary, JobPage, Metadata, QueueCache, Task, TaskStatus, QUEUE_OVERSCAN,
-    QUEUE_PAGE_SIZE, QUEUE_ROW_HEIGHT, QUEUE_VIEWPORT_HEIGHT,
+    format_option_label, validate_cookie_source, validate_format, validate_job_id, validate_url,
+    virtual_window, BridgeError, HealthSummary, JobPage, Metadata, QueueCache, Task, TaskStatus,
+    QUEUE_OVERSCAN, QUEUE_PAGE_SIZE, QUEUE_ROW_HEIGHT, QUEUE_VIEWPORT_HEIGHT,
 };
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -17,6 +17,10 @@ struct Dom {
     resolve_form: HtmlElement,
     url_input: HtmlInputElement,
     resolve_btn: HtmlButtonElement,
+    cookie_browser_select: HtmlSelectElement,
+    cookie_file_btn: HtmlButtonElement,
+    cookie_file_clear_btn: HtmlButtonElement,
+    cookie_file_label: HtmlElement,
     resolve_error: HtmlElement,
     resolve_empty: HtmlElement,
     meta_card: HtmlElement,
@@ -39,6 +43,8 @@ struct State {
     metadata: Option<Metadata>,
     resolving: bool,
     submitting: bool,
+    cookie_file: Option<String>,
+    cookie_file_picking: bool,
     resolve_error: Option<BridgeError>,
     queue_error: Option<BridgeError>,
     queue: QueueCache,
@@ -178,6 +184,11 @@ fn error_label(code: &str) -> &'static str {
         "not_found" => "任务不存在",
         "resolve_failed" => "解析失败",
         "download_failed" => "解析/下载失败",
+        "invalid_cookie_source" => "Cookie 来源无效",
+        "cookies_required" => "需要本机浏览器 Cookie",
+        "cookies_permission_denied" => "本机 Cookie 权限被拒绝",
+        "cookies_unavailable" => "本机 Cookie 不可用",
+        "file_picker_unavailable" => "无法打开文件选择器",
         "invalid_arguments" => "参数无效",
         "internal_error" => "内部错误",
         "bridge_unavailable" => "桥接不可用",
@@ -229,6 +240,10 @@ impl Ui {
             resolve_form: by_id_el(&doc, "resolve-form")?,
             url_input: by_id_input(&doc, "url-input")?,
             resolve_btn: by_id_button(&doc, "resolve-btn")?,
+            cookie_browser_select: by_id_select(&doc, "cookie-browser-select")?,
+            cookie_file_btn: by_id_button(&doc, "cookie-file-btn")?,
+            cookie_file_clear_btn: by_id_button(&doc, "cookie-file-clear-btn")?,
+            cookie_file_label: by_id_el(&doc, "cookie-file-label")?,
             resolve_error: by_id_el(&doc, "resolve-error")?,
             resolve_empty: by_id_el(&doc, "resolve-empty")?,
             meta_card: by_id_el(&doc, "meta-card")?,
@@ -252,6 +267,8 @@ impl Ui {
                 metadata: None,
                 resolving: false,
                 submitting: false,
+                cookie_file: None,
+                cookie_file_picking: false,
                 resolve_error: None,
                 queue_error: None,
                 queue: QueueCache::new(QUEUE_PAGE_SIZE, 16),
@@ -308,6 +325,93 @@ impl Ui {
             self.dom.resolve_error.set_text_content(Some(""));
             self.dom.resolve_error.set_hidden(true);
         }
+    }
+
+    fn render_cookie_controls(&self) {
+        let (file, picking) = {
+            let state = self.state.borrow();
+            (state.cookie_file.clone(), state.cookie_file_picking)
+        };
+        Self::set_disabled(&self.dom.cookie_file_btn, picking);
+        self.dom.cookie_file_btn.set_text_content(Some(if picking {
+            "选择中…"
+        } else {
+            "选择 cookie 文件…"
+        }));
+        if let Some(path) = file.as_deref() {
+            let name = path
+                .rsplit(|c| c == '/' || c == '\\')
+                .next()
+                .unwrap_or(path);
+            self.dom
+                .cookie_file_label
+                .set_text_content(Some(&format!("已选文件：{name}")));
+            self.dom.cookie_file_clear_btn.set_hidden(false);
+        } else {
+            self.dom
+                .cookie_file_label
+                .set_text_content(Some("未选择文件"));
+            self.dom.cookie_file_clear_btn.set_hidden(true);
+        }
+    }
+
+    fn current_cookie_source(&self) -> Result<(Option<String>, Option<String>), BridgeError> {
+        let raw = self.dom.cookie_browser_select.value();
+        let browser = if raw.trim().is_empty() {
+            None
+        } else {
+            Some(raw)
+        };
+        let file = self.state.borrow().cookie_file.clone();
+        validate_cookie_source(browser.as_deref(), file.as_deref())
+    }
+
+    fn clear_cookie_file(&self) {
+        self.state.borrow_mut().cookie_file = None;
+        self.render_cookie_controls();
+    }
+
+    fn pick_cookie_file(self: &Rc<Self>) {
+        if self.state.borrow().cookie_file_picking {
+            return;
+        }
+        self.state.borrow_mut().cookie_file_picking = true;
+        self.render_cookie_controls();
+        let ui = Rc::clone(self);
+        spawn_local(async move {
+            let result = match args_obj(&[]) {
+                Ok(args) => invoke("pick_cookie_file", args)
+                    .await
+                    .and_then(decode::<Option<String>>),
+                Err(err) => Err(err),
+            };
+            match result {
+                Ok(Some(path)) => {
+                    ui.dom.cookie_browser_select.set_value("");
+                    {
+                        let mut state = ui.state.borrow_mut();
+                        state.cookie_file = Some(path);
+                        state.cookie_file_picking = false;
+                        state.resolve_error = None;
+                    }
+                    ui.render_cookie_controls();
+                    ui.render_resolve_error();
+                }
+                Ok(None) => {
+                    ui.state.borrow_mut().cookie_file_picking = false;
+                    ui.render_cookie_controls();
+                }
+                Err(error) => {
+                    {
+                        let mut state = ui.state.borrow_mut();
+                        state.cookie_file_picking = false;
+                        state.resolve_error = Some(error);
+                    }
+                    ui.render_cookie_controls();
+                    ui.render_resolve_error();
+                }
+            }
+        });
     }
 
     fn render_resolve_controls(&self) {
@@ -625,6 +729,20 @@ impl Ui {
                 return;
             }
         };
+        let (cookie_browser, cookie_file) = match self.current_cookie_source() {
+            Ok(source) => source,
+            Err(error) => {
+                {
+                    let mut state = self.state.borrow_mut();
+                    state.metadata = None;
+                    state.resolve_error = Some(error);
+                }
+                self.render_meta_card();
+                self.render_resolve_error();
+                self.render_resolve_controls();
+                return;
+            }
+        };
         self.clear_resolve_for_new_request();
         self.set_notice(None);
         self.render_meta_card();
@@ -632,7 +750,14 @@ impl Ui {
         self.render_resolve_controls();
         let ui = Rc::clone(self);
         spawn_local(async move {
-            let result = match args_obj(&[("url", JsValue::from_str(&url))]) {
+            let mut pairs: Vec<(&str, JsValue)> = vec![("url", JsValue::from_str(&url))];
+            if let Some(browser) = cookie_browser.as_deref() {
+                pairs.push(("cookiesFromBrowser", JsValue::from_str(browser)));
+            }
+            if let Some(file) = cookie_file.as_deref() {
+                pairs.push(("cookiesFile", JsValue::from_str(file)));
+            }
+            let result = match args_obj(&pairs) {
                 Ok(args) => invoke("resolve_link", args)
                     .await
                     .and_then(decode::<Metadata>),
@@ -689,6 +814,18 @@ impl Ui {
             return;
         }
         let url = metadata.original_url.clone();
+        let (cookie_browser, cookie_file) = match self.current_cookie_source() {
+            Ok(source) => source,
+            Err(error) => {
+                {
+                    let mut state = self.state.borrow_mut();
+                    state.resolve_error = Some(error);
+                }
+                self.render_resolve_error();
+                self.render_resolve_controls();
+                return;
+            }
+        };
         {
             let mut state = self.state.borrow_mut();
             state.submitting = true;
@@ -703,13 +840,20 @@ impl Ui {
                 Some(value) => JsValue::from_str(value),
                 None => JsValue::NULL,
             };
-            let result =
-                match args_obj(&[("url", JsValue::from_str(&url)), ("format", format_value)]) {
-                    Ok(args) => invoke("submit_download", args)
-                        .await
-                        .and_then(decode::<Task>),
-                    Err(err) => Err(err),
-                };
+            let mut pairs: Vec<(&str, JsValue)> =
+                vec![("url", JsValue::from_str(&url)), ("format", format_value)];
+            if let Some(browser) = cookie_browser.as_deref() {
+                pairs.push(("cookiesFromBrowser", JsValue::from_str(browser)));
+            }
+            if let Some(file) = cookie_file.as_deref() {
+                pairs.push(("cookiesFile", JsValue::from_str(file)));
+            }
+            let result = match args_obj(&pairs) {
+                Ok(args) => invoke("submit_download", args)
+                    .await
+                    .and_then(decode::<Task>),
+                Err(err) => Err(err),
+            };
             match result {
                 Ok(task) => {
                     {
@@ -928,6 +1072,37 @@ impl Ui {
             .add_event_listener_with_callback("submit", submit_handler.as_ref().unchecked_ref())?;
         submit_handler.forget();
 
+        let browser_ui = Rc::clone(self);
+        let browser_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |_event: Event| {
+            let selected = browser_ui.dom.cookie_browser_select.value();
+            if !selected.trim().is_empty() {
+                browser_ui.state.borrow_mut().cookie_file = None;
+            }
+            browser_ui.render_cookie_controls();
+        }));
+        self.dom
+            .cookie_browser_select
+            .add_event_listener_with_callback("change", browser_handler.as_ref().unchecked_ref())?;
+        browser_handler.forget();
+
+        let pick_ui = Rc::clone(self);
+        let pick_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |_event: Event| {
+            pick_ui.pick_cookie_file();
+        }));
+        self.dom
+            .cookie_file_btn
+            .add_event_listener_with_callback("click", pick_handler.as_ref().unchecked_ref())?;
+        pick_handler.forget();
+
+        let clear_ui = Rc::clone(self);
+        let clear_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |_event: Event| {
+            clear_ui.clear_cookie_file();
+        }));
+        self.dom
+            .cookie_file_clear_btn
+            .add_event_listener_with_callback("click", clear_handler.as_ref().unchecked_ref())?;
+        clear_handler.forget();
+
         let download_ui = Rc::clone(self);
         let download_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |_event: Event| {
             download_ui.start_download();
@@ -1007,6 +1182,7 @@ pub fn main() -> Result<(), JsValue> {
     let ui = Rc::new(Ui::new()?);
     ui.attach()?;
     ui.render_resolve_controls();
+    ui.render_cookie_controls();
     let checker = Rc::clone(&ui);
     spawn_local(async move {
         checker.check_health().await;

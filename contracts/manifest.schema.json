@@ -41,7 +41,11 @@
         "id": { "type": ["string", "null"] },
         "title": { "type": ["string", "null"] },
         "uploader": { "type": ["string", "null"] },
-        "durationSeconds": { "type": ["number", "null"], "minimum": 0 }
+        "durationSeconds": { "type": ["number", "null"], "minimum": 0 },
+        "watermark": {
+          "type": ["boolean", "null"],
+          "description": "true=watermarked candidate/download, false=no-watermark endpoint candidate verified by metadata, null=not reported"
+        }
       }
     },
     "outputDir": { "type": "string", "minLength": 1 },
@@ -65,7 +69,7 @@
       "required": ["name", "version"],
       "additionalProperties": false,
       "properties": {
-        "name": { "enum": ["yt-dlp", "litchi-capture"] },
+        "name": { "enum": ["yt-dlp", "litchi-capture", "litchi-douyin-public"] },
         "version": { "type": "string" }
       }
     },

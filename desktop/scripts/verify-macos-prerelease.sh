@@ -8,7 +8,7 @@ set -euo pipefail
 DESKTOP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 MEDIA_PATH="${1:?usage: verify-macos-prerelease.sh <dmg|pkg> [SHA256SUMS.txt] [expected-version]}"
 SUMS_PATH="${2:-$(dirname "$MEDIA_PATH")/SHA256SUMS.txt}"
-EXPECTED_VERSION="${3:-0.5.2}"
+EXPECTED_VERSION="${3:-0.5.3}"
 MEDIA_PATH="$(cd "$(dirname "$MEDIA_PATH")" && pwd)/$(basename "$MEDIA_PATH")"
 SUMS_PATH="$(cd "$(dirname "$SUMS_PATH")" && pwd)/$(basename "$SUMS_PATH")"
 

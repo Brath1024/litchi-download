@@ -214,6 +214,27 @@ class ResolverDownloaderTest(unittest.TestCase):
         self.assertEqual(entry["sha256"], sha256_file(downloaded))
         self.assertEqual(entry["sha256"], sha256_file(self.clip))
 
+    def test_download_local_fixture_with_explicit_cookie_file_is_read_only(self):
+        url = f"{self.base_url}/clip.mp4"
+        out = Path(self.tmp.name) / "out-cookie-file"
+        cookie_file = Path(self.tmp.name) / "cookies.txt"
+        cookie_bytes = (
+            b"# Netscape HTTP Cookie File\n"
+            b"127.0.0.1\tFALSE\t/\tFALSE\t0\tprivate\tSECRET-COOKIE-VALUE\n"
+        )
+        cookie_file.write_bytes(cookie_bytes)
+        manifest, manifest_path = download(
+            url,
+            out,
+            ffmpeg_location=FFMPEG,
+            cookies_file=str(cookie_file),
+        )
+        self.assertEqual(manifest["status"], "succeeded")
+        self.assertEqual(cookie_file.read_bytes(), cookie_bytes)
+        combined = manifest_path.read_text(encoding="utf-8") + json.dumps(manifest)
+        self.assertNotIn("SECRET-COOKIE-VALUE", combined)
+        self.assertNotIn(str(cookie_file), combined)
+
     @unittest.skipUnless(FFPROBE, "ffprobe is required to verify merged streams")
     def test_manifest_rejects_output_named_manifest_json(self):
         out = Path(self.tmp.name) / "reserved-name"

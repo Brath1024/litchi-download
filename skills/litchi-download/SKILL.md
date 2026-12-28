@@ -25,7 +25,7 @@ All adapters reuse the same core operations: `resolve_url`, `list_formats`, `dow
 
 ## Typical flows
 
-- **先解析再下载**：`resolve_url(url)` → 需要时 `list_formats(url)` → `download(url, format?)` 得到 `jobId` → 轮询 `job_status(jobId)` 直到 `succeeded`/`failed`/`canceled`。MCP/REST 默认返回 `network_disabled`（yt-dlp 出站无法可靠约束，不能靠字符串过滤解决）；仅操作者显式以 `--allow-network` 启动的受信本机/桌面流程可用，CLI 直接调用保留。成功时 `payload.manifest` 符合 `contracts/manifest.schema.json`，其中 `files[].sha256` 可校验。
+- **先解析再下载**：`resolve_url(url)` → 需要时 `list_formats(url)` → `download(url, format?)` 得到 `jobId` → 轮询 `job_status(jobId)` 直到 `succeeded`/`failed`/`canceled`。MCP/REST 默认返回 `network_disabled`（yt-dlp 出站无法可靠约束，不能靠字符串过滤解决）；仅操作者显式以 `--allow-network` 启动的受信本机/桌面流程可用，CLI 直接调用保留。成功时 `payload.manifest` 符合 `contracts/manifest.schema.json`，其中 `files[].sha256` 可校验。抖音公开分享视频/短链会优先尝试匿名公开分享页 SSR 前置（0 Cookie/0 签名；格式带 `watermark` 布尔标记，`playwm` 显式为 `true`，默认仅尝试无端点水印标记候选；可用 `LITCHI_DOUYIN_PUBLIC_SSR=0` 禁用）；仅公开分享视频，失败/限流/结构变化返回 `cookies_required` 时应提示人类在桌面端显式选择本机浏览器或 cookie 文件，不要尝试通过 MCP/Agent 读取或传递本机凭据。
 - **取消**：`cancel_job(jobId)` 对排队/运行中作业生效；已结束作业原样返回。
 - **健康检查**：`health` 返回 `adapters`（`cli=available`、`mcp=stdio`、`http=loopback-only`）与依赖版本；`aihot_push` 为 `{status: available, default_mode: dry-run}`。
 - **平台矩阵**：`platform_matrix` 返回 15 个平台的 yt-dlp 支持度与探测结果，不发起任何网络请求。
@@ -37,7 +37,8 @@ All adapters reuse the same core operations: `resolve_url`, `list_formats`, `dow
 - `url`：仅 `http`/`https`，不得包含用户名/密码或控制字符，最长 2048 字符。
 - `format`：仅 `[A-Za-z0-9_.+-/*[]=<>:,~ ]{1,120}`（yt-dlp 格式选择器，不接受任意命令）。
 - `jobId`：`[A-Za-z0-9_-]{1,64}`，不接受路径。
-- 下载输出根目录由服务启动参数/环境变量 `LITCHI_DOWNLOAD_OUTPUT_DIR` 决定，接口不接受任意文件路径；采集二进制路径不在接口参数中。
+- 下载输出根目录由服务启动参数/环境变量 `LITCHI_DOWNLOAD_OUTPUT_DIR` 决定，接口不接受任意输出/采集文件路径；Cookie 仅支持人类显式授权的本机来源：CLI `--cookies-from-browser` / `--cookies-file` 或 REST/Python API 的 `cookiesFromBrowser` / `cookiesFile`（互斥、不默认、不自动探测、只读、不进入日志/payload/manifest）。**MCP 不暴露任何 Cookie 参数/路径/默认读取**，Agent 不应尝试索取或传递本机凭据；遇到 `cookies_required` / `cookies_permission_denied` 应提示人类在桌面端显式选择本机浏览器或 cookie 文件并完成钥匙串授权。
+- 采集二进制路径不在接口参数中。
 - AIHOT items 只接受 `title`、`url`（必填）与 `publishedAt`、`author`；目的地与令牌只能来自本机环境变量，队列固定在按用户隔离的 `LITCHI_DOWNLOAD_STATE_DIR` 下的 `aihot-queue.json`（`0600`，原子写入，独占锁拒绝并发写 `queue_busy`）。
 - 状态目录（默认临时目录 `litchi-download-<uid>`）拒绝符号链接/非本人/相对路径；会话状态文件 `0600` 原子写入，读取时校验所有者与回环控制地址。
 - 采集下载文件名不得与 `manifest.json` 冲突；`build_manifest` 拒绝输出名为 `manifest.json`。

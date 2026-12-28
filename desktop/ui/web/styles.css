@@ -162,6 +162,38 @@ input[type="url"] {
   font-size: 14px;
 }
 
+.cookie-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.cookie-row label {
+  font-weight: 600;
+}
+
+.cookie-row select {
+  flex: 0 1 280px;
+}
+
+.cookie-file-label {
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.cookie-hint {
+  font-size: 12px;
+  margin: 0 0 10px;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--text);
+  border-color: var(--border);
+}
+
 input[type="url"]:focus,
 select:focus,
 button:focus-visible,

@@ -176,17 +176,44 @@ class _Handler(BaseHTTPRequestHandler):
         if method == "POST":
             assert body is not None
             if path == "/v1/resolve":
-                self._require_fields(body, {"url"}, {"url"})
+                self._require_fields(
+                    body, {"url", "cookiesFromBrowser", "cookiesFile"}, {"url"}
+                )
                 self._require_network()
-                self._send_json(200, operations.resolve_url(body["url"]))
+                self._send_json(
+                    200,
+                    operations.resolve_url(
+                        body["url"],
+                        cookies_from_browser=body.get("cookiesFromBrowser"),
+                        cookies_file=body.get("cookiesFile"),
+                    ),
+                )
             elif path == "/v1/formats":
-                self._require_fields(body, {"url"}, {"url"})
+                self._require_fields(
+                    body, {"url", "cookiesFromBrowser", "cookiesFile"}, {"url"}
+                )
                 self._require_network()
-                self._send_json(200, operations.list_formats(body["url"]))
+                self._send_json(
+                    200,
+                    operations.list_formats(
+                        body["url"],
+                        cookies_from_browser=body.get("cookiesFromBrowser"),
+                        cookies_file=body.get("cookiesFile"),
+                    ),
+                )
             elif path == "/v1/downloads":
-                self._require_fields(body, {"url", "format"}, {"url"})
+                self._require_fields(
+                    body,
+                    {"url", "format", "cookiesFromBrowser", "cookiesFile"},
+                    {"url"},
+                )
                 self._require_network()
-                job = jobs.submit_download(body["url"], body.get("format"))
+                job = jobs.submit_download(
+                    body["url"],
+                    body.get("format"),
+                    cookies_from_browser=body.get("cookiesFromBrowser"),
+                    cookies_file=body.get("cookiesFile"),
+                )
                 self._send_json(202, job)
             elif path == "/v1/sniff/start":
                 self._require_fields(body, set(), set())
