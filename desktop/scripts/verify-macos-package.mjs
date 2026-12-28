@@ -174,7 +174,11 @@ function runHiddenHost(env, timeoutMs = 120000) {
         exit_code: code,
         signal,
         result: JSON.parse(lines[lines.length - 1].slice("LITCHI_WEBVIEW_RESULT ".length)),
-        stderr_tail: stderr.trim().split("\n").slice(-5).join("\n"),
+        stderr_tail: stderr.trim().split("\n").slice(-20).join("\n"),
+        stdout_extra_lines: stdout
+          .split(/\r?\n/)
+          .filter((line) => line && !line.startsWith("LITCHI_WEBVIEW_RESULT "))
+          .slice(-10),
       });
     });
   });
@@ -435,6 +439,11 @@ async function main() {
         resolve_options: result.resolve?.options?.map((option) => option.value) || [],
         download_summary: result.download?.text || null,
         core_health_in_ui: result.ready_probe?.pill || null,
+        error: result.error || null,
+        last_probe: result.last_probe || null,
+        elapsed_ms: result.elapsed_ms || null,
+        child_stderr_tail: hostRun.stderr_tail || null,
+        child_stdout_extra_lines: hostRun.stdout_extra_lines || [],
       },
       manifests,
       synthetic_clip: { sha256: clip.sha256, size_bytes: clip.bytes.length },

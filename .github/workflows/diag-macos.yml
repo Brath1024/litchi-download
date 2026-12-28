@@ -1,0 +1,81 @@
+name: Diagnostic macOS WebView
+
+on:
+  push:
+    branches: ["Brath1024/fix-ci-webview"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  diag:
+    runs-on: macos-15
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Require arm64 and install isolated build dependencies
+        run: |
+          set -euo pipefail
+          uname -s; uname -m
+          python -m pip install --disable-pip-version-check 'uv==0.13.6'
+          uv --version
+          uv python install 3.12
+          rustup toolchain install stable --profile minimal --component rustfmt --target wasm32-unknown-unknown
+          rustup default stable
+          rustc --version
+          cargo --version
+          wb_version="$(python - <<'PY'
+          import tomllib
+          from pathlib import Path
+          data = tomllib.loads(Path("desktop/Cargo.lock").read_text(encoding="utf-8"))
+          for package in data.get("package", []):
+              if package.get("name") == "wasm-bindgen":
+                  print(package["version"])
+                  break
+          PY
+          )"
+          url="https://github.com/rustwasm/wasm-bindgen/releases/download/${wb_version}/wasm-bindgen-${wb_version}-aarch64-apple-darwin.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/wasm-bindgen.tar.gz" "$url"
+          tar -xzf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m 0755 "$RUNNER_TEMP/wasm-bindgen-${wb_version}-aarch64-apple-darwin/wasm-bindgen" "$RUNNER_TEMP/bin/wasm-bindgen"
+          echo "WASM_BINDGEN=$RUNNER_TEMP/bin/wasm-bindgen" >> "$GITHUB_ENV"
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            if [ -x /opt/homebrew/bin/brew ]; then
+              eval "$(/opt/homebrew/bin/brew shellenv)"
+            fi
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ffmpeg
+          fi
+          ffmpeg -version | head -1
+
+      - name: Build DMG and run diagnostic hidden verification
+        env:
+          VERSION: 0.5.1
+          LITCHI_EXPECTED_VERSION: 0.5.1
+        run: |
+          set -euo pipefail
+          export WASM_BINDGEN="${WASM_BINDGEN:-$RUNNER_TEMP/bin/wasm-bindgen}"
+          ./desktop/scripts/build-macos-installer.sh --unsigned-prerelease
+          dmg="desktop/dist-macos/litchi-download-0.5.1-macos-arm64-unsigned-unnotarized.dmg"
+          test -f "$dmg"
+          ls -l "$dmg"
+          printenv | grep -E '^(HOME|TMPDIR|USER|LOGNAME|PATH)=' | sort || true
+          rc=0
+          node desktop/scripts/verify-macos-package.mjs "$dmg" > "$RUNNER_TEMP/diag.json" 2> "$RUNNER_TEMP/diag.err" || rc=$?
+          echo "node_rc=$rc"
+          cat "$RUNNER_TEMP/diag.json"
+          echo '--- node stderr ---'
+          cat "$RUNNER_TEMP/diag.err"
+          exit "$rc"
