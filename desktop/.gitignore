@@ -3,3 +3,6 @@
 target/
 ui/dist/
 src-tauri/gen/
+
+dist-macos/
+.cache/
