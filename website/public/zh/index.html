@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>litchi-download 文档 — 合法、获授权内容工作流的开源技术参考实现</title>
+<meta name="description" content="litchi-download 文档：macOS 安装包发布状态、MCP 快速入门与 15 平台实测矩阵。技术预览 v0.5.0 已发布（unsigned/unnotarized macOS arm64 .pkg），第三方平台下载尚未实测。">
+<link rel="canonical" href="https://litchi-download.litchiuniverse.com/zh/">
+<link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/">
+<link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/">
+<link rel="alternate" hreflang="x-default" href="https://litchi-download.litchiuniverse.com/zh/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="litchi-download Docs">
+<meta property="og:title" content="litchi-download 文档 — 合法、获授权内容工作流的开源技术参考实现">
+<meta property="og:description" content="litchi-download 文档：macOS 安装包发布状态、MCP 快速入门与 15 平台实测矩阵。技术预览 v0.5.0 已发布（unsigned/unnotarized macOS arm64 .pkg），第三方平台下载尚未实测。">
+<meta property="og:url" content="https://litchi-download.litchiuniverse.com/zh/">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content / 跳到正文</a>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="/zh/">litchi-download <span>docs</span></a>
+    <nav aria-label="主导航"><a href="/zh/" aria-current="page">首页</a>
+      <a href="/zh/macos/">macOS 安装</a>
+      <a href="/zh/mcp/">MCP 快速入门</a>
+      <a href="/zh/platforms/">平台实测矩阵</a>
+      <a href="https://github.com/Brath1024/litchi-download">GitHub</a></nav>
+    <a class="lang-switch" href="/en/" hreflang="en" lang="en">English</a>
+  </div>
+</header>
+<main id="main" class="wrap">
+<section class="hero">
+  <p class="eyebrow">技术预览 · 0.5.x</p>
+  <h1>litchi-download 文档</h1>
+  <p class="lead">面向<strong>合法、获授权内容工作流</strong>的开源技术参考实现：统一的 Python 核心封装 yt-dlp（外部依赖，不复制源码），通过 CLI、stdio MCP 与仅回环 REST + OpenAPI 薄适配器对外提供能力，配套 Tauri 2 + Rust/WASM 桌面端与默认关闭的本机回环采集服务。</p>
+  <p class="actions">
+    <a class="button primary" href="/zh/macos/">macOS 安装与发布状态</a>
+    <a class="button" href="/zh/mcp/">MCP 快速入门</a>
+    <a class="button" href="/zh/platforms/">平台实测矩阵</a>
+  </p>
+</section>
+
+<div class="callout warn">
+  <p><strong>仅用于合法、获授权的内容与技术研究。</strong>请遵守目标平台服务条款、robots 协议与著作权法律；不绕过 DRM、付费墙、验证码、风控或访问控制；不内置账号、Cookie 或任何密钥。自动化验证只使用本机回环合成媒体与 fixtures，<strong>不下载第三方媒体</strong>。</p>
+</div>
+
+<section>
+<h2>当前发布状态</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>项目</th><th>状态（2026-12-28 核对）</th></tr></thead>
+<tbody>
+<tr>
+  <td>v0.5.0 安装包</td>
+  <td><span class="pill ok">已发布 · GitHub prerelease</span> unsigned/unnotarized macOS arm64 <code>.pkg</code>，系统可能阻止运行；<a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">查看 Release</a></td>
+</tr>
+<tr>
+  <td>v0.5.1 DMG</td>
+  <td><span class="pill warn">未发布</span> 仓库内已完成本机验证，但目前<strong>没有 v0.5.1 GitHub Release</strong>，不作为可下载安装包提供。</td>
+</tr>
+<tr>
+  <td>第三方平台下载</td>
+  <td><span class="pill warn">未实测</span> 未运行任何真实平台 extractor，未下载第三方媒体；平台矩阵仅是只读登记与合规探测快照。</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>从这里开始</h2>
+<div class="cards">
+  <a class="card" href="/zh/macos/">
+    <h3>macOS 安装</h3>
+    <p>已发布的 unsigned/unnotarized macOS arm64 技术预览、校验值与未发布项说明。</p>
+    <span class="card-link">查看安装说明 →</span>
+  </a>
+  <a class="card" href="/zh/mcp/">
+    <h3>MCP 快速入门</h3>
+    <p>安装依赖、启动 stdio MCP，并在 Claude Code / Codex / Cursor 中接入 11 个固定工具。</p>
+    <span class="card-link">开始接入 →</span>
+  </a>
+  <a class="card" href="/zh/platforms/">
+    <h3>平台实测矩阵</h3>
+    <p>15 个平台的 yt-dlp 登记状态、合规元数据探测结果与明确未验证的边界。</p>
+    <span class="card-link">查看矩阵 →</span>
+  </a>
+</div>
+</section>
+
+<section>
+<h2>能力概览</h2>
+<ul class="list">
+  <li><strong>一套核心，薄适配器</strong>：CLI、stdio MCP（11 个固定工具）、仅回环 REST + OpenAPI（11 条路由）复用同一套 Python 核心操作与共享 JSON 契约。</li>
+  <li><strong>默认收紧</strong>：REST 默认关闭且只监听 <code>127.0.0.1</code>；MCP/REST 的 URL 解析、格式与下载入口默认禁用（<code>network_disabled</code>），需操作者显式 <code>--allow-network</code>；MCP <code>push_to_aihot</code> 强制仅 dry-run。</li>
+  <li><strong>本机采集有边界</strong>：Go 采集服务默认禁用，只在显式 <code>--enable</code> + 显式回环 <code>http://</code> 上游 + 会话令牌时启动；不安装 CA、不做 TLS 拦截/解密、不修改系统代理、不采集第三方流量。</li>
+  <li><strong>桌面端同栈</strong>：Tauri 2 壳 + Rust/WASM 页面（不用 TypeScript / React），仅通过 5 个类型化 IPC 命令调用固定回环核心。</li>
+  <li><strong>如实标注边界</strong>：不提供也不承诺“全平台覆盖”“原画 / 无损”“无水印 / 去水印”或任何受保护内容绕过。</li>
+</ul>
+</section>
+
+<section>
+<h2>已验证与未验证（摘要）</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>模块</th><th>已验证</th><th>未验证 / 边界</th></tr></thead>
+<tbody>
+<tr>
+  <td>Python 核心 + CLI</td>
+  <td>60 个本机回环/防御性回归用例通过；干净虚拟环境安装 <code>yt-dlp==2026.12.12</code> 后，本机合成媒体 resolve/download 生成含 SHA-256 的 manifest。</td>
+  <td>未运行任何第三方平台 extractor、未下载第三方媒体；抖音图文 note 返回 <code>unsupported_note</code>；快手未支持。</td>
+</tr>
+<tr>
+  <td>适配器（MCP / REST / AIHOT）</td>
+  <td>MCP 11 工具与 REST 11 路由回环测试、Bearer 鉴权、Host/Origin 校验、URL 网络默认禁用、MCP AIHOT 强制 dry-run。</td>
+  <td>公网/多客户端并发压测与官方 SDK 互操作未测；未向真实 AIHOT 发写请求。</td>
+</tr>
+<tr>
+  <td>桌面端</td>
+  <td>无头构建/测试、隐藏窗口原生 WKWebView 真实 IPC 11/11 轮（解析/格式/下载/取消/错误/10k 队列）。</td>
+  <td>可见前台窗口、真实 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU 未测；未做真实双击安装。</td>
+</tr>
+<tr>
+  <td>平台登记（15 个）</td>
+  <td>只读 yt-dlp 支持度登记 + 2026-12-27 合规探测快照（<code>metadata_found</code> 6、<code>metadata_missing</code> 4、<code>skipped_robots</code> 5）。</td>
+  <td>不等同平台可用或覆盖；未运行 extractor、未使用登录态/Cookie、未绕过风控。</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="muted">完整矩阵与证据见 <a href="https://github.com/Brath1024/litchi-download#已验证--未验证矩阵">GitHub README</a> 与 <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/platform-coverage.md">docs/platform-coverage.md</a>。</p>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="wrap"><p>© 2026 litchi-download · Apache-2.0 · <a href="https://github.com/Brath1024/litchi-download">GitHub</a> · <a href="https://github.com/Brath1024/litchi-download/releases">Releases</a></p><p>仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。</p></div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,89 @@
+<!--
+title: MCP quick start — litchi-download Docs
+description: Set up litchi-download stdio MCP: install dependencies, launch the server, and add 11 fixed tools in Claude Code, Codex, or Cursor. URL tools are off by default.
+-->
+<section class="hero">
+  <p class="eyebrow">Agent integration · stdio MCP</p>
+  <h1>MCP quick start</h1>
+  <p class="lead">litchi-download exposes <strong>11 fixed tools</strong> over stdio JSON-RPC 2.0, launched explicitly by the MCP client, with <strong>no network listener</strong>. Every tool schema uses <code>additionalProperties: false</code>.</p>
+</section>
+
+<div class="callout warn">
+  <p><strong>Defaults first:</strong> URL resolve, formats, and download tools are disabled by default (returning <code>network_disabled</code>) and require explicit <code>--allow-network</code> at startup for trusted local/desktop flows; <code>push_to_aihot</code> is forced to dry-run only; <code>sniff_start</code> takes no arguments and uses only the operator-configured loopback upstream. <strong>Real third-party platforms remain untested.</strong></p>
+</div>
+
+<section>
+<h2>1. Prepare dependencies</h2>
+<p>Prerequisites: Python ≥ 3.11 (managed here with uv / CPython 3.12) and uv; ffmpeg / ffprobe (for audio-video merge and synthetic test media); Go ≥ 1.22 (only for the optional capture service). Run from the repository root:</p>
+<pre><code>cd core
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python 'yt-dlp==2026.12.12'
+
+PYTHONPATH=src .venv/bin/python -m litchi_download version
+PYTHONPATH=src .venv/bin/python -m litchi_download health</code></pre>
+</section>
+
+<section>
+<h2>2. Launch stdio MCP</h2>
+<pre><code>cd &lt;repo&gt;
+PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
+  --output-dir /absolute/path/to/downloads
+
+# Only for trusted local tests/desktop flows that need URL network tools:
+#   --allow-network</code></pre>
+<p>If <code>--output-dir</code> is omitted, it falls back to <code>LITCHI_DOWNLOAD_OUTPUT_DIR</code>, then to <code>~/Downloads/litchi-download</code>. The directory is fixed by the launcher; MCP tool parameters contain no arbitrary paths, commands, or binary fields.</p>
+</section>
+
+<section>
+<h2>3. Configure a client</h2>
+<p>Replace <code>&lt;repo&gt;</code> and <code>&lt;abs&gt;</code> with absolute paths. <strong>Claude Code</strong> project <code>.mcp.json</code> and <strong>Cursor</strong> project <code>.cursor/mcp.json</code> use the same JSON:</p>
+<pre><code>{
+  "mcpServers": {
+    "litchi-download": {
+      "command": "&lt;repo&gt;/core/.venv/bin/python",
+      "args": ["-m", "litchi_download", "mcp", "--output-dir", "&lt;abs&gt;/litchi-downloads"],
+      "env": { "PYTHONPATH": "&lt;repo&gt;/core/src" }
+    }
+  }
+}</code></pre>
+<p><strong>Codex</strong> <code>~/.codex/config.toml</code>:</p>
+<pre><code>[mcp_servers.litchi-download]
+command = "&lt;repo&gt;/core/.venv/bin/python"
+args = ["-m", "litchi_download", "mcp", "--output-dir", "&lt;abs&gt;/litchi-downloads"]
+env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
+<p>For CLI, loopback-only REST + OpenAPI, and AIHOT push details, see <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/agent-integration.md">docs/agent-integration.md</a> and <a href="https://github.com/Brath1024/litchi-download/blob/main/skills/litchi-download/SKILL.md">skills/litchi-download/SKILL.md</a>.</p>
+</section>
+
+<section>
+<h2>Tools (11)</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Tool</th><th>Input</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td><code>resolve_url</code></td><td><code>url</code></td><td>Resolve to unified metadata (no download); disabled by default, requires startup <code>--allow-network</code></td></tr>
+<tr><td><code>list_formats</code></td><td><code>url</code></td><td>Return normalized formats; disabled by default, requires <code>--allow-network</code></td></tr>
+<tr><td><code>download</code></td><td><code>url</code>, optional <code>format</code></td><td>Submit an async download job (<code>contracts/task.schema.json</code>, <code>kind=download</code>); disabled by default, requires <code>--allow-network</code></td></tr>
+<tr><td><code>job_status</code></td><td><code>jobId</code></td><td>Query a job; on success <code>payload.manifest</code> follows <code>contracts/manifest.schema.json</code></td></tr>
+<tr><td><code>cancel_job</code></td><td><code>jobId</code></td><td>Request cancellation of a queued/running job; finished jobs are returned as-is</td></tr>
+<tr><td><code>platform_matrix</code></td><td>none</td><td>15-platform registry and recorded compliance probe results</td></tr>
+<tr><td><code>sniff_start</code></td><td>none</td><td>Starts only the loopback <code>http://host:port</code> upstream configured by the operator via <code>LITCHI_CAPTURE_UPSTREAM</code>; returns <code>capture_not_configured</code> if unset</td></tr>
+<tr><td><code>sniff_list</code></td><td>none</td><td>List resources in the current loopback capture session</td></tr>
+<tr><td><code>sniff_stop</code></td><td>none</td><td>Stop capture and release ports and temporary directories</td></tr>
+<tr><td><code>push_to_aihot</code></td><td><code>items</code>, optional <code>dryRun</code> (must be <code>true</code>)</td><td>Validate and map to an AIHOT payload with fixed <code>sourceId/sourceName=litchi-download</code>; <strong>forced to dry-run only</strong>, <code>dryRun=false</code> returns <code>aihot_dry_run_only</code></td></tr>
+<tr><td><code>health</code></td><td>none</td><td>Version, adapter and dependency status (<code>aihot_push.status=available, default_mode=dry-run</code>)</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>Security defaults</h2>
+<ul class="list">
+  <li><strong>No network listener</strong>: MCP is stdio-only; REST is off by default and requires <code>--enable --port</code> plus <code>LITCHI_REST_TOKEN</code> (≥32 non-whitespace chars), binds <code>127.0.0.1</code> only, and validates <code>Host</code>/<code>Origin</code>.</li>
+  <li><strong>Input validation</strong>: URLs accept only <code>http</code>/<code>https</code> and reject credentials and control characters; <code>format</code> and <code>jobId</code> have strict character sets and length limits; all tool schemas use <code>additionalProperties: false</code>.</li>
+  <li><strong>Fixed capture upstream</strong>: <code>sniff_start</code> reads only <code>LITCHI_CAPTURE_UPSTREAM</code>; no CA installation, no TLS interception/decryption, no system proxy changes, no third-party traffic capture.</li>
+  <li><strong>State and logs</strong>: per-user state directory (<code>0700</code> dir, <code>0600</code> files, atomic writes); logs record no tokens, query strings, request headers, or bodies.</li>
+  <li><strong>Risk after opt-in</strong>: once <code>--allow-network</code> is enabled, yt-dlp can still reach arbitrary <code>http</code>/<code>https</code> targets; this switch is for trusted local/desktop flows, not a sandbox.</li>
+</ul>
+<p class="muted">Contracts and full details: <a href="https://github.com/Brath1024/litchi-download/blob/main/contracts/openapi.json">contracts/openapi.json</a>, <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/agent-integration.md">docs/agent-integration.md</a>, <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+</section>

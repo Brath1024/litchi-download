@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="{{html_lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical}}">
+<link rel="alternate" hreflang="zh-CN" href="{{alt_zh}}">
+<link rel="alternate" hreflang="en" href="{{alt_en}}">
+<link rel="alternate" hreflang="x-default" href="{{alt_default}}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="litchi-download Docs">
+<meta property="og:title" content="{{title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<meta property="og:locale" content="{{og_locale}}">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content / 跳到正文</a>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="{{home_url}}">litchi-download <span>docs</span></a>
+    <nav aria-label="{{nav_label}}">{{nav}}</nav>
+    <a class="lang-switch" href="{{switch_url}}" hreflang="{{switch_hreflang}}" lang="{{switch_html_lang}}">{{switch_label}}</a>
+  </div>
+</header>
+<main id="main" class="wrap">
+{{body}}
+</main>
+<footer class="site-footer">
+  <div class="wrap">{{footer}}</div>
+</footer>
+</body>
+</html>

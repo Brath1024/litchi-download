@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform test matrix — litchi-download Docs</title>
+<meta name="description" content="15-platform matrix: yt-dlp 2026.12.12 registry and 2026-12-27 compliance probes (found 6, missing 4, skipped_robots 5). Not proof of platform availability.">
+<link rel="canonical" href="https://litchi-download.litchiuniverse.com/en/platforms/">
+<link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/platforms/">
+<link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/platforms/">
+<link rel="alternate" hreflang="x-default" href="https://litchi-download.litchiuniverse.com/zh/platforms/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="litchi-download Docs">
+<meta property="og:title" content="Platform test matrix — litchi-download Docs">
+<meta property="og:description" content="15-platform matrix: yt-dlp 2026.12.12 registry and 2026-12-27 compliance probes (found 6, missing 4, skipped_robots 5). Not proof of platform availability.">
+<meta property="og:url" content="https://litchi-download.litchiuniverse.com/en/platforms/">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content / 跳到正文</a>
+<header class="site-header">
+  <div class="wrap header-row">
+    <a class="brand" href="/en/">litchi-download <span>docs</span></a>
+    <nav aria-label="Main navigation"><a href="/en/">Home</a>
+      <a href="/en/macos/">macOS install</a>
+      <a href="/en/mcp/">MCP quick start</a>
+      <a href="/en/platforms/" aria-current="page">Platform matrix</a>
+      <a href="https://github.com/Brath1024/litchi-download">GitHub</a></nav>
+    <a class="lang-switch" href="/zh/platforms/" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+  </div>
+</header>
+<main id="main" class="wrap">
+<section class="hero">
+  <p class="eyebrow">Platform matrix · Compliance probe snapshot</p>
+  <h1>Platform test matrix</h1>
+  <p class="lead">The table below combines the read-only yt-dlp <code>2026.12.12</code> support registry with a one-off compliance metadata probe on <strong>2026-12-27 (UTC)</strong>. <strong>Registry “supported” is not proof of platform availability or coverage</strong>; the project has not run any real platform extractor and has not downloaded any third-party media.</p>
+</section>
+
+<div class="callout warn">
+  <p><strong>Summary (15 platforms):</strong> <code>metadata_found</code> 6 (youku, iqiyi, tencent, tiktok, vimeo, twitch); <code>metadata_missing</code> 4 (bilibili, xigua, douyin, youtube); <code>skipped_robots</code> 5 (xiaohongshu, weibo, kuaishou, x, instagram); <code>blocked</code> / <code>http_error</code> / <code>error</code> / <code>untested</code> are all 0.</p>
+</div>
+
+<section>
+<h2>15-platform registry and probe results</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Platform</th><th>Region</th><th>yt-dlp registry</th><th>Compliance probe</th><th>Notes / boundaries</th></tr></thead>
+<tbody>
+<tr>
+  <td>Bilibili <code>bilibili</code></td><td>cn</td><td>supported</td><td><code>metadata_missing</code></td>
+  <td>Public video page 200 / 51,037 B; no static title or OpenGraph found in anonymous HTML; <code>b23.tv</code> short links need resolving first; extractor not run.</td>
+</tr>
+<tr>
+  <td>Xiaohongshu <code>xiaohongshu</code></td><td>cn</td><td>supported</td><td><code>skipped_robots</code></td>
+  <td>robots.txt has <code>Disallow: /</code> for <code>*</code>; page not requested; matches only <code>/explore/&lt;id&gt;</code> and <code>/discovery/item/&lt;id&gt;</code>; <code>xhslink.com</code> short links need resolving.</td>
+</tr>
+<tr>
+  <td>Weibo <code>weibo</code></td><td>cn</td><td>supported</td><td><code>skipped_robots</code></td>
+  <td>robots rejects; page not requested; login/risk-controlled content out of scope.</td>
+</tr>
+<tr>
+  <td>Xigua <code>xigua</code></td><td>cn</td><td>supported</td><td><code>metadata_missing</code></td>
+  <td>Homepage probe 200 / 7,765 B; no static title or OpenGraph parsed; login/member content out of scope.</td>
+</tr>
+<tr>
+  <td>Youku <code>youku</code></td><td>cn</td><td>supported</td><td><code>metadata_found</code></td>
+  <td>Homepage redirected, read hit the 512 KiB cap (truncated); parsed title, description, and og; member/paid content out of scope.</td>
+</tr>
+<tr>
+  <td>iQIYI <code>iqiyi</code></td><td>cn</td><td>supported</td><td><code>metadata_found</code></td>
+  <td>Homepage 9,122 B; parsed title, description, and one JSON-LD block; includes iq.com international; some content requires VIP login.</td>
+</tr>
+<tr>
+  <td>Tencent Video <code>tencent</code></td><td>cn</td><td>supported</td><td><code>metadata_found</code></td>
+  <td><code>v.qq.com</code> 141,898 B; parsed og / twitter / description / JSON-LD; VIP content out of scope.</td>
+</tr>
+<tr>
+  <td>Douyin <code>douyin</code></td><td>cn</td><td><strong>partial</strong></td><td><code>metadata_missing</code></td>
+  <td>Upstream matches only <code>douyin.com/video/&lt;id&gt;</code>; no short links, image-text notes, or user-page batches. Public page 200 / 72,914 B with no static metadata; P2 adds an offline-fixture share-text/short-link normalization plugin with redirect safety limits, <strong>no real online short-link redirect tested</strong>; image-text notes return <code>unsupported_note</code> and are rejected before any request; media CDN direct URLs are not extracted or verified.</td>
+</tr>
+<tr>
+  <td>Kuaishou <code>kuaishou</code></td><td>cn</td><td><strong>not_supported</strong></td><td><code>skipped_robots</code></td>
+  <td>No Kuaishou extractor in yt-dlp <code>2026.12.12</code>; robots rejects the probe; future plan is recorded only and not implemented.</td>
+</tr>
+<tr>
+  <td>YouTube <code>youtube</code></td><td>global</td><td>supported</td><td><code>metadata_missing</code></td>
+  <td>No static title/OpenGraph within the 512 KiB read cap (truncated), so this does not prove metadata is absent; extractor untested.</td>
+</tr>
+<tr>
+  <td>TikTok <code>tiktok</code></td><td>global</td><td>supported</td><td><code>metadata_found</code></td>
+  <td>Official account page 402,463 B; static title only, no OpenGraph/meta; extractor untested.</td>
+</tr>
+<tr>
+  <td>X <code>x</code></td><td>global</td><td>supported</td><td><code>skipped_robots</code></td>
+  <td>robots rejects; page not requested; anonymous access is often restricted and is not bypassed; extractor untested.</td>
+</tr>
+<tr>
+  <td>Instagram <code>instagram</code></td><td>global</td><td>supported</td><td><code>skipped_robots</code></td>
+  <td>robots.txt states automated collection without permission is prohibited and rejects the probe UA; page not requested; extractor untested.</td>
+</tr>
+<tr>
+  <td>Vimeo <code>vimeo</code></td><td>global</td><td>supported</td><td><code>metadata_found</code></td>
+  <td>Waited 2 s per crawl-delay; 13,437 B; parsed title, og / twitter / description / og:image; extractor untested.</td>
+</tr>
+<tr>
+  <td>Twitch <code>twitch</code></td><td>global</td><td>supported</td><td><code>metadata_found</code></td>
+  <td>Official channel page 237,884 B; parsed title, og / twitter / description / JSON-LD; extractor untested.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>Probe method and compliance boundaries</h2>
+<ol class="list">
+  <li>For each platform, fetch its <code>robots.txt</code> first and evaluate the target URL with the standard <code>urllib.robotparser</code> using probe UA <code>litchi-download-probe/0.1</code>.</li>
+  <li>If robots disallows, is unreachable, or returns 401/403: <strong>do not request the target page</strong>; record <code>skipped_robots</code> / <code>skipped_robots_unreachable</code> with the reason.</li>
+  <li>If robots allows, honor <code>Crawl-delay</code> (capped at 5 s), then send exactly <strong>one</strong> anonymous HTTPS GET: no Cookie, no login state, no Authorization, no JavaScript, no CA installation, no system proxy modification.</li>
+  <li>Read at most 512 KiB per site (<code>truncated</code> marks the cap), 15 s timeout, normal TLS verification; parse only static HTML <code>&lt;title&gt;</code> and a few <code>meta</code> tags; <strong>download no media</strong>.</li>
+</ol>
+<p><code>metadata_found</code> only means page-level metadata such as a title exists in static HTML; it is <strong>not</strong> proof that a yt-dlp extractor works or that a media stream is obtainable.</p>
+</section>
+
+<section>
+<h2>Additions: Douyin normalization and loopback capture</h2>
+<ul class="list">
+  <li><strong>Douyin (P2)</strong>: <code>normalize</code> extracts a Douyin URL on allowed domains from share text; short links are resolved with anonymous GETs reading only <code>Location</code> (https only, allowed hosts only, max 4 hops, loops and URL credentials rejected); plugin <code>LitchiDouyinShareIE</code> delegates to upstream <code>DouyinIE</code>. Real online short-link redirects, real share pages, media CDN direct URLs, and image-text notes are unverified or unimplemented.</li>
+  <li><strong>Kuaishou (P2)</strong>: only a future plan is recorded (own/explicitly authorized environment, user opt-in, off by default, no CA, no system proxy changes, no third-party TLS interception/decryption); <strong>no extraction or capture is implemented</strong>.</li>
+  <li><strong>Loopback capture (P3)</strong>: the Go <code>litchi-capture</code> service targets only an explicitly configured self-owned loopback HTTP test source. Verified: restricted proxy, session token, Host/Origin checks, limits, resource lists without query strings, download manifest, stop/release. <strong>This is not third-party platform coverage</strong>; HTTPS upstream, external targets, CONNECT, third-party traffic, long-run stress, and abnormal-exit cleanup are untested.</li>
+</ul>
+</section>
+
+<section>
+<h2>Explicitly untested</h2>
+<ul class="list">
+  <li>None of the 15 platforms has had a <strong>real yt-dlp extractor run</strong>; <code>supported</code> / <code>partial</code> / <code>not_supported</code> are read-only source conclusions for pinned version <code>2026.12.12</code>; platforms can change at any time.</li>
+  <li>Real Douyin short-link redirects are untested; canonical Douyin video pages are verified only at URL normalization/recognition; no media downloaded or extracted; image-text notes unimplemented and unprobed; Kuaishou unimplemented.</li>
+  <li>Content-page coverage is incomplete: Xigua, Youku, iQIYI, Tencent Video, and Douyin were probed only on public homepages; Xiaohongshu, Weibo, Kuaishou, X, and Instagram were not requested at all due to robots.</li>
+  <li>robots rules are point-in-time snapshots and may change; re-check before every probe and never reuse past allowances.</li>
+  <li>No CAPTCHA, paywall, DRM, or risk control is bypassed; no third-party media is downloaded; no promise of full coverage, original/lossless quality, or watermark removal.</li>
+</ul>
+<p class="muted">Full evidence and machine-readable data: <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/platform-coverage.md">docs/platform-coverage.md</a>, <a href="https://github.com/Brath1024/litchi-download/blob/main/core/src/litchi_download/data/platform_probes.json">platform_probes.json</a>.</p>
+</section>
+</main>
+<footer class="site-footer">
+  <div class="wrap"><p>© 2026 litchi-download · Apache-2.0 · <a href="https://github.com/Brath1024/litchi-download">GitHub</a> · <a href="https://github.com/Brath1024/litchi-download/releases">Releases</a></p><p>For lawful, authorized content and technical research only. Based on repository docs and release status checked 2026-12-28.</p></div>
+</footer>
+</body>
+</html>

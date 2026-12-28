@@ -1,0 +1,105 @@
+<!--
+title: litchi-download Docs — open-source content workflow reference
+description: Docs for litchi-download: macOS release status, MCP quick start, and the 15-platform test matrix. Published: v0.5.0 prerelease; platform downloads untested.
+-->
+<section class="hero">
+  <p class="eyebrow">Technical preview · 0.5.x</p>
+  <h1>litchi-download Docs</h1>
+  <p class="lead">An open-source technical reference implementation for <strong>lawful, authorized content workflows</strong>: a unified Python core wraps yt-dlp (an external dependency; no source copied) and exposes it through thin CLI, stdio MCP, and loopback-only REST + OpenAPI adapters, with a Tauri 2 + Rust/WASM desktop frontend and a loopback-only capture service that is disabled by default.</p>
+  <p class="actions">
+    <a class="button primary" href="/en/macos/">macOS install &amp; release status</a>
+    <a class="button" href="/en/mcp/">MCP quick start</a>
+    <a class="button" href="/en/platforms/">Platform test matrix</a>
+  </p>
+</section>
+
+<div class="callout warn">
+  <p><strong>For lawful, authorized content and technical research only.</strong> Respect target-platform terms, robots rules, and copyright law; never bypass DRM, paywalls, CAPTCHAs, risk controls, or access controls. The repository contains no accounts, cookies, or secrets. Automated verification uses only local loopback synthetic media and fixtures; <strong>no third-party media is downloaded</strong>.</p>
+</div>
+
+<section>
+<h2>Current release status</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Item</th><th>Status (checked 2026-12-28)</th></tr></thead>
+<tbody>
+<tr>
+  <td>v0.5.0 installer</td>
+  <td><span class="pill ok">Published · GitHub prerelease</span> unsigned/unnotarized macOS arm64 <code>.pkg</code>; macOS may block it. <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">View the release</a></td>
+</tr>
+<tr>
+  <td>v0.5.1 DMG</td>
+  <td><span class="pill warn">Not published</span> Locally verified in the repository, but there is currently <strong>no v0.5.1 GitHub Release</strong>; it is not offered as a downloadable installer.</td>
+</tr>
+<tr>
+  <td>Third-party platform downloads</td>
+  <td><span class="pill warn">Untested</span> No real platform extractor has been run and no third-party media downloaded; the platform matrix is only a read-only registry plus a compliance probe snapshot.</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2>Start here</h2>
+<div class="cards">
+  <a class="card" href="/en/macos/">
+    <h3>macOS install</h3>
+    <p>The published unsigned/unnotarized macOS arm64 technical preview, checksums, and unpublished items.</p>
+    <span class="card-link">Read install notes →</span>
+  </a>
+  <a class="card" href="/en/mcp/">
+    <h3>MCP quick start</h3>
+    <p>Install dependencies, launch stdio MCP, and connect the 11 fixed tools in Claude Code / Codex / Cursor.</p>
+    <span class="card-link">Connect an agent →</span>
+  </a>
+  <a class="card" href="/en/platforms/">
+    <h3>Platform test matrix</h3>
+    <p>yt-dlp registry status, compliance metadata probe results, and explicitly untested boundaries for 15 platforms.</p>
+    <span class="card-link">View the matrix →</span>
+  </a>
+</div>
+</section>
+
+<section>
+<h2>Capability overview</h2>
+<ul class="list">
+  <li><strong>One core, thin adapters</strong>: CLI, stdio MCP (11 fixed tools), and loopback-only REST + OpenAPI (11 routes) call the same Python core operations and share one set of JSON contracts.</li>
+  <li><strong>Strict by default</strong>: REST is off by default and binds <code>127.0.0.1</code> only; URL resolve, formats, and download entry points are disabled by default in MCP/REST (<code>network_disabled</code>) and require explicit operator <code>--allow-network</code>; MCP <code>push_to_aihot</code> is forced to dry-run only.</li>
+  <li><strong>Bounded local capture</strong>: the Go capture service is disabled by default and starts only with explicit <code>--enable</code> + an explicit loopback <code>http://</code> upstream + a session token; no CA installation, no TLS interception/decryption, no system proxy changes, and no third-party traffic capture.</li>
+  <li><strong>Same-stack desktop</strong>: a Tauri 2 shell + a page written in Rust and compiled to WASM (no TypeScript / React), calling only the fixed loopback core through five typed IPC commands.</li>
+  <li><strong>Honest boundaries</strong>: the project does not offer or promise “full platform coverage”, “original quality / lossless”, “watermark-free / watermark removal”, or any protected-content bypass.</li>
+</ul>
+</section>
+
+<section>
+<h2>Verified vs. unverified (summary)</h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>Area</th><th>Verified</th><th>Unverified / boundaries</th></tr></thead>
+<tbody>
+<tr>
+  <td>Python core + CLI</td>
+  <td>60 local loopback/defensive regression tests pass; after installing <code>yt-dlp==2026.12.12</code> in a clean virtualenv, local synthetic media resolve/download produces a manifest with SHA-256.</td>
+  <td>No third-party platform extractor has been run and no third-party media downloaded; Douyin image-text notes return <code>unsupported_note</code>; Kuaishou is unsupported.</td>
+</tr>
+<tr>
+  <td>Adapters (MCP / REST / AIHOT)</td>
+  <td>Loopback tests for 11 MCP tools and 11 REST routes, Bearer auth, Host/Origin checks, URL network disabled by default, MCP AIHOT forced dry-run.</td>
+  <td>Public-network / multi-client load tests and official SDK interop untested; no write request to a real AIHOT instance.</td>
+</tr>
+<tr>
+  <td>Desktop</td>
+  <td>Headless build/tests and hidden-window native WKWebView real IPC 11/11 runs (resolve/format/download/cancel/error/10k queue).</td>
+  <td>Visible foreground window, real rAF frame time, 4-hour/50,000-event run, and idle memory/CPU untested; no real double-click install.</td>
+</tr>
+<tr>
+  <td>Platform registry (15)</td>
+  <td>Read-only yt-dlp registry + 2026-12-27 compliance probe snapshot (<code>metadata_found</code> 6, <code>metadata_missing</code> 4, <code>skipped_robots</code> 5).</td>
+  <td>Not proof of platform availability or coverage; no extractor run, no login/Cookie used, no risk-control bypass.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="muted">See the full matrix and evidence in the <a href="https://github.com/Brath1024/litchi-download/blob/main/README.en.md#verified--unverified-matrix">GitHub README</a> and <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/platform-coverage.md">docs/platform-coverage.md</a>.</p>
+</section>
