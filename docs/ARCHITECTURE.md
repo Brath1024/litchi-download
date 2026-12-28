@@ -1,7 +1,7 @@
 # litchi-download 架构设计（P6 + 桌面端 + 安全加固修订）
 
 - 日期：2026-12-28（P0/P1 已验收；P2/P3/P4/P5 交付；P6 发布准备；桌面端 Tauri 2 壳 + Rust/WASM 页面已实现，并完成隐藏窗口原生 WKWebView 真实验证与短程性能采样；随后完成一轮安全加固修订）
-- 阶段：P6 发布准备 + 桌面端已实现 + 安全加固修订（未提交、未推送、未打 tag、未发布、未改仓库设置）。功能范围：统一核心操作 + CLI / stdio MCP / 仅回环 REST + OpenAPI 三种薄适配器 + AIHOT 推送客户端 + Tauri 2 壳 / Rust/WASM 桌面前端（链接解析、格式选择、下载进度与队列取消、空态/错误、分页 + 虚拟列表；**已用隐藏窗口原生 WKWebView 验证真实 IPC/页面加载/交互与短程采样；可见前台窗口、真实 rAF 帧时间、长时稳定性与打包签名未测**）；采集仍为 P3 的 headless Go 回环固定上游受限反向代理，**仅支持用户主动开启、显式配置的本机自有 HTTP 测试源**；**不含外部目标/通用转发/CONNECT/HTTPS 解密/CA/系统代理修改**；AIHOT 只做推送客户端，不改 AIHOT
+- 阶段：技术预览（候选分支 `preview/technical-preview-0.5.0` / 草稿 PR #1，CI `test` + `desktop` 已通过；未合并、未打 tag、未发布、未改仓库设置）。功能范围：统一核心操作 + CLI / stdio MCP / 仅回环 REST + OpenAPI 三种薄适配器 + AIHOT 推送客户端 + Tauri 2 壳 / Rust/WASM 桌面前端（链接解析、格式选择、下载进度与队列取消、空态/错误、分页 + 虚拟列表；**已用隐藏窗口原生 WKWebView 验证真实 IPC/页面加载/交互与短程采样；可见前台窗口、真实 rAF 帧时间、长时稳定性与打包签名未测**）；采集仍为 P3 的 headless Go 回环固定上游受限反向代理，**仅支持用户主动开启、显式配置的本机自有 HTTP 测试源**；**不含外部目标/通用转发/CONNECT/HTTPS 解密/CA/系统代理修改**；AIHOT 只做推送客户端，不改 AIHOT
 - 许可：Apache-2.0（详见 `LICENSE`、`NOTICE`）
 
 ## 1. 边界与合规红线（先于功能）
@@ -240,12 +240,12 @@ SECURITY.md                        安全边界与漏洞报告（P6）
 
 依赖方向：`core` 不依赖 `capture` 与 `desktop` 的实现；`desktop` 只依赖核心公开接口；`capture` 仅由核心在用户显式授权时调用（未来）。
 
-## 7. 构建与发布（P6 发布准备，未发布）
+## 7. 构建与发布（技术预览：候选分支 / 草稿 PR #1，未合并、未发布）
 
 - 打包形态（未来）：uv 管理的 Python 运行时（含锁定版本 yt-dlp 依赖）+ Go 单文件二进制（sidecar）+ Tauri 2 桌面壳（Rust 宿主 + 编译后的 Rust/WASM 前端资源）；不引入运行时上游源码。当前无打包产物。
 - `.github/workflows/ci.yml`（P6 新增，安全加固修订补充桌面 job）：`contents: read`；Go 格式 / vet / test / build；Python 3.12 + 固定 `yt-dlp==2026.12.12` + `ruff==0.17.8`；ruff、JSON 契约校验与 60 个本机回环/防御性回归测试；新增 Linux `desktop` job：`cargo fmt --check`、model/host 单测与 loopback_core 集成、WASM 构建、生产壳与隐藏测试宿主编译检查（`--all-targets`）；不访问第三方站点或媒体。
 - `.github/workflows/release.yml`（P6 新增，参考 b-shell 本地只读模式）：仅 `v*` tag 触发；先通过复用的 CI 工作流，之后 release job 才获得 `contents: write`；校验版本与 tag 一致、已存在 Release 幂等跳过、`--verify-tag`；不依赖官网 / Gitee 等站点外网。
-- **P6 本轮不提交、不推送、不打 tag、不创建 Release、不修改仓库设置**；工作流未在 GitHub 实际运行。发布动作与缺口顺序见 `docs/RELEASE-CHECKLIST.md`。
+- **当前状态**：候选分支 `preview/technical-preview-0.5.0` 已推送（草稿 PR #1）；GitHub Actions CI 的 `test` 与 `desktop` job 已通过（`495d5c8`，run `52209184533`）；`release.yml` 尚未触发；未合并到 `main`、未打 tag、未创建 Release、未修改仓库设置。发布动作与缺口顺序见 `docs/RELEASE-CHECKLIST.md`。
 
 ## 8. 上游许可与清洁室约束
 
@@ -261,8 +261,8 @@ SECURITY.md                        安全边界与漏洞报告（P6）
 - P3 仅验证了**本机回环、显式配置的自有 HTTP 测试源**（自制合成媒体 + curl/CLI 端到端 + Go/Python 测试）；本地验证不等于任何第三方平台覆盖。HTTPS 上游、外部目标、CONNECT、代理自动发现、真实平台页面/登录态/受保护媒体、快手采集、抖音图文 note 与真实短链均未实现或未验证；Go 采集服务不包含 CA、TLS 解密、系统代理修改，也不需要 USB 设备。
 - P4 验证仅限本机无头：stdio MCP 真实子进程握手与工具调用、仅回环 REST 契约与鉴权/来源检查、作业成功与取消、输入边界、日志脱敏、CLI 显式启动守卫与既有回归；使用回环合成媒体 fixture，未下载任何第三方媒体。未验证：外部网络访问/公网绑定、多客户端并发压测、MCP 官方 SDK 互操作（按 MCP JSON-RPC 基础协议自行实现并实测握手）、Windows/Linux 平台、真实平台 extractor 与采集。
 - P5 验证仅限本机：dry-run payload 映射/分批校验、`core/tests/test_aihot.py` 中本机专用测试 HTTP 服务的固定映射/成功/部分成功/限流（重试计入）/有界重试/429/5xx/401/409/400/连接拒绝/超时/畸形 200/重定向不跟随/本地队列权限与不含 token/CLI/MCP/Python API；安全加固后 MCP `dryRun=false` 被拒绝且不发请求、队列锁冲突返回 `queue_busy`、状态目录拒绝符号链接/相对路径；不向真实 AIHOT 发写请求、不读取或打印真实 token、不改 AIHOT。未验证：真实 AIHOT 实例写请求与 `INGEST_TOKEN`、多机/NFS/Windows 锁语义与高并发竞争、外部网络/网关差异。
-- P6 仅做发布准备并交回总监复核：双语 README、SECURITY.md、CLI / Agent 文档核对、CI 与 Release 工作流（静态检查通过但未在 GitHub 运行）、发布清单；不提交、不推送、不打 tag、不发布、不改仓库设置、不改 AIHOT。缺口与建议顺序见 `docs/RELEASE-CHECKLIST.md`。
-- 安全加固修订（2026-12-28 续，交回独立复审）：MCP AIHOT 强制 dry-run、CLI 人工 `--send` 保留；MCP/REST 采集仅用 `LITCHI_CAPTURE_UPSTREAM`；Go 数据面会话令牌 + Host/Origin 校验；状态目录按用户隔离/拒绝不安全路径/原子写入 + AIHOT 队列独占锁；MCP/REST URL 网络入口默认禁用（`--allow-network` 显式开启，保留受限测试与桌面合法流程，不做简单字符串过滤）；修复 `.gitignore` 误忽略 `desktop/src-tauri/src/bin/webview-headless.rs`、采集资源 `manifest.json` 命名冲突、过期双语/SKILL/平台文档与发布说明、硬编码本机路径；CI 增加桌面编译覆盖但未在 GitHub 运行。未提交、未推送、未打 tag、未发布、未改 AIHOT、未弹窗。
+- P6 发布准备已完成并推进到候选分支技术预览：双语 README、SECURITY.md、CLI / Agent 文档核对、CI 与 Release 工作流、发布清单；CI 工作流已在候选分支 GitHub Actions 运行通过（`495d5c8`，run `52209184533`），Release 工作流仅静态检查且尚未触发（需 `v*` tag）；当前未合并、未打 tag、未发布、不改仓库设置、不改 AIHOT。缺口与建议顺序见 `docs/RELEASE-CHECKLIST.md`。
+- 安全加固修订（2026-12-28 续，交回独立复审）：MCP AIHOT 强制 dry-run、CLI 人工 `--send` 保留；MCP/REST 采集仅用 `LITCHI_CAPTURE_UPSTREAM`；Go 数据面会话令牌 + Host/Origin 校验；状态目录按用户隔离/拒绝不安全路径/原子写入 + AIHOT 队列独占锁；MCP/REST URL 网络入口默认禁用（`--allow-network` 显式开启，保留受限测试与桌面合法流程，不做简单字符串过滤）；修复 `.gitignore` 误忽略 `desktop/src-tauri/src/bin/webview-headless.rs`、采集资源 `manifest.json` 命名冲突、过期双语/SKILL/平台文档与发布说明、硬编码本机路径；CI 增加桌面编译覆盖并已在候选分支 GitHub Actions 通过（run `52209184533`）。当前位于候选分支 / 草稿 PR #1，未合并、未打 tag、未发布、未改 AIHOT、未弹窗。
 - - 桌面端（2026-12-28）：在项目隔离目录安装官方 Rust 工具链（不改全局、不用 sudo），实现 Tauri 2 壳 + Rust/WASM 页面并通过 model/host 单测（7）、真实 Python 核心 REST + ffmpeg 合成媒体回环集成测试（解析/格式/下载/取消/分页）、WASM 构建、Tauri 壳无头编译与无头 Chrome（mock IPC）冒烟；随后用**隐藏窗口原生 WKWebView 测试宿主**验证真实 Tauri IPC 与页面加载/解析/格式/下载/取消/错误/10k 虚拟列表（3/3 轮通过，无可见窗口），并完成短程采样（启动、主进程 RSS、IPC 往返、进度刷新、取消、分页加载、同步渲染），详见 `docs/DEVELOPMENT-LOG.md` 与 `desktop/README.md`。
 - item 164 取消响应（2026-12-28 续）：拆分基线为点击→`cancel_job` IPC ~1.3ms（返回 `running`，非终态）→核心真实 `canceled` 690–701ms→宿主缓存 48–84ms→DOM 71–105ms，总 845–852ms；根因是 yt-dlp 自适应读缓冲放大，修复为固定 `buffersize=8192`、`noresizebuffer=True`。10 轮隐藏短程复测点击→DOM 101–247ms（p50 119 / p95 247，≤300ms），解析/下载/错误/重复取消 10/10 通过；Python 并行波动 2 次复跑未复现（间歇未定位）。**仍未测**：可见前台窗口、真实 rAF 帧时间（隐藏视图 rAF 被挂起 0 帧）、4 小时/50,000 事件与 5 分钟空闲内存/CPU、WebKit XPC 内存、服务端完全停滞无数据时的协作取消；打包配置 `bundle.active=false`、图标不完整、无 `.app`/`.dmg` 与签名。
 - **当前停在桌面端续作交回总监复核点**；发布执行（提交 / 推送 / tag / Release）与缺口补齐（前台可见窗口/帧时间/长时稳定性、停滞服务端取消边界、打包/签名、抖音 note / 真实短链、快手与第三方覆盖）需总监 / 业主另行批准。

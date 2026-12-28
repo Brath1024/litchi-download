@@ -1,6 +1,6 @@
 # desktop/ — Tauri 2 壳 + Rust/WASM 页面
 
-状态：**已实现桌面前端；无头构建/回归/Chrome 冒烟通过，并已用隐藏窗口原生 WKWebView 测试宿主验证真实 Tauri IPC 与 Rust/WASM 页面加载/解析/格式/下载/取消/错误路径**（2026-12-28）。**item 164 取消响应已修复**：核心读缓冲固定为 8KB 后，隐藏短程 10 轮点击→DOM「已取消」为 101–247ms（p50 119 / p95 247，≤300ms 目标）。**从未显示或聚焦可见窗口**；真实前台可见窗口、真实 rAF 帧时间与长时稳定性（4 小时等）未测。未打包安装包、未签名、未发布、未提交/推送/打 tag。
+状态：**已实现桌面前端；无头构建/回归/Chrome 冒烟通过，并已用隐藏窗口原生 WKWebView 测试宿主验证真实 Tauri IPC 与 Rust/WASM 页面加载/解析/格式/下载/取消/错误路径**（2026-12-28）。**item 164 取消响应已修复**：核心读缓冲固定为 8KB 后，隐藏短程 10 轮点击→DOM「已取消」为 101–247ms（p50 119 / p95 247，≤300ms 目标）。**从未显示或聚焦可见窗口**；真实前台可见窗口、真实 rAF 帧时间与长时稳定性（4 小时等）未测。未打包安装包、未签名、未发布；当前位于候选分支 `preview/technical-preview-0.5.0` / 草稿 PR #1（未合并、未打 tag）。
 
 - 技术栈：Tauri 2.13.1 壳 + 页面用 Rust 编译为 WASM（`wasm-bindgen 0.2.131` + `web-sys` 直接操作 DOM），**不使用 TypeScript / React**。
 - 假设：架构文档首选 Leptos CSR；本次为保持依赖链最小、构建可复现，改用 `wasm-bindgen` + `web-sys` 直接构建 DOM，仍满足「页面用 Rust/WASM、不用 TS」。
@@ -152,7 +152,7 @@ LITCHI_WEBVIEW_FULL_RUNS=10 node scripts/webview-headless-verify.mjs  # 取消/�
 - **长时运行边界未测**：4 小时/50,000 次事件内存增长、空闲 5 分钟内存/CPU（≤2%）、长时间隐藏后 WebKit 挂起/恢复、多任务长时间稳定性、真实 10k 队列加载内存增量验收（≤50MB）均未测。
 - **RSS 范围**：只采样主进程 RSS，不含 WebKit WebContent XPC 内存；总内存占用未测。
 - **真实第三方平台**：只使用合成 `clip.mp4` / `slow.mp4` 本机回环 fixture；未运行第三方 extractor / 下载第三方媒体、未连接账号或 Cookie。
-- **打包/平台**：未生成 `.app`/`.dmg`/安装包、未签名/公证、图标不完整；CI 已新增 Linux 桌面 job（`cargo fmt --check`、model/host 单测与 loopback_core 集成、WASM 构建、生产壳与隐藏测试宿主编译检查 `--all-targets`），但尚未在 GitHub Actions 首跑验证，macOS 隐藏 WKWebView 与打包未纳入 CI；Windows/Linux 运行未验证。
+- **打包/平台**：未生成 `.app`/`.dmg`/安装包、未签名/公证、图标不完整；CI 的 Linux 桌面 job（`cargo fmt --check`、model/host 单测与 loopback_core 集成、WASM 构建、生产壳与隐藏测试宿主编译检查 `--all-targets`）已在候选分支 GitHub Actions 通过（`495d5c8`，run `52209184533`），macOS 隐藏 WKWebView 与打包未纳入 CI；Windows 与 Linux 桌面 GUI 运行未验证。
 - **取消剩余边界**：自有合成慢源（每 100ms 8KB）10 轮 101–247ms 已 ≤300ms；但服务端完全停滞无新数据时协作取消依赖下一次读/socket_timeout（15s），该场景未测；前台可见窗口下的取消反馈与长时稳定性仍待验证。
 
 ## 手动运行（需先启动核心，注意会打开应用窗口）

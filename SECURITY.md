@@ -14,8 +14,8 @@ Include minimal reproduction steps, impact, and the affected version/commit. Mai
 
 ## 支持范围 / Supported versions
 
-- 当前仅维护 `main` 分支上的源代码（核心包 `0.5.0`，安全加固修订 / 发布准备阶段）。尚无已发布 Release、预编译二进制或桌面安装包。
-- Only the source on `main` is maintained (core package `0.5.0`, security hardening revision / release-preparation stage). There are no published releases, prebuilt binaries, or desktop installers yet.
+- 当前为技术预览：候选分支 `preview/technical-preview-0.5.0` / 草稿 PR #1（核心包 `0.5.0`，尚未合并到 `main`）。尚无版本 tag、GitHub Release、预编译二进制或桌面安装包；候选分支 GitHub Actions CI（`test` + `desktop`）已通过，Release 工作流未触发。
+- Current status: technical preview on candidate branch `preview/technical-preview-0.5.0` / draft PR #1 (core package `0.5.0`, not yet merged to `main`). There are no version tags, GitHub Releases, prebuilt binaries, or desktop installers; candidate-branch GitHub Actions CI (`test` + `desktop`) has passed, and the Release workflow has not been triggered.
 
 ## 安全模型与边界 / Security model and boundaries
 
@@ -39,7 +39,7 @@ Include minimal reproduction steps, impact, and the affected version/commit. Mai
 ## 已知不在保护范围 / Out of scope
 
 - 第三方平台自身的账号安全、风控与内容授权由使用者自行负责；本项目未实现登录态、VIP 或地区限制相关能力。
-- 本地同账号进程可读取本机环境变量、状态文件与其独占锁后的队列；本项目的令牌保护针对日志、接口参数、响应、跨用户/符号链接路径与仓库泄露，不防御已被入侵的同一本机账号。CI 新增的桌面 job 尚未在 GitHub Actions 实际运行，Linux 下 Tauri 系统依赖与隐藏测试宿主编译需首跑确认。
+- 本地同账号进程可读取本机环境变量、状态文件与其独占锁后的队列；本项目的令牌保护针对日志、接口参数、响应、跨用户/符号链接路径与仓库泄露，不防御已被入侵的同一本机账号。CI 的 `test` / `desktop` job 已在候选分支的 GitHub Actions（Linux runner）运行通过；macOS 隐藏 WKWebView 与打包不在 CI 内。
 - 桌面端（Tauri 2 + Rust/WASM）已实现基础壳与页面，并通过无头验证与**隐藏窗口原生 WKWebView 真实 IPC 验证**（测试宿主不 show/focus）；尚未做可见前台窗口验收，无 `.app`/`.dmg` 安装包、无签名与自动更新；桌面桥接仅允许固定回环核心地址与生产 5 个类型化命令（隐藏测试宿主额外仅注册 1 个 seed 命令，不进入生产二进制），不启用 shell / fs / http 插件，令牌只在宿主进程内使用。
 - 工作流 Actions 目前按主版本标签引用（如 `@v4`），尚未固定到提交 SHA；这是后续供应链加固项。
 

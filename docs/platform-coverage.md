@@ -159,7 +159,7 @@ PYTHONPATH=src .venv/bin/python -m litchi_download.probe --output src/litchi_dow
 1. 仅验证本机回环、明文 HTTP、显式配置的自有测试源；**未验证任何第三方平台**，不把本节结果算作平台覆盖。
 2. 不实现也不验证：HTTPS 上游、外部目标、CONNECT 隧道、HTTPS 解密、CA 生成/安装、系统代理修改、浏览器/系统级嗅探、账号/Cookie/登录态采集。
 3. 抖音图文 note、真实抖音短链在线跳转、抖音媒体 CDN 直链、快手采集状态与 P2 一致：未实现或未验证（见 §6.4）。
-4. 截至 P6 + 安全加固修订：MCP/HTTP 适配器（P4）、AIHOT 推送（P5）、CI/Release 工作流文件（P6 发布准备，未在 GitHub 运行、未发布）、Tauri 2 + Rust/WASM 桌面 UI（已实现并经无头/隐藏 WKWebView 验证，未打包/未签名/未做可见前台验收）已交付；MCP/REST URL 网络工具默认禁用，Agent 采集只读 `LITCHI_CAPTURE_UPSTREAM`，数据面要求令牌并校验 Host/Origin。Go 服务仅在 macOS arm64 本机验证，未在 Linux/Windows 验证。
+4. 截至候选分支技术预览（`preview/technical-preview-0.5.0` / 草稿 PR #1）：MCP/HTTP 适配器（P4）、AIHOT 推送（P5）、CI 工作流（已在候选分支 GitHub Actions 通过 run `52209184533`；Release 工作流未触发、未发布）、Tauri 2 + Rust/WASM 桌面 UI（已实现并经无头/隐藏 WKWebView 验证，未打包/未签名/未做可见前台验收）已交付；MCP/REST URL 网络工具默认禁用，Agent 采集只读 `LITCHI_CAPTURE_UPSTREAM`，数据面要求令牌并校验 Host/Origin。Go 服务仅在 macOS arm64 本机运行验证（Linux CI 仅格式化/vet/Go 单测/构建与桌面编译检查），未在 Windows 验证。
 5. 抓取资源仅保存在会话临时目录并在停止时删除，不持久化、不支持断点续传/大文件流式落盘。
 
 ### 7.4 复现命令

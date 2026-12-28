@@ -615,3 +615,34 @@
 ### 5. 下一步
 
 - 交回总监复核；未提交、未推送、未打 tag、未发布、未改 AIHOT、未弹窗。
+
+
+## 2026-12-28 · 候选分支推送、CI 首跑修复与 README 中英打磨（技术预览）
+
+### 1. 范围与约束
+
+- 在既有候选分支 `preview/technical-preview-0.5.0` / 草稿 PR #1（`Brath1024/litchi-download`）上接续；核对上层 `AGENTS.md`、Ponytail full 与本仓库文档；只打磨双语 README、同步过时状态文档并复验，不改代码/测试/契约/工作流/AIHOT/`LICENSE`；不合并、不打 tag、不发布；不弹窗；不写真实 AIHOT；不探测不允许的第三方站点或下载受保护/版权媒体。
+- 本轮开工前工作树干净（HEAD `495d5c8`），草稿 PR #1 的既有 CI（run `52209184533`）`test` + `desktop` 均成功。
+
+### 2. 候选分支与 CI 首跑记录
+
+- `c66b8e0` 首次 CI（run `52207452117`）在 `test` job 的 Go 格式检查失败：Go 1.22.12 与本地 Go 1.27.5 的 `gofmt` 对 `capture/cmd/litchi-capture/main.go` `snapshot()` 多行 return 复合字面量缩进不同。
+- `495d5c8` 将 `stats{...}` / `limits{...}` 先赋给中间变量再返回，两版本 `gofmt -l` 均无输出；run `52209184533` 的 `test`（Go `0.3.0`、ruff、6 JSON、60 Python tests）与 `desktop`（fmt、model/host + `loopback_core`、WASM 构建、壳与隐藏测试宿主 `--all-targets`）均成功。
+- Release 工作流仅 `v*` tag 触发，当前无 tag、未触发；无 GitHub Release、无预编译二进制或桌面安装包。
+
+### 3. README 中英打磨与文档同步
+
+- `README.md` / `README.en.md` 重写为结构一致的双语版本：首屏一句话价值与技术预览定位（0.5.0 仅源码、候选分支/草稿 PR #1、未合并/未发布、真实平台与桌面前台未测）；最短可复制安装；仅本机合成媒体的 quickstart（ffmpeg 生成 1 秒视频 + `127.0.0.1` 回环 HTTP 服务 + CLI resolve/download 产出含 SHA-256 的 manifest）；文本架构图；Agent 接入（CLI / stdio MCP / 仅回环 REST + OpenAPI / AIHOT）与桌面端说明；已验证/未验证矩阵；安全限制；文档索引与许可。不承诺全平台覆盖/原画/无水印，不放置截图，不夸大性能。
+- 同步过时状态：`SECURITY.md`、`docs/ARCHITECTURE.md`、`docs/platform-coverage.md`、`desktop/README.md`、`docs/RELEASE-CHECKLIST.md`（含新增 §9）；历史阶段记录保留原样并标注后续进展；追加本记录。
+
+### 4. 本轮复验
+
+- **干净环境 README 命令**：`mktemp` 临时目录仅复制 `git ls-files` 列表中的工作树文件；自动提取 README 的 3 个 bash 代码块，校验中英命令一致（仅注释本地化不同）后按顺序执行：`uv venv --python 3.12` + `yt-dlp==2026.12.12` 安装成功；`version=0.5.0`、`health` 正常、`platforms --json` 15 个；合成 `clip.mp4` 回环 resolve 为 `generic/mp4`、download 成功产出 `clip [clip].mp4` + `manifest.json`；Go `vet`/`test`/`build`（`0.3.0`）通过；Python `Ran 60 tests in 19.833s`、`OK`；临时目录已清理。
+- **仓库内全量回归**：Go `gofmt`/`go vet`/`go test -count=1`（`0.426s`）/`go build`（`0.3.0`）；Python `LITCHI_CAPTURE_BIN=... unittest discover -s tests` → `Ran 60 tests in 18.253s`、`OK`（既有 1 条 sniff `ResourceWarning`，不影响通过）；ruff check/format（`26 files already formatted`）；6 JSON、2 YAML 有效；`git diff --check` 无输出。
+- **桌面回归（macOS 隔离工具链 rustc 1.101.0）**：`cargo fmt --all -- --check` 通过；`cargo test -p litchi-desktop-model -p litchi-desktop-host` → model 5 + host 2 + `loopback_core` 1 通过；`cargo build -p litchi-desktop-ui --target wasm32-unknown-unknown --release` 与 `cargo check -p litchi-desktop-shell --all-targets` 通过；`./scripts/build-ui.sh`（`app_bg.wasm` 283K、`app.js` 33K）；`node scripts/headless-smoke.mjs` 通过（10k 队列顶部 11 行/滚动 15 行、约 11ms）；`node scripts/webview-headless-verify.mjs` 退出码 0、**未显示任何窗口**。
+- **链接与仓库扫描**：全部 Markdown 本地相对链接 49 条 0 断链（1 条外部 PR #1 链接）；个人绝对路径 0 命中；78 个跟踪文件扫描敏感文件名、常见密钥模式、媒体/安装包产物 0 命中（仅既有 `desktop/src-tauri/icons/icon.png` 460B）；改动均为 Markdown 文档。
+
+### 5. 边界与下一步
+
+- 本次文档提交仅推送至现有候选分支 `preview/technical-preview-0.5.0`（草稿 PR #1），新 SHA 的 GitHub Actions CI 结果以 PR #1 checks 为准；**未合并、未打 tag、未创建 Release、未修改仓库设置**；未弹窗、未写真实 AIHOT、未探测不允许的第三方站点或下载受保护/版权媒体。
+- 真实第三方平台 extractor/采集、抖音图文 note 与真实短链、快手、桌面可见前台窗口/真实帧时间/长时稳定性、打包签名、真实 AIHOT 写入等既有未验证项保持不变。
