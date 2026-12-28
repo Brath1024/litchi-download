@@ -391,3 +391,41 @@
 2. 推送唯一匹配 `v0.5.1` tag（已存在 `v0.5.0` 保留不动）；等待 `Release` workflow（gate→ci→build-macos→verify-macos-artifact→release）完成并确认公开 prerelease 含 `.dmg` + `SHA256SUMS.txt`。
 3. 无认证公开下载 DMG 与远端 `SHA256SUMS.txt`，核对实际 SHA-256 与远端构建清单一致（不假定与本地字节相同）；对公开下载 DMG 重新运行 `verify-macos-prerelease.sh` / 隐藏验收。
 4. 检查 `/Applications/litchi-download.app` 是否已存在：若存在先记录并询问；若不存在，将已核验 DMG 只读挂载后把 `litchi-download.app` 复制到 `/Applications/litchi-download.app`（仅该路径，不改全局依赖、不绕过 Gatekeeper、不启动可见窗口），核对安装后 app 的 `codesign --verify --deep --strict`（预期仅 ad-hoc 完整性信息）、文件清单/SHA 与版本 0.5.1，回报路径与公开下载哈希及未验证项。
+
+## 15. v0.5.1 发布故障证据、本机候选安装/试玩与 CI WebView 诊断修复 PR（2026-12-28）
+
+### 15.1 v0.5.1 远端发布状态（失败，未发布）
+
+- 已推 tag：`v0.5.1`（annotated object `62ff4f5436bc89cdd21dfd8aa872575d04d66e1d` → commit `ccaa9d10a5f3521988a12eb7854d4349487ad381`）；`v0.5.0` tag/Release/公开 pkg 未改动。
+- main CI：run `52251382770` success（headSha `ccaa9d1`）。
+- 唯一 Release workflow run `52251918142`（https://github.com/Brath1024/litchi-download/actions/runs/52251918142 ）最终 attempt 8 failure：
+  - attempts 1/2/4/6/8：`build-macos` 因 GitHub-hosted macOS arm64 runner 容量排队约 15 分钟被 cancelled；
+  - attempt 7：`macos-15-xlarge` 账号不支持，立即失败；
+  - attempts 3（macos-26）与 5（macos-15）：构建 DMG 且 `verify-macos-prerelease.sh` 通过，但 `node desktop/scripts/verify-macos-package.mjs "$dmg"` 返回 `ok:false` / `hidden_host_ok:false` / `exit_code:1`（约 46–62 秒），旧摘要未输出 `error`/`last_probe`/子进程 stderr；
+  - `verify-macos-artifact`、`release` 全部 skipped；**没有 v0.5.1 GitHub prerelease、没有公开 DMG/附件**。
+- 仓库变量 `MACOS_ARM64_RUNNER` 当前 `macos-15`（尝试中曾短暂改 macos-26 / macos-15-xlarge 后改回）；未配置签名 secrets、未改 AIHOT。
+
+### 15.2 本机候选安装与试玩（非公开 Release；业主本轮授权）
+
+- 来源：确切 main `ccaa9d1` 本机构建并已验收的 `desktop/dist-macos/litchi-download-0.5.1-macos-arm64-unsigned-unnotarized.dmg`，37,308,568 bytes，SHA-256 `def2f6c1efd6bcbef175d135d405da95e153f912a65edcc78939c4acf623d21f`；`verify-macos-prerelease.sh` 通过（media=dmg、unsigned/unnotarized）。
+- 安装前 `/Applications/litchi-download.app` 不存在；只读 `-nobrowse` 挂载 DMG 后用 `ditto` 仅安装包内 `litchi-download.app` 到 `/Applications/litchi-download.app`（57M）。
+- 安装后核对：版本 0.5.1、bundle id `com.brath.litchidownload`、`LSMinimumSystemVersion=11.0`、thin arm64、无 `com.apple.quarantine`；源挂载 app 与目标 app 的 2319 个文件 + 2 个 symlink 逐文件 SHA-256 清单完全一致（manifest SHA-256 `ce46dbd0ec78649e97bc5249b35aadb24090141cee51965593e099e13282f030`）；`codesign -dv` 为 `Signature=adhoc`/`TeamIdentifier=not set`/`Info.plist=not bound`，`codesign --verify --deep --strict` 退出 1（未签名边界，未绕过 Gatekeeper）。
+- 按业主授权用 `open -a /Applications/litchi-download.app` 正常打开一次（rc=0，无 Gatekeeper 拦截弹窗）；确认 `litchi-download` 进程（pid 12968）、捆绑 Python 核心 `serve` 进程（pid 13110）与 WebKit 网页内容进程运行，`lsappinfo` 显示 `litchi-download`（Version 0.5.1, ARM64）为 **(in front)** 留在前台供业主试玩；未点击界面。
+- 明确：这是**本机候选安装**，不是公开 Release；未移动/删除 v0.5.1 tag、未重复重跑失败 release、未跳过 WebView 检查。
+
+### 15.3 CI WebView 诊断与最小修复（PR 分支 `Brath1024/fix-ci-webview`）
+
+- 诊断增强 `desktop/scripts/verify-macos-package.mjs`：摘要新增 `hidden_launch.error`、`last_probe`、`elapsed_ms`、`child_stderr_tail`、`child_stdout_extra_lines`、`attempts`、`attempts_detail`，失败时 CI 日志可直接看到子进程错误/最后 probe/时间。
+- 最小根因修复：对隐藏宿主仅增加**一次有界重试**（共最多 2 次，失败后清理残留进程、重建隔离 HOME/TMPDIR/downloads/state 再跑）；仍失败则照旧返回非 0，不跳过 WebView 检查；记录两次尝试详情。
+- 同 runner 验证（临时诊断 workflow，最终 PR 中删除该临时 workflow）：
+  - run `52291774718` attempt 2：`diag (macos-26)` success，`ok:true`、hidden_host_ok:true、health `核心已连接 · v0.5.1`、startup 5704.7ms / download 361ms / cancel 241ms，attempts=1；
+  - run `52297062918` attempt 2：`diag (macos-15)` success（含 release 同样的第二次 `verify-macos-prerelease.sh`），挂载检查前后无残留 litchi DMG 挂载（仅系统 Cryptex），`ok:true`、startup 4195.2ms / download 513ms / cancel 408ms，attempts=1；
+  - run `52300852812`（含最终一次重试代码 211c8a1）：`diag (macos-26)` success（startup 4587.7ms / download 354ms / cancel 722ms）与 `diag (macos-15)` success（startup 3551.4ms / download 315ms / cancel 276ms），两者均 `ok:true`、`hidden_host_ok:true`、`error:null`、`attempts:1`。
+  - 诊断期间 macos-15/macos-26 仍多次因容量 15 分钟排队取消（属 runner 容量，非代码）。
+- 本机复验：`LITCHI_EXPECTED_VERSION=0.5.1 node desktop/scripts/verify-macos-package.mjs <local-dmg>` → `ok:true`、attempts=1；`./desktop/scripts/test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`；`node --check` 通过。
+- 结论：原两次 CI hidden 失败未在本地、诊断 runner（两个 OS 镜像、含第二次 verify）或最终重试代码上复现，按**偶发/瞬态隐藏 WKWebView 失败**处理；已补足可诊断输出与一次有界重试，仍保持失败封闭。未把未复现的根因编造成确定结论；未改/移动 v0.5.1 tag；是否发布同代码 `v0.5.2` 由总监复核合并本 PR 后决定。
+
+### 15.4 证据文件与后续
+
+- 远端失败证据：gitignored `desktop/dist-macos/V0.5.1-RELEASE-FAILURE-EVIDENCE.txt`；本机安装/打开证据见本节与 `lsappinfo`/进程检查记录。
+- PR（`Brath1024/fix-ci-webview`）需总监审核合并；合并后若发布同代码 `v0.5.2`，使用唯一匹配 `v0.5.2` tag 触发 release workflow，并在公开 prerelease 后匿名下载核对 SHA-256 再报告；不覆盖 v0.5.0/v0.5.1 tag 与 v0.5.0 Release。

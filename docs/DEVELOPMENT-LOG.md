@@ -861,3 +861,20 @@
 - 重建离线 DMG：`litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg`（**36,974,705 bytes**，SHA-256 `b9ba581291200ad6a0130cad57f7abcd16b0eb81fe667281ceb85358591ee4b6`）；`verify-macos-prerelease.sh` 与 `bundle_check_ok` 通过；`verify-macos-package.mjs` → `ok:true` 11/11（隐藏原生 WKWebView；startup_ms=911.85、download_ms=186、cancel_dom_ms=103、`核心已连接 · v0.5.3`、无残留进程）。
 - 优雅终止上一版 0.5.3 候选进程 pid 49342/49376；从新 DMG 只读挂载 `ditto` 替换 `/Applications/litchi-download.app`：**2324 文件 + 2 符号链接 SHA 清单与 DMG 内应用完全一致**；Version 0.5.3、arm64、无 quarantine、`icon.icns` 哈希 `d6c04297…` 与旧版一致（保留图标）；`lsregister -f -R -trusted` 后 `open -a` 成功，`lsappinfo` 显示 `(in front)`、Version 0.5.3、pid 52728，捆绑 Python 核心 pid 52767 存活；安装包内 `Contents/Resources/core/src/litchi_download/douyin_public.py` 存在且捆绑 Python 导入 `0.5.3 litchi-douyin-public True`，用安装包内 Python 对业主短链 `resolve` 返回 `DouyinPublicSSR` 三个格式（对应旧版 0.5.2 备份仍在 `backups/0.5.2/`）。
 - 长期候选副本更新为 `/Users/apple/Library/Application Support/litchi-download/candidates/0.5.3/litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg`（SHA-256 同上），报告副本在长期 reports 目录；临时媒体未入库；未改 AIHOT、未绕 Gatekeeper、未合并/打 tag/发布。
+## 2026-12-28 · v0.5.1 发布失败证据、本机候选试玩与 CI 隐藏 WebView 诊断修复 PR
+
+### 1. 远端发布与失败证据
+
+- 按授权推送 `v0.5.1`（tag object `62ff4f54…` → main `ccaa9d1`）；main CI run `52251382770` success；Release run `52251918142` 最终 attempt 8 failure，无 v0.5.1 Release/公开 DMG。
+- 失败分布：attempts 1/2/4/6/8 为 macOS arm64 runner 容量排队 15 分钟被取消；attempt 7 `macos-15-xlarge` 不支持；attempts 3/5 构建与 `verify-macos-prerelease.sh` 通过，但 CI `verify-macos-package.mjs` 返回 `ok:false`/`hidden_host_ok:false`/exit 1（旧摘要未含 error/last_probe/stderr）。未移动/删除 v0.5.0 tag/Release；未配置签名 secrets/AIHOT。
+
+### 2. 本机候选安装与真实打开（业主本轮授权）
+
+- 使用确切 main `ccaa9d1` 本地 DMG（SHA-256 `def2f6c1efd6bcbef175d135d405da95e153f912a65edcc78939c4acf623d21f`），只读挂载并确认无同名后安装到 `/Applications/litchi-download.app`；版本 0.5.1/arm64/无 quarantine；源与安装 app 的 2319 文件 + 2 symlink 清单逐文件一致（manifest `ce46dbd0…`）；ad-hoc 未签名（codesign verify exit 1，未绕 Gatekeeper）。
+- `open -a /Applications/litchi-download.app` rc=0 无拦截；确认 litchi-download pid 12968、捆绑 Python 核心 pid 13110、WebKit 内容进程运行，`lsappinfo` 显示 `litchi-download`（Version 0.5.1, ARM64）front；未点击界面。这是本机候选，不是公开 Release。
+
+### 3. CI WebView 诊断与最小修复（PR `Brath1024/fix-ci-webview`）
+
+- 修改 `desktop/scripts/verify-macos-package.mjs`：输出 hidden host 的 `error`/`last_probe`/`elapsed_ms`/`child_stderr_tail`/`child_stdout_extra_lines` 与 `attempts`/`attempts_detail`；对隐藏宿主失败增加一次有界重试（清理残留进程、重建隔离 HOME/TMPDIR/downloads/state 再跑），第二次仍失败即继续 fail-closed，不跳过 WebView 检查。
+- 临时诊断 workflow（最终从 PR 删除）在同 runner 验证：run `52291774718` attempt2 `macos-26` success；run `52297062918` attempt2 `macos-15` success（含第二次 `verify-macos-prerelease.sh`，挂载前后无残留 litchi DMG）；run `52300852812`（最终重试代码 211c8a1）`macos-26` 与 `macos-15` 均 success，`ok:true`/`hidden_host_ok:true`/`error:null`/`attempts:1`（startup 4.59s/3.55s，download 354ms/315ms，cancel 722ms/276ms）。原两次失败未复现，按偶发/瞬态失败处理，未编造确定根因。
+- 本机 verifier ok:true attempts=1；`test-macos-release-gates.sh` 通过；`node --check` 通过。未移动 `v0.5.1` tag、未重跑失败 Release；是否用同代码新 tag `v0.5.2` 由总监复核合并 PR 后决定。
