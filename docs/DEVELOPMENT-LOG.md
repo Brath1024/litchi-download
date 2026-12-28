@@ -676,3 +676,31 @@
 
 - 停在本机已验证的未签名候选：`.github/workflows/release.yml` 未触发；**未打 tag、未创建 Release、未上传安装包、未修改仓库设置、未改 main**；候选 `.pkg` 仅位于 gitignored `desktop/dist-macos/`。
 - 阻塞：① 缺 Developer ID Application/Installer 证书与公证凭据（签名、公证、嵌套 Python 签名、staple 未做）；② 改动需经 PR 由总监合并到 `main`；③ 发布工作流需在签名方案落地后补齐 macOS 签名构建、`SHA256SUMS` 上传与公开下载校验；④ 可见前台首次启动/双击安装验收因无弹窗约束未做。满足前不发布、不打 tag。
+
+## 2026-12-28 · PR #2：fail-closed 签名/公证与 Release 附件流程（不合并不发版）
+
+### 1. 范围与约束
+
+- 接续 PR #2 / 分支 `Brath1024/release-installers`；不合并、不打 tag、不发 Release、不改仓库 Secrets/设置、不改系统/AIHOT、不在聊天传凭据、不读取或打印私钥/密码/公证 key 内容、不弹可见窗口、不绕 Gatekeeper、不装系统；仅做静态与无凭据分支隔离测试，不伪造签名通过。
+- 目标：在缺 Developer ID Application/Installer 与 Apple 公证配置时 fail-closed 不产生安装包；正式 Release 必须等待 CI、签名、公证、staple、产物与 SHA-256 验证，不再由 tag 触发先发源码版；评估 CPython 嵌套签名、依赖许可与干净 macOS 兼容，留精确安全配置清单。
+
+### 2. 实现
+
+- `desktop/scripts/build-macos-installer.sh` 改为签名发布构建（fail-closed）：要求精确 Developer ID Application/Installer 身份（Keychain 中存在）与公证配置（profile 或 API key 文件），缺任一在构建前退出且不生成 `.pkg`；校验通过后对 4 个嵌套/主 Mach-O 与 `.app` hardened runtime + timestamp 签名、`codesign --verify --deep --strict`、app zip 公证→`Accepted`→staple/validate→`spctl`；`pkgbuild`→`productsign --timestamp`→Developer ID Installer 断言→pkg 公证→`Accepted`→staple/validate→`spctl`；写出 `litchi-download-0.5.0-macos-arm64.pkg` + `SHA256SUMS.txt` 并由 `verify-macos-release.sh` 复核（失败删除产物）。`--stage-only` 仅产 staged `.app`，不产生 `.pkg`/不声明签名。修正运行时裁剪：`libpython3.12.dylib`/Tcl/Tk/多余 site-packages 正确移除，Mach-O 由 7 降为 4。
+- 新增 `desktop/scripts/check-macos-bundle.sh`（Info.plist/布局/许可证/Mach-O thin arm64+minos≤11.0+仅系统或 @rpath 依赖）、`desktop/scripts/verify-macos-release.sh`（SHA-256、Developer ID Installer/Application、app+pkg staple、Gatekeeper execute/install、解包 bundle 检查）、`desktop/scripts/test-macos-release-gates.sh`（无凭据 fail-closed/负向/静态断言测试）；`verify-macos-package.mjs` 支持直接输入 staged `.app` 并默认签名发布名；`build-ui.sh`/`rust-env.sh` 兼容无项目 `.toolchain` 的 CI runner。
+- 重写 `.github/workflows/release.yml`：`gate`（版本/tag、tag 提交已合并 `origin/main`、已有正式 Release 幂等跳过、遗留 draft 失败）→ `ci`→ `build-macos`（arm64 runner 检查、7 个 Secrets 非空 fail-closed、隔离安装 uv/CPython/Rust/官方 wasm-bindgen、临时 Keychain 导入并在 always 清理、build+verify、上传签名 `.pkg`+`SHA256SUMS.txt`）→ `verify-macos-artifact`（macOS，不读 Secrets，下载 artifact 重新校验 SHA-256/签名/票券/Gatekeeper/bundle）→ `release`（仅该 job `contents: write`；校验后 `gh release create --draft --verify-tag` 带附件→`gh release download` 校验 draft 附件 SHA-256/字节一致→`--draft=false`；失败删 draft；不再提前发源码版）。Secrets 仅传给 `build-macos` job。
+- 新增 `docs/macos-release-signing.md`（精确 Secrets/变量/本地环境清单、流程、评估、无凭据测试证据）；更新 `desktop/README.md`、`docs/RELEASE-CHECKLIST.md` §11、`README.md`/`README.en.md` 状态矩阵；未改 `LICENSE`/契约/AIHOT/仓库设置/Secrets。
+
+### 3. 无凭据/静态验证
+
+- `./desktop/scripts/test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`：无配置/错误身份类型/缺公证/缺公证 key 文件/身份不在 Keychain 均 exit 1 且 0 个 `.pkg`；签名校验器拒绝旧未签名候选与 dummy 包；bundle 检查器拒绝不完整 app；shell 语法与工作流依赖检查通过。
+- `LITCHI_INSTALLER_OUT=<tmp> ./desktop/scripts/build-macos-installer.sh --stage-only` → `bundle_check_ok ... macho=4 arch=arm64 minos<=11.0 deps=system-only`；staged app 59,150,336 bytes；0 个 `.pkg`；裁剪运行时 `env -i PATH=/usr/bin:/bin` 冒烟通过（CPython 3.12.16 / OpenSSL 3.5.9 / sqlite3 / ctypes / yt-dlp 2026.12.12）。
+- `node desktop/scripts/verify-macos-package.mjs <staged-app>` → `ok:true` 11/11：健康「核心已连接 · v0.5.0」、解析 clip options `["", "mp4"]`、合成媒体下载 manifest SHA-256 与 4,184 B clip 一致、ffmpeg.available=false、取消→DOM 110ms、启动 1335.7ms、下载 197ms、无残留进程；无窗口/无 `/Applications` 安装。
+- Ruby YAML 静态断言：5 job 顺序/权限正确，`release` needs 含 gate/ci/build-macos/verify-macos-artifact，Secrets 仅 build-macos，唯一 `gh release create` 在 release job 且 draft→下载校验→undraft，gate 含 main 祖先与版本/tag 检查，无 `pull_request_target`/`write-all`；`ci.yml` YAML 仍有效；`bash -n`、`node --check` 通过。
+- **NOT RUN**：实际 `codesign`/`productsign`/`notarytool`/`stapler`/`spctl` 接受路径、签名 `.pkg` 产物、干净 macOS 实机双击安装与可见首次启动（本机仅 Apple Development 证书，无 Developer ID/公证凭据）；未伪造签名通过。
+
+### 4. 评估与阻塞
+
+- CPython 嵌套签名：4 个 arm64 Mach-O 无 entitlements；程序静态链接 libpython；移除未使用 libpython/Tk 后依赖仅系统/@rpath；签名顺序与公证/staple 流程已固化但实际执行待凭据。
+- 依赖许可：项目 Apache-2.0、CPython PSF-2.0、yt-dlp Unlicense；Rust macOS 218 外部 crate 无 GPL/AGPL/LGPL（MPL-2.0 5 个）；205 个 crate 随包许可证文件，13 个归档无许可证文件（含 MPL-2.0 `selectors`）为公开前待复核项；ffmpeg 未捆绑；Go 无第三方。
+- 阻塞：缺 7 个 GitHub Secrets/Developer ID 证书与公证凭据；需业主/管理员在 GitHub UI 配置，PR #2 需总监合并，之后才可按唯一 `v0.5.0` tag 触发并由真实流程验证签名/公证/发布；当前无 tag、无 Release、无安装包上传、main 未改。

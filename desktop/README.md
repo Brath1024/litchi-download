@@ -1,6 +1,6 @@
 # desktop/ — Tauri 2 壳 + Rust/WASM 页面
 
-状态：**已实现桌面前端；无头构建/回归/Chrome 冒烟通过，并已用隐藏窗口原生 WKWebView 测试宿主验证真实 Tauri IPC 与 Rust/WASM 页面加载/解析/格式/下载/取消/错误路径**（2026-12-28）。**item 164 取消响应已修复**：核心读缓冲固定为 8KB 后，隐藏短程 10 轮点击→DOM「已取消」为 101–247ms（p50 119 / p95 247，≤300ms 目标）。**从未显示或聚焦可见窗口**；真实前台可见窗口、真实 rAF 帧时间与长时稳定性（4 小时等）未测。已新增**未签名、未公证、未发布的 macOS arm64 安装包候选**（仅本机隔离解包 + 隐藏原生 WKWebView 验证通过，Gatekeeper 拒绝，禁止对外分发；见下方「macOS 安装包候选」）；当前分支 `Brath1024/release-installers` 待 PR/总监合并（未合并、未打 tag、未创建 Release）。
+状态：**已实现桌面前端；无头构建/回归/Chrome 冒烟通过，并已用隐藏窗口原生 WKWebView 测试宿主验证真实 Tauri IPC 与 Rust/WASM 页面加载/解析/格式/下载/取消/错误路径**（2026-12-28）。**item 164 取消响应已修复**：核心读缓冲固定为 8KB 后，隐藏短程 10 轮点击→DOM「已取消」为 101–247ms（p50 119 / p95 247，≤300ms 目标）。**从未显示或聚焦可见窗口**；真实前台可见窗口、真实 rAF 帧时间与长时稳定性（4 小时等）未测。已补充 **fail-closed 签名/公证/staple 与 GitHub Release 附件流程**（缺 Developer ID/公证配置时不产生安装包；实际签名路径因本机无凭据 NOT RUN，见 [`docs/macos-release-signing.md`](../docs/macos-release-signing.md)）；历史未签名、未公证、未发布 macOS arm64 候选仅作内部验证保留（Gatekeeper 拒绝，禁止对外分发）；当前分支 `Brath1024/release-installers` / PR #2 待总监合并（未合并、未打 tag、未创建 Release）。
 
 - 技术栈：Tauri 2.13.1 壳 + 页面用 Rust 编译为 WASM（`wasm-bindgen 0.2.131` + `web-sys` 直接操作 DOM），**不使用 TypeScript / React**。
 - 假设：架构文档首选 Leptos CSR；本次为保持依赖链最小、构建可复现，改用 `wasm-bindgen` + `web-sys` 直接构建 DOM，仍满足「页面用 Rust/WASM、不用 TS」。
@@ -145,14 +145,15 @@ LITCHI_WEBVIEW_FULL_RUNS=10 node scripts/webview-headless-verify.mjs  # 取消/�
 - 签名/公证/更新：无 `signingIdentity` / `notarize` / entitlements / 证书 / 更新配置；本轮未做签名、公证、打包发布或 Release。
 - 依赖边界：`src-tauri/Cargo.toml` 无 `tauri-plugin-*`（shell/fs/http/opener 等）；capability 仅 `core:default` + `main`；无远端 URL。
 
-## macOS 安装包候选（未签名、未公证、未发布，v0.5.0）
+## macOS 安装包（历史未签名候选与 fail-closed 签名/公证发布流程，未发布，v0.5.0）
 
-- **定位**：内部可复现候选，不是可对外发布的成品；文件名带 `unsigned-candidate`，不含任何第三方媒体。构建产物在 gitignored 的 `desktop/dist-macos/`。
-- **构建**：`./scripts/build-macos-installer.sh`（要求 macOS arm64、项目隔离 Rust 工具链、`uv` 管理的 CPython 3.12 与 `uv`；脚本从 `core/pyproject.toml` / `__init__.py` / `tauri.conf.json` / `desktop/Cargo.toml` 校验版本一致）。输出 `litchi-download-0.5.0-macos-arm64-unsigned-candidate.pkg` 与 `SHA256SUMS.txt`。
+- **定位**：历史未签名候选（`litchi-download-0.5.0-macos-arm64-unsigned-candidate.pkg`，SHA-256 `701d6e9b023385d3c4b81de25e36eca6de1d48b56ea65ea268c05e82e4efd605`）仅作内部验证保留，**不是可对外发布的成品**，禁止上传/标记可用；新构建脚本已改为 fail-closed，不会在缺少签名与公证配置时生成任何 `.pkg`。精确安全配置、签名/公证流程、依赖许可与干净 macOS 兼容评估见 [`docs/macos-release-signing.md`](../docs/macos-release-signing.md) 与清单 §11。
+- **构建（签发布路径）**：`./desktop/scripts/build-macos-installer.sh` 要求 macOS arm64 与同时配置的 `LITCHI_DEVELOPER_ID_APPLICATION`、`LITCHI_DEVELOPER_ID_INSTALLER`、Apple 公证配置（`LITCHI_NOTARY_KEYCHAIN_PROFILE` 或 `LITCHI_NOTARY_KEY_ID`/`LITCHI_NOTARY_ISSUER_ID`/`LITCHI_NOTARY_KEY_PATH`）；缺任一配置在构建前退出、不产生 `.pkg`。成功时输出 `litchi-download-0.5.0-macos-arm64.pkg` + `SHA256SUMS.txt`，流程包含嵌套 Mach-O 签名（hardened runtime + timestamp）、app/pkg Developer ID 签名、app 与 pkg 分别公证/staple、`spctl` 与 `verify-macos-release.sh` 复核。`--stage-only` 仅用于无凭据兼容性测试（输出 staged `.app`、不生成 `.pkg`、不声明签名）。
+- **历史未签名候选与 pruned staged 依据**：旧候选由上一轮脚本生成（`701d...`，隐藏宿主 11/11 通过）；后续修正了运行时裁剪路径并复验 pruned staged app（59,150,336 bytes，仅 4 个 Mach-O：`litchi-desktop`、`python3.12`、`_crypt`、`_dbm`；`bundle_check_ok macho=4 arch=arm64 minos<=11.0 deps=system-only`；隐藏 WKWebView 11/11 通过：启动就绪 1335.7ms、合成剪辑下载 197ms、取消→DOM 110ms、无残留进程）。当前本机无 Developer ID/公证凭据，签名发布路径 NOT RUN。
 - **捆绑内容**：`Contents/MacOS/litchi-desktop`（release arm64，Tauri 2 壳，资源内嵌 Rust/WASM 页面）；`Contents/Resources/python/`（uv 的 CPython 3.12.16 arm64 运行时，裁剪 Tk/pip/venv/headers/idlelib/ensurepip/libpython dylib 等，保留 stdlib + OpenSSL/sqlite/ctypes）；`Resources/site-packages/yt_dlp`（固定 `yt-dlp==2026.12.12`）；`Resources/core/src/litchi_download`、`Resources/core/plugins`、`Resources/contracts/openapi.json`；`Resources/licenses/`（项目 `LICENSE`/`NOTICE`、CPython `LICENSE.txt`、yt-dlp `UNLICENSE`、`Rust-Cargo.lock.txt`、`Rust-dependencies.txt` 及 crate 随包提供的许可证文件）。
 - **自动启动捆绑核心**（`src-tauri/src/core_runtime.rs`）：当进程环境未显式设置 `LITCHI_REST_TOKEN`，且可执行文件位于 `<App>.app/Contents/MacOS/` 布局并发现上述 `Resources` 时，生成 64 位十六进制随机令牌，用捆绑 Python 以 `-B -s -m litchi_download serve --enable --allow-network --port 0` 启动仅回环的 REST 核心（`LITCHI_REST_TOKEN` 只经子进程环境传入，不写入命令行/日志/页面）；读取 ready JSON 确认 `event=ready`、`service=litchi-rest`、`host=127.0.0.1`、端口非 0；退出时 supervisor 终止子进程。显式设置 `LITCHI_REST_TOKEN` 时仍走原手动/环境配置路径（行为不变）。输出目录保持核心默认 `~/Downloads/litchi-download`（验证时用 `LITCHI_DOWNLOAD_OUTPUT_DIR` 隔离到临时目录）。
-- **验证方法**：`node scripts/verify-macos-package.mjs [pkg]`：`pkgutil --expand-full` 解包到临时目录（**不安装到 `/Applications`**），检查 Info.plist/架构/捆绑布局/签名与 Gatekeeper 状态；将同提交构建的 release `webview-headless` 隐藏测试宿主复制到临时解包 `.app/Contents/MacOS/`，用与生产相同的 `AppState` 自动启动逻辑、同一套 UI/5 个生产 IPC 命令，以 `PATH=/usr/bin:/bin`、临时 `HOME`/`TMPDIR`/输出/状态目录运行（不 show/focus、ActivationPolicy=Accessory）；验证仅使用 ffmpeg 在临时目录生成的 `clip.mp4`/`slow.mp4` 本机回环合成媒体。
-- **本机验证结果**（Apple Silicon / macOS 27.3，2026-12-28）：
+- **验证方法**：`node scripts/verify-macos-package.mjs [pkg|staged-app]`：对 `.pkg` 用 `pkgutil --expand-full` 解包到临时目录（或直接输入 staged `.app`），**不安装到 `/Applications`**，检查 Info.plist/架构/捆绑布局/签名与 Gatekeeper 状态；将同提交构建的 release `webview-headless` 隐藏测试宿主复制到临时解包 `.app/Contents/MacOS/`，用与生产相同的 `AppState` 自动启动逻辑、同一套 UI/5 个生产 IPC 命令，以 `PATH=/usr/bin:/bin`、临时 `HOME`/`TMPDIR`/输出/状态目录运行（不 show/focus、ActivationPolicy=Accessory）；验证仅使用 ffmpeg 在临时目录生成的 `clip.mp4`/`slow.mp4` 本机回环合成媒体。
+- **历史未签名候选本机验证结果**（Apple Silicon / macOS 27.3，2026-12-28；仅历史内部候选，禁止发布）：
   - 产物：`litchi-download-0.5.0-macos-arm64-unsigned-candidate.pkg`，27,258,338 bytes，SHA-256 `701d6e9b023385d3c4b81de25e36eca6de1d48b56ea65ea268c05e82e4efd605`。
   - `checks` 全部为 true：解包成功、版本 0.5.0、arch `arm64`、隐藏测试宿主 `ok:true`、UI 健康徽标「核心已连接 · v0.5.0」、解析 `clip.mp4` 成功（options `["", "mp4"]`）、下载完成「已保存 1 个文件」、取消/错误路径通过、`manifest.json` 的 SHA-256 与实际下载文件及合成 clip 三者一致（4,184 bytes，`d88c185d140fc490ec0c96998be1357634dfc0bed06d8f787919ae496efeef30`）、`yt-dlp 2026.12.12`、`ffmpeg.available=false`（证明未捆绑 ffmpeg 且单文件下载不需要）、退出后无残留 Python 核心进程。
   - 观测值（隐藏短程 n=1）：启动到健康就绪 966.6ms（前次 1309.0ms / 1415.6ms）、合成剪辑下载 169ms、取消点击→DOM 126ms、20 次 IPC 健康检查。
@@ -160,7 +161,7 @@ LITCHI_WEBVIEW_FULL_RUNS=10 node scripts/webview-headless-verify.mjs  # 取消/�
 - **签名与公证状态（阻塞）**：`pkgutil --check-signature` → `Status: no signature`；app 主二进制仅为链接器 ad-hoc 签名（`Signature=adhoc`、`TeamIdentifier=not set`、`Info.plist=not bound`），`codesign --verify --deep --strict` 退出 1，`spctl --assess --type execute` 退出 1（Gatekeeper 拒绝）。本机 `security find-identity -v -p codesigning` 仅有 Apple Development 证书，无 Developer ID Application / Developer ID Installer 证书，未做公证。**未弱化 Gatekeeper、未移除 quarantine**；该包禁止上传为 Release 资产或标记为可用。
 - **许可核查**：项目 Apache-2.0；捆绑 CPython PSF-2.0；捆绑 yt-dlp Unlicense；Rust macOS 依赖 218 个外部 crate（`Rust-dependencies.txt` 221 行含 3 个本地 workspace crate），声明许可为 MIT/Apache-2.0/BSD/MPL-2.0/Unicode-3.0/Zlib 等，无 GPL/AGPL/LGPL；205 个 crate 随包复制了许可证文件，13 个 crate 归档未随带许可证文件（保留声明许可标识：alloc-stdlib/block2/dispatch2/objc2*/plist/selectors）；MPL-2.0 为 cssparser/cssparser-macros/dtoa-short/option-ext/selectors；`res-downloader` 仍仅只读参考未复用；`ffmpeg`/`ffprobe` 未捆绑（多流合并需用户自备）。已更新根 `NOTICE`。
 - **未验证 / 限制**：未执行可见前台窗口或生产 `litchi-desktop` 的可见首次启动（按无弹窗约束；隐藏测试宿主验证了同一 `AppState` 自动启动捆绑核心、同一页面与同一生产命令）；未真实双击 .pkg 安装到 `/Applications`，未验证 Gatekeeper 交互/首次启动弹窗（无签名会被拦截）；未验证公证票据装订；无 `.icns` 图标（通用图标）；无自动更新；第三方真实平台未验证；可见窗口 rAF/长时稳定性等既有边界不变。
-- **发布前置条件（当前停在本候选）**：① 取得 Developer ID Application + Developer ID Installer 证书与 notarytool 凭证，对嵌套 Python 与 app/pkg 签名、公证、staple 并重新验证；② 总监合并 PR 到 `main`；③ 补齐 CI/发布工作流对签名产物的构建与 `SHA256SUMS` 校验、按仓库标签方案 `v0.5.0` 触发；④ 公开发布后下载 .pkg 复核 SHA-256 与隔离验证。以上未满足前**不打 tag、不创建 Release、不上传未签名安装包**。
+- **发布前置条件（当前停在已验证候选，未发布）**：① 按 [`docs/macos-release-signing.md`](../docs/macos-release-signing.md) §3 由业主/管理员在 GitHub UI 配置 7 个签名/公证 Secrets 与（如需）`MACOS_ARM64_RUNNER`，并在签发机/CI 完成实际签名、公证、staple 与干净 macOS 验收；② 总监合并 PR #2 到 `main`；③ `.github/workflows/release.yml` 已改为先 CI → 签名/公证/staple/校验 → 独立 verify job 复核下载 artifact → 仅通过后才创建带 `.pkg`/`SHA256SUMS.txt` 的 draft、校验 draft 附件后公开（不再由 tag 触发先发源码版），待真实签名凭据就绪后按唯一 `v0.5.0` tag 触发；④ 公开发布后复核下载与 SHA-256，并补齐 13 个 crate 缺失的许可证文本评估。以上未满足前**不打 tag、不创建 GitHub Release、不上传未签名安装包、不改仓库 Secrets/设置**。
 
 ## 未验证 / 限制
 
@@ -169,7 +170,7 @@ LITCHI_WEBVIEW_FULL_RUNS=10 node scripts/webview-headless-verify.mjs  # 取消/�
 - **长时运行边界未测**：4 小时/50,000 次事件内存增长、空闲 5 分钟内存/CPU（≤2%）、长时间隐藏后 WebKit 挂起/恢复、多任务长时间稳定性、真实 10k 队列加载内存增量验收（≤50MB）均未测。
 - **RSS 范围**：只采样主进程 RSS，不含 WebKit WebContent XPC 内存；总内存占用未测。
 - **真实第三方平台**：只使用合成 `clip.mp4` / `slow.mp4` 本机回环 fixture；未运行第三方 extractor / 下载第三方媒体、未连接账号或 Cookie。
-- **打包/平台**：已生成未签名/未公证的 macOS arm64 `.pkg` 候选（见上节）；未分发/未发布，图标不完整；CI 的 Linux 桌面 job（`cargo fmt --check`、model/host 单测与 loopback_core 集成、WASM 构建、生产壳与隐藏测试宿主编译检查 `--all-targets`）已在候选分支 GitHub Actions 通过（`495d5c8`，run `52209184533`），macOS 隐藏 WKWebView 与打包未纳入 CI；Windows 与 Linux 桌面 GUI 运行未验证。
+- **打包/平台**：历史未签名候选仅作内部验证保留；新构建脚本缺 Developer ID/公证配置即 fail-closed 不产安装包；Release 工作流已改为签名/公证/staple/校验通过后才发布（实际签名路径 NOT RUN）；图标仍不完整；CI 的 Linux 桌面 job（`cargo fmt --check`、model/host 单测与 loopback_core 集成、WASM 构建、生产壳与隐藏测试宿主编译检查 `--all-targets`）已在候选分支 GitHub Actions 通过（`495d5c8`，run `52209184533`），macOS 隐藏 WKWebView 与打包未纳入 PR CI；Windows 与 Linux 桌面 GUI 运行未验证。
 - **取消剩余边界**：自有合成慢源（每 100ms 8KB）10 轮 101–247ms 已 ≤300ms；但服务端完全停滞无新数据时协作取消依赖下一次读/socket_timeout（15s），该场景未测；前台可见窗口下的取消反馈与长时稳定性仍待验证。
 
 ## 手动运行（需先启动核心，注意会打开应用窗口）

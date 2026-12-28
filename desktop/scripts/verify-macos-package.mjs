@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// Unpacks the macOS .pkg into an isolated temp directory and verifies the
-// bundled hidden WKWebView host against synthetic loopback media only.
-// Never shows a window and never modifies the host's Applications folder.
+// Unpacks the macOS .pkg (or accepts an already-unpacked staged .app) into an
+// isolated temp directory and verifies the bundled hidden WKWebView host
+// against synthetic loopback media only. Never shows a window and never
+// modifies the host's Applications folder.
 
 import { spawn, spawnSync } from "node:child_process";
 import crypto from "node:crypto";
@@ -19,9 +20,13 @@ const PKG_PATH = path.resolve(
     path.join(
       DESKTOP_DIR,
       "dist-macos",
-      "litchi-download-0.5.0-macos-arm64-unsigned-candidate.pkg"
+      "litchi-download-0.5.0-macos-arm64.pkg"
     )
 );
+const INPUT_IS_APP =
+  fs.existsSync(PKG_PATH) &&
+  fs.statSync(PKG_PATH).isDirectory() &&
+  PKG_PATH.endsWith(".app");
 const HEADLESS_BIN =
   process.env.WEBVIEW_HEADLESS_BIN ||
   path.join(DESKTOP_DIR, "target", "release", "webview-headless");
@@ -223,17 +228,24 @@ async function main() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "litchi-pkg-verify-"));
   let fixture = null;
   try {
-    const expanded = path.join(tmp, "expanded");
-    const expand = run("pkgutil", ["--expand-full", PKG_PATH, expanded]);
-    if (expand.status !== 0) {
-      throw new Error(`pkgutil expand failed: ${expand.stderr || expand.stdout}`);
+    let unpackedApp;
+    if (INPUT_IS_APP) {
+      unpackedApp = PKG_PATH;
+    } else {
+      const expanded = path.join(tmp, "expanded");
+      const expand = run("pkgutil", ["--expand-full", PKG_PATH, expanded]);
+      if (expand.status !== 0) {
+        throw new Error(`pkgutil expand failed: ${expand.stderr || expand.stdout}`);
+      }
+      unpackedApp = findApp(expanded);
     }
-    const unpackedApp = findApp(expanded);
     const contents = path.join(unpackedApp, "Contents");
     const plist = path.join(contents, "Info.plist");
     const appBinary = path.join(contents, "MacOS", "litchi-desktop");
     const resources = path.join(contents, "Resources");
-    const pkgSignature = run("pkgutil", ["--check-signature", PKG_PATH]);
+    const pkgSignature = INPUT_IS_APP
+      ? { stdout: "app-only input; no package signature checked\n", stderr: "" }
+      : run("pkgutil", ["--check-signature", PKG_PATH]);
     const codesignVerify = run("codesign", ["--verify", "--deep", "--strict", "--verbose=2", unpackedApp]);
     const codesignInfo = run("codesign", ["-dv", "--verbose=4", unpackedApp]);
     const gatekeeper = run("spctl", ["--assess", "--type", "execute", "--verbose=4", unpackedApp]);
@@ -377,11 +389,14 @@ async function main() {
     };
     const summary = {
       ok: Object.values(checks).every(Boolean),
-      package: {
-        path: PKG_PATH,
-        size_bytes: fs.statSync(PKG_PATH).size,
-        sha256: sha256File(PKG_PATH),
-      },
+      package: INPUT_IS_APP
+        ? { path: PKG_PATH, kind: "staged-app", size_bytes: null, sha256: null }
+        : {
+            path: PKG_PATH,
+            kind: "pkg",
+            size_bytes: fs.statSync(PKG_PATH).size,
+            sha256: sha256File(PKG_PATH),
+          },
       checks,
       bundle,
       hidden_launch: {

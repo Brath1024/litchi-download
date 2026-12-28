@@ -12,17 +12,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  ci:
-    uses: ./.github/workflows/ci.yml
-    permissions:
-      contents: read
-
-  release:
-    needs: ci
+  gate:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      exists: ${{ steps.check.outputs.exists }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -35,7 +32,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Verify tag matches package version and does not already have a release
+      - name: Verify tag matches merged main version and has no existing release
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -68,33 +65,304 @@ jobs:
             exit 1
           fi
           if ! git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
-            echo "Tag ${tag} does not exist locally."
+            echo "::error::Tag ${tag} does not exist locally."
             exit 1
           fi
-          if gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            echo "Release ${tag} already exists; skipping."
-            echo "exists=true" >> "${GITHUB_OUTPUT}"
-            exit 0
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" refs/remotes/origin/main; then
+            echo "::error::tag commit ${GITHUB_SHA} is not merged into origin/main; refusing release"
+            exit 1
           fi
-          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          if release_json="$(gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" --json isDraft 2>/dev/null)"; then
+            if printf '%s\n' "${release_json}" | grep -q '"isDraft":false'; then
+              echo "Release ${tag} already exists; skipping."
+              echo "exists=true" >> "${GITHUB_OUTPUT}"
+              echo "version=${version}" >> "${GITHUB_OUTPUT}"
+              exit 0
+            fi
+            echo "::error::A draft release for ${tag} already exists; remove it manually before retrying."
+            exit 1
+          fi
           echo "exists=false" >> "${GITHUB_OUTPUT}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
 
-      - name: Create GitHub Release for existing tag
-        if: steps.check.outputs.exists != 'true'
+  ci:
+    needs: gate
+    if: needs.gate.outputs.exists != 'true'
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  build-macos:
+    needs:
+      - gate
+      - ci
+    if: needs.gate.outputs.exists != 'true'
+    runs-on: ${{ vars.MACOS_ARM64_RUNNER || 'macos-14' }}
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fail closed when signing/notarization secrets are missing
+        env:
+          MACOS_APP_CERT_P12_BASE64: ${{ secrets.MACOS_APP_CERT_P12_BASE64 }}
+          MACOS_APP_CERT_PASSWORD: ${{ secrets.MACOS_APP_CERT_PASSWORD }}
+          MACOS_INSTALLER_CERT_P12_BASE64: ${{ secrets.MACOS_INSTALLER_CERT_P12_BASE64 }}
+          MACOS_INSTALLER_CERT_PASSWORD: ${{ secrets.MACOS_INSTALLER_CERT_PASSWORD }}
+          MACOS_NOTARY_KEY_P8_BASE64: ${{ secrets.MACOS_NOTARY_KEY_P8_BASE64 }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: |
+          set -euo pipefail
+          if [ "$(uname -s)" != "Darwin" ] || [ "$(uname -m)" != "arm64" ]; then
+            echo "::error::macOS arm64 runner required (set repository variable MACOS_ARM64_RUNNER to an arm64 runner label)"
+            exit 1
+          fi
+          missing=0
+          for name in \
+            MACOS_APP_CERT_P12_BASE64 \
+            MACOS_APP_CERT_PASSWORD \
+            MACOS_INSTALLER_CERT_P12_BASE64 \
+            MACOS_INSTALLER_CERT_PASSWORD \
+            MACOS_NOTARY_KEY_P8_BASE64 \
+            MACOS_NOTARY_KEY_ID \
+            MACOS_NOTARY_ISSUER_ID; do
+            if [ -z "$(printenv "$name" || true)" ]; then
+              echo "::error::required release secret ${name} is not configured; no unsigned/unnotarized installer will be emitted"
+              missing=1
+            fi
+          done
+          if [ "${missing}" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Signing and notarization secrets are configured (values not printed)."
+
+      - name: Install isolated build dependencies
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check 'uv==0.13.6'
+          uv --version
+          uv python install 3.12
+          rustup toolchain install stable --profile minimal --component rustfmt --target wasm32-unknown-unknown
+          rustup default stable
+          rustc --version
+          cargo --version
+          wb_version="$(python - <<'PY'
+          import tomllib
+          from pathlib import Path
+          data = tomllib.loads(Path("desktop/Cargo.lock").read_text(encoding="utf-8"))
+          for package in data.get("package", []):
+              if package.get("name") == "wasm-bindgen":
+                  print(package["version"])
+                  break
+          PY
+          )"
+          case "$(uname -m)" in
+            arm64) wb_triple="aarch64-apple-darwin" ;;
+            x86_64) wb_triple="x86_64-apple-darwin" ;;
+            *) echo "::error::unsupported host architecture $(uname -m)"; exit 1 ;;
+          esac
+          url="https://github.com/rustwasm/wasm-bindgen/releases/download/${wb_version}/wasm-bindgen-${wb_version}-${wb_triple}.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/wasm-bindgen.tar.gz" "$url"
+          tar -xzf "$RUNNER_TEMP/wasm-bindgen.tar.gz" -C "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/bin"
+          install -m 0755 "$RUNNER_TEMP/wasm-bindgen-${wb_version}-${wb_triple}/wasm-bindgen" "$RUNNER_TEMP/bin/wasm-bindgen"
+          echo "WASM_BINDGEN=$RUNNER_TEMP/bin/wasm-bindgen" >> "$GITHUB_ENV"
+
+      - name: Import temporary signing keychain and notarization key
+        env:
+          MACOS_APP_CERT_P12_BASE64: ${{ secrets.MACOS_APP_CERT_P12_BASE64 }}
+          MACOS_APP_CERT_PASSWORD: ${{ secrets.MACOS_APP_CERT_PASSWORD }}
+          MACOS_INSTALLER_CERT_P12_BASE64: ${{ secrets.MACOS_INSTALLER_CERT_P12_BASE64 }}
+          MACOS_INSTALLER_CERT_PASSWORD: ${{ secrets.MACOS_INSTALLER_CERT_PASSWORD }}
+          MACOS_NOTARY_KEY_P8_BASE64: ${{ secrets.MACOS_NOTARY_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          kc="$RUNNER_TEMP/litchi-signing.keychain-db"
+          kc_password="$(openssl rand -hex 24)"
+          echo "LITCHI_TEMP_KEYCHAIN=$kc" >> "$GITHUB_ENV"
+          security create-keychain -p "$kc_password" "$kc"
+          security set-keychain-settings -lut 7200 "$kc"
+          security unlock-keychain -p "$kc_password" "$kc"
+          security list-keychains -d user -s "$kc"
+          decode_secret() {
+            local env_name="$1"
+            local out="$2"
+            printenv "$env_name" | base64 -D > "$out"
+            chmod 600 "$out"
+          }
+          decode_secret MACOS_APP_CERT_P12_BASE64 "$RUNNER_TEMP/app.p12"
+          decode_secret MACOS_INSTALLER_CERT_P12_BASE64 "$RUNNER_TEMP/installer.p12"
+          decode_secret MACOS_NOTARY_KEY_P8_BASE64 "$RUNNER_TEMP/notary.key"
+          security import "$RUNNER_TEMP/app.p12" -k "$kc" -P "$(printenv MACOS_APP_CERT_PASSWORD)" \
+            -T /usr/bin/codesign -T /usr/bin/security >/dev/null
+          security import "$RUNNER_TEMP/installer.p12" -k "$kc" -P "$(printenv MACOS_INSTALLER_CERT_PASSWORD)" \
+            -T /usr/bin/productsign -T /usr/bin/security >/dev/null
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kc_password" "$kc" >/dev/null
+          identities="$(security find-identity -v | sed -n 's/^ *[0-9]*) [0-9A-F]* "\(.*\)"/\1/p')"
+          app_identities="$(printf '%s\n' "$identities" | grep '^Developer ID Application: ' || true)"
+          installer_identities="$(printf '%s\n' "$identities" | grep '^Developer ID Installer: ' || true)"
+          app_count="$(printf '%s\n' "$app_identities" | grep -c '^Developer ID Application: ' || true)"
+          installer_count="$(printf '%s\n' "$installer_identities" | grep -c '^Developer ID Installer: ' || true)"
+          if [ "$app_count" -ne 1 ] || [ "$installer_count" -ne 1 ]; then
+            echo "::error::expected exactly one Developer ID Application and one Developer ID Installer identity (app=${app_count}, installer=${installer_count})"
+            exit 1
+          fi
+          printf 'LITCHI_DEVELOPER_ID_APPLICATION=%s\n' "$app_identities" >> "$GITHUB_ENV"
+          printf 'LITCHI_DEVELOPER_ID_INSTALLER=%s\n' "$installer_identities" >> "$GITHUB_ENV"
+          echo "Imported temporary Developer ID identities (names not printed)."
+
+      - name: Build, sign, notarize, staple and verify macOS installer
+        env:
+          LITCHI_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          LITCHI_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+          LITCHI_NOTARY_KEY_PATH: ${{ runner.temp }}/notary.key
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          export WASM_BINDGEN="${WASM_BINDGEN:-$RUNNER_TEMP/bin/wasm-bindgen}"
+          ./desktop/scripts/build-macos-installer.sh
+          pkg="desktop/dist-macos/litchi-download-${VERSION}-macos-arm64.pkg"
+          test -f "$pkg"
+          ./desktop/scripts/verify-macos-release.sh "$pkg" desktop/dist-macos/SHA256SUMS.txt "$VERSION"
+
+      - name: Clean up temporary signing material
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ -n "${LITCHI_TEMP_KEYCHAIN:-}" ]; then
+            security delete-keychain "${LITCHI_TEMP_KEYCHAIN}" >/dev/null 2>&1 || true
+          fi
+          rm -f "$RUNNER_TEMP/app.p12" "$RUNNER_TEMP/installer.p12" "$RUNNER_TEMP/notary.key" \
+            "$RUNNER_TEMP/wasm-bindgen.tar.gz"
+
+      - name: Upload signed installer and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: litchi-download-macos-${{ needs.gate.outputs.version }}
+          path: |
+            desktop/dist-macos/litchi-download-${{ needs.gate.outputs.version }}-macos-arm64.pkg
+            desktop/dist-macos/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  verify-macos-artifact:
+    needs:
+      - gate
+      - build-macos
+    if: needs.gate.outputs.exists != 'true'
+    runs-on: macos-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Download signed artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: litchi-download-macos-${{ needs.gate.outputs.version }}
+          path: artifact
+
+      - name: Verify checksum, signatures, notarization tickets, Gatekeeper and bundle compatibility
+        env:
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: |
+          set -euo pipefail
+          (cd artifact && shasum -a 256 -c SHA256SUMS.txt)
+          ./desktop/scripts/verify-macos-release.sh \
+            "artifact/litchi-download-${VERSION}-macos-arm64.pkg" \
+            "artifact/SHA256SUMS.txt" \
+            "$VERSION"
+
+  release:
+    needs:
+      - gate
+      - ci
+      - build-macos
+      - verify-macos-artifact
+    if: needs.gate.outputs.exists != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: litchi-download-macos-${{ needs.gate.outputs.version }}
+          path: dist
+
+      - name: Create draft release with verified assets and publish only after asset verification
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.check.outputs.version }}
+          VERSION: ${{ needs.gate.outputs.version }}
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          notes="litchi-download ${VERSION} source release.
+          pkg="litchi-download-${VERSION}-macos-arm64.pkg"
+          asset_dir="$PWD/dist"
+          test -f "$asset_dir/$pkg"
+          test -f "$asset_dir/SHA256SUMS.txt"
+          grep -Fq "  $pkg" "$asset_dir/SHA256SUMS.txt"
+          (cd "$asset_dir" && shasum -a 256 -c SHA256SUMS.txt)
+          shared_sha="$(awk '{print $1}' "$asset_dir/SHA256SUMS.txt")"
+          notes="$RUNNER_TEMP/release-notes.md"
+          cat > "$notes" <<EOF
+          litchi-download ${VERSION} technical preview — macOS arm64 installer.
 
-          - Scope and tested/untested boundaries: see README.md / README.en.md and docs/RELEASE-CHECKLIST.md.
-          - Local loopback capture is disabled by default; no CA is installed and no TLS interception is performed.
-          - MCP keeps AIHOT pushes dry-run only and agent URL network access disabled by default; see SECURITY.md.
-          - This source release includes the desktop source but no prebuilt binaries or installers."
-          gh release create "${tag}" \
-            --repo "${GITHUB_REPOSITORY}" \
+          - Signed with Developer ID Application + Developer ID Installer, notarized and stapled.
+          - Requires macOS 11.0+ on Apple Silicon (arm64); bundles CPython 3.12.16 and yt-dlp 2026.12.12; ffmpeg is not bundled.
+          - Verified by CI (test + desktop), signed build, notarization/staple checks, unpacked bundle compatibility and SHA-256 checks before publishing.
+          - Scope and untested boundaries: see README.md / README.en.md, desktop/README.md and docs/RELEASE-CHECKLIST.md. Real third-party platform extractors are not verified in this preview.
+          - SHA-256:
+          ${shared_sha}  ${pkg}
+          EOF
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; skipping."
+            exit 0
+          fi
+          created=0
+          published=0
+          cleanup() {
+            local rc=$?
+            trap - EXIT
+            if [ "$created" -eq 1 ] && [ "$published" -eq 0 ]; then
+              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes >/dev/null 2>&1 || true
+            fi
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          created=1
+          gh release create "$tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --verify-tag \
             --title "litchi-download ${VERSION}" \
-            --notes "${notes}" \
-            --verify-tag
+            --notes-file "$notes" \
+            "$asset_dir/$pkg" \
+            "$asset_dir/SHA256SUMS.txt"
+          verify_dir="$RUNNER_TEMP/downloaded-assets"
+          rm -rf "$verify_dir"
+          mkdir -p "$verify_dir"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$verify_dir"
+          (cd "$verify_dir" && shasum -a 256 -c SHA256SUMS.txt)
+          cmp "$verify_dir/$pkg" "$asset_dir/$pkg"
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
+          published=1
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,assets | grep -q '"isDraft":false'
+          echo "Published release $tag with verified assets (${pkg}, SHA256SUMS.txt)."

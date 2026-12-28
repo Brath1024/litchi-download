@@ -5,7 +5,7 @@ DESKTOP_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=/dev/null
 source "$DESKTOP_DIR/scripts/rust-env.sh"
 
-WASM_BINDGEN="${WASM_BINDGEN:-$CARGO_HOME/bin/wasm-bindgen}"
+WASM_BINDGEN="${WASM_BINDGEN:-${CARGO_HOME:-$HOME/.cargo}/bin/wasm-bindgen}"
 if [[ ! -x "$WASM_BINDGEN" ]]; then
   echo "wasm-bindgen CLI not found at $WASM_BINDGEN (run scripts/install-wasm-bindgen.sh)" >&2
   exit 1
