@@ -25,7 +25,7 @@ All adapters reuse the same core operations: `resolve_url`, `list_formats`, `dow
 
 ## Typical flows
 
-- **先解析再下载**：`resolve_url(url)` → 需要时 `list_formats(url)` → `download(url, format?)` 得到 `jobId` → 轮询 `job_status(jobId)` 直到 `succeeded`/`failed`/`canceled`。MCP/REST 默认返回 `network_disabled`（yt-dlp 出站无法可靠约束，不能靠字符串过滤解决）；仅操作者显式以 `--allow-network` 启动的受信本机/桌面流程可用，CLI 直接调用保留。成功时 `payload.manifest` 符合 `contracts/manifest.schema.json`，其中 `files[].sha256` 可校验。
+- **先解析再下载**：`resolve_url(url)` → 需要时 `list_formats(url)` → `download(url, format?)` 得到 `jobId` → 轮询 `job_status(jobId)` 直到 `succeeded`/`failed`/`canceled`。MCP/REST 默认返回 `network_disabled`（yt-dlp 出站无法可靠约束，不能靠字符串过滤解决）；仅操作者显式以 `--allow-network` 启动的受信本机/桌面流程可用，CLI 直接调用保留。成功时 `payload.manifest` 符合 `contracts/manifest.schema.json`，其中 `files[].sha256` 可校验。抖音公开分享视频/短链会优先尝试匿名公开分享页 SSR 前置（0 Cookie/0 签名；格式带 `watermark` 布尔标记，`playwm` 显式为 `true`，默认仅尝试无端点水印标记候选；可用 `LITCHI_DOUYIN_PUBLIC_SSR=0` 禁用）；仅公开分享视频，失败/限流/结构变化返回 `cookies_required` 时应提示人类在桌面端显式选择本机浏览器或 cookie 文件，不要尝试通过 MCP/Agent 读取或传递本机凭据。
 - **取消**：`cancel_job(jobId)` 对排队/运行中作业生效；已结束作业原样返回。
 - **健康检查**：`health` 返回 `adapters`（`cli=available`、`mcp=stdio`、`http=loopback-only`）与依赖版本；`aihot_push` 为 `{status: available, default_mode: dry-run}`。
 - **平台矩阵**：`platform_matrix` 返回 15 个平台的 yt-dlp 支持度与探测结果，不发起任何网络请求。

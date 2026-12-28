@@ -159,6 +159,7 @@ const MOCK_BRIDGE = String.raw`
             filesizeBytes: 1048576,
             bitrateKbps: 1200.5,
             protocol: "https",
+            watermark: false,
           },
           {
             formatId: "140",
@@ -548,6 +549,7 @@ async function main() {
     assert(results.meta.options.length === 3, "expected default + 2 formats");
     assert(results.meta.options[1].value === "137" && results.meta.options[1].text.includes("1920x1080"), "format 137 label mismatch");
     assert(results.meta.options[1].text.includes("1.0 MB"), "format size label mismatch");
+    assert(results.meta.options[1].text.includes("无水印候选"), "format watermark=false label missing");
     await evaluate(`(() => {
       const select = document.getElementById("format-select");
       select.value = "140";

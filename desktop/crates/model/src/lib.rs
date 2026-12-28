@@ -217,6 +217,8 @@ pub struct FormatOption {
     pub filesize_bytes: Option<i64>,
     pub bitrate_kbps: Option<f64>,
     pub protocol: Option<String>,
+    #[serde(default)]
+    pub watermark: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -292,6 +294,11 @@ pub fn format_option_label(fmt: &FormatOption) -> String {
     }
     if let Some(bytes) = fmt.filesize_bytes.filter(|b| *b > 0) {
         parts.push(human_size(bytes));
+    }
+    match fmt.watermark {
+        Some(true) => parts.push("带水印".to_string()),
+        Some(false) => parts.push("无水印候选".to_string()),
+        None => {}
     }
     if parts.is_empty() {
         "format".to_string()
@@ -668,6 +675,35 @@ mod tests {
             assert!(validate_url(bad).is_err(), "expected reject: {bad:?}");
         }
         assert!(validate_url(&format!("http://a.com/{}", "x".repeat(MAX_URL_LENGTH))).is_err());
+    }
+
+    #[test]
+    fn format_labels_distinguish_watermark_candidates() {
+        let base = FormatOption {
+            format_id: "public-play-1080p".to_string(),
+            ext: Some("mp4".to_string()),
+            width: Some(1920),
+            height: Some(1080),
+            fps: None,
+            video_codec: Some("h264".to_string()),
+            audio_codec: Some("aac".to_string()),
+            has_video: true,
+            has_audio: true,
+            filesize_bytes: None,
+            bitrate_kbps: None,
+            protocol: Some("https".to_string()),
+            watermark: Some(false),
+        };
+        assert!(format_option_label(&base).contains("无水印候选"));
+        let watermarked = FormatOption {
+            format_id: "public-playwm-720p".to_string(),
+            width: Some(1280),
+            height: Some(720),
+            watermark: Some(true),
+            ..base.clone()
+        };
+        assert!(format_option_label(&watermarked).contains("带水印"));
+        assert!(!format_option_label(&watermarked).contains("无水印候选"));
     }
 
     #[test]

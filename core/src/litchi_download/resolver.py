@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from . import douyin_public
 from .cookies import (
     cookie_error_from_failure,
     normalize_cookie_source,
@@ -33,6 +34,13 @@ def resolve(
     except DouyinNormalizeError as exc:
         raise ResolveError(str(exc)) from exc
     url = normalized_url
+    if douyin_public.is_enabled():
+        video_id = douyin_public.video_id_from_canonical_url(url)
+        if video_id:
+            try:
+                return douyin_public.resolve_public_video(video_id, canonical_url=url)
+            except douyin_public.DouyinPublicError:
+                pass
     configure_plugin_dirs()
     logger = DiagnosticLogger()
     opts = {

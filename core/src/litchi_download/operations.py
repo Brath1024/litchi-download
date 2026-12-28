@@ -11,7 +11,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from . import __version__, aihot
+from . import __version__, aihot, douyin_public
 from . import cookies as cookie_support
 from . import sniff as sniff_client
 from .downloader import download as download_sync
@@ -169,6 +169,18 @@ def capabilities() -> dict:
             "browsers": list(cookie_support.SUPPORTED_BROWSERS),
             "mcp": "unsupported",
             "storage": "never-read-printed-saved-uploaded",
+        },
+        "douyin_public_ssr": {
+            "engine": douyin_public.ENGINE_NAME,
+            "version": douyin_public.ADAPTER_VERSION,
+            "enabled": douyin_public.is_enabled(),
+            "default": "enabled",
+            "disable_env": douyin_public.ENABLE_ENV,
+            "requires_cookies": False,
+            "requires_signatures": False,
+            "fallback": "explicit-local-cookie",
+            "scope": "public-share-video-only",
+            "watermark_policy": "no-watermark-default; playwm candidates explicitly marked",
         },
         "network": "public-api-only+loopback-test-source",
         "media_download": "available",

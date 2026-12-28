@@ -7,6 +7,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from . import douyin_public
 from .cookies import cookie_error_from_failure, normalize_cookie_source
 from .douyin import DouyinNormalizeError, prepare_url
 from .manifest import build_manifest, write_manifest
@@ -117,6 +118,46 @@ def download(
     url = normalized_url
     out = Path(output_dir).expanduser().resolve()
     out.mkdir(parents=True, exist_ok=True)
+    if douyin_public.is_enabled():
+        video_id = douyin_public.video_id_from_canonical_url(url)
+        if video_id and douyin_public.selector_supported(format_selector):
+            try:
+                public_result = douyin_public.download_public_video(
+                    video_id,
+                    canonical_url=url,
+                    output_dir=out,
+                    format_selector=format_selector,
+                    progress_hook=progress_hook,
+                )
+            except douyin_public.DouyinPublicError:
+                public_result = None
+            if public_result is not None:
+                source = {
+                    "originalUrl": url,
+                    "webpageUrl": public_result["webpageUrl"],
+                    "platform": platform_id_for_url(url),
+                    "extractor": "DouyinPublicSSR",
+                    "id": public_result["id"],
+                    "title": public_result["title"],
+                    "uploader": public_result["uploader"],
+                    "durationSeconds": public_result["duration"],
+                    "watermark": public_result["watermark"],
+                }
+                ffmpeg = ffmpeg_info(ffmpeg_location)
+                ffmpeg["mergeRequested"] = False
+                ffmpeg["mergeOutputFormat"] = merge_output_format
+                manifest = build_manifest(
+                    source=source,
+                    output_dir=out,
+                    files=[public_result["file"]],
+                    engine={
+                        "name": douyin_public.ENGINE_NAME,
+                        "version": douyin_public.ADAPTER_VERSION,
+                    },
+                    ffmpeg=ffmpeg,
+                )
+                manifest_path = write_manifest(out, manifest)
+                return manifest, manifest_path
     configure_plugin_dirs()
     logger = DiagnosticLogger()
     opts = {
@@ -189,6 +230,9 @@ def download(
         "uploader": info.get("uploader") or info.get("channel"),
         "durationSeconds": float(info["duration"])
         if isinstance(info.get("duration"), (int, float))
+        else None,
+        "watermark": info.get("watermark")
+        if isinstance(info.get("watermark"), bool)
         else None,
     }
     ffmpeg = ffmpeg_info(ffmpeg_location)

@@ -833,3 +833,31 @@
 
 - 推送本分支并创建独立 PR 交总监；**未自行合并、未打 tag、未发布 Release**。
 - 待业主在应用内显式选择浏览器/授权 macOS 钥匙串，或主动选择自己的 Netscape cookie 文件后继续试用抖音下载；本机未读取/保存/上传任何 Cookie。
+
+## 17. v0.5.3 追加：抖音匿名公开分享页 SSR 前置候选（2026-12-28，同一 PR 追加提交，未合并/未发布）
+
+### 1. 调研与选择
+
+- 调研报告：`/Users/apple/projects/litchi_projects/docs/抖音无水印获取调研/2026-12-28-GitHub候选对比与匿名公开探测.md`。
+- 优先候选 `moehans-official/DouyinSolver`：2026-12-28 认证 GitHub API、用户 API 与网页均 **404**，无法核对 MIT 许可/维护/依赖/是否真无 Cookie，**不引入**；其他候选均需 Cookie/签名逆向/游客身份池/重部署或 GPL-3.0，同样不引入。
+- 实现等价最小适配器：`core/src/litchi_download/douyin_public.py`，仅 Python 标准库（`urllib`/`json`/`re`），无第三方依赖/源码拷贝：匿名短链/分享页 → `https://www.iesdouyin.com/share/video/<id>/` SSR `_ROUTER_DATA` → `video.play_addr.uri` → `https://aweme.snssdk.com/aweme/v1/play/?line=0&ratio=1080p|720p&video_id=<uri>`；0 Cookie、0 签名、请求头无 Cookie/Authorization；失败/限流/结构变化回退既有 yt-dlp/显式本机 Cookie 提示。
+
+### 2. 水印显式区分与可禁用边界
+
+- metadata format 新增 `watermark: bool|null`（`contracts/metadata.schema.json`），manifest `source.watermark`（`contracts/manifest.schema.json`），engine 新增 `litchi-douyin-public`；桌面格式标签对 true/false 显式显示「带水印」/「无水印候选」。
+- SSR `playwm`/`watermark=1`/`logo_name` 候选标 `watermark=true`，formatId `public-playwm-720p`，默认下载只尝试 `public-play-1080p` → `public-play-720p`；只有用户显式选择 `public-playwm-*` 才下载并标 `watermark=true`；若默认候选最终 URL 被重定向到含水印标记端点则拒绝并回退，绝不误标。
+- 传输边界：HTTPS 主机白名单（`aweme.snssdk.com`/`*.snssdk.com`/`*.douyinvod.com`/`*.douyin.com`/`*.amemv.com`/`*.bytecdn.cn`/`*.ibytedtos.com`）、≤4 跳、20s 超时、HTML ≤2 MiB、媒体 ≤1 GiB、`Content-Type: video/*` 校验、`.part` 清理、进度回调接入取消；`LITCHI_DOUYIN_PUBLIC_SSR=0` 可禁用，`capabilities.douyin_public_ssr` 暴露状态；MCP 仍无 Cookie 参数、网络仍显式允许。
+
+### 3. 业主短链真实匿名实测（2026-12-28 20:54 CST）
+
+详见 `docs/douyin-public-ssr-2026-12-28.md`（已同步长期目录 `/Users/apple/Library/Application Support/litchi-download/reports/douyin-public-ssr-2026-12-28.md`）：
+- 匿名 resolve `https://v.douyin.com/huYyB1zSRL8/`：退出 0，`engine=litchi-douyin-public`、`extractor=DouyinPublicSSR`、id `7723604881277629297`、标题/作者 `林远Ai`、时长 369.662s；formats `public-play-1080p`(false)/`public-play-720p`(false)/`public-playwm-720p`(true)。
+- 匿名临时 download 默认 1080p：约 3s 完成；`source.watermark=false`、engine `litchi-douyin-public v1.0`；文件 37,973,645 bytes、SHA-256 `ccaf21dca0bc4db83230a83c62c60ecbcf76c64ad882b528092d0a6ea8d7dc36`；ffprobe `h264 1920×1080 25fps` + `aac`，时长 369.660998s；抽取 3s/180s 帧裁左上角 640×260 做 macOS Vision OCR，未见“抖音/抖音号/林远Ai”水印（与调研报告目视/大小一致）；临时媒体已删除、未入库。
+- `LITCHI_DOUYIN_PUBLIC_SSR=0` 解析同一短链：退出 1，`cookies_required` 中文提示；回退成立。
+
+### 4. 离线回归、重建与替换安装
+
+- 新增 `core/tests/test_douyin_public.py` 19 例；全量 Python **97 tests OK（skipped=8）**；`ruff==0.17.8 check`/`format --check` 通过（30 files）；`cargo fmt --check`；Rust model 7（新增水印标签测试）+ host 2 + loopback 1；WASM UI 重建；无头 Chrome 冒烟通过（新增 `watermark=false` 标签断言）；`node --check`、全部 `desktop/scripts/*.sh bash -n`、`test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`。
+- 重建离线 DMG：`litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg`（**36,974,705 bytes**，SHA-256 `b9ba581291200ad6a0130cad57f7abcd16b0eb81fe667281ceb85358591ee4b6`）；`verify-macos-prerelease.sh` 与 `bundle_check_ok` 通过；`verify-macos-package.mjs` → `ok:true` 11/11（隐藏原生 WKWebView；startup_ms=911.85、download_ms=186、cancel_dom_ms=103、`核心已连接 · v0.5.3`、无残留进程）。
+- 优雅终止上一版 0.5.3 候选进程 pid 49342/49376；从新 DMG 只读挂载 `ditto` 替换 `/Applications/litchi-download.app`：**2324 文件 + 2 符号链接 SHA 清单与 DMG 内应用完全一致**；Version 0.5.3、arm64、无 quarantine、`icon.icns` 哈希 `d6c04297…` 与旧版一致（保留图标）；`lsregister -f -R -trusted` 后 `open -a` 成功，`lsappinfo` 显示 `(in front)`、Version 0.5.3、pid 52728，捆绑 Python 核心 pid 52767 存活；安装包内 `Contents/Resources/core/src/litchi_download/douyin_public.py` 存在且捆绑 Python 导入 `0.5.3 litchi-douyin-public True`，用安装包内 Python 对业主短链 `resolve` 返回 `DouyinPublicSSR` 三个格式（对应旧版 0.5.2 备份仍在 `backups/0.5.2/`）。
+- 长期候选副本更新为 `/Users/apple/Library/Application Support/litchi-download/candidates/0.5.3/litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg`（SHA-256 同上），报告副本在长期 reports 目录；临时媒体未入库；未改 AIHOT、未绕 Gatekeeper、未合并/打 tag/发布。

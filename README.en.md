@@ -14,6 +14,7 @@ English | [简体中文](README.md)
 - **Strict by default**: REST is off by default and binds `127.0.0.1` only; URL resolve, formats, and download entry points are disabled by default in MCP/REST (`network_disabled`) and require the operator to pass `--allow-network` explicitly for trusted local/desktop flows; MCP `push_to_aihot` is forced to dry-run only.
 - **Bounded local capture**: the Go capture service is disabled by default and starts only with explicit `--enable` + an explicit loopback `http://` upstream + a session token; its data plane is a fixed-upstream restricted reverse proxy that requires the session token and validates Host/Origin. **No CA installation, no TLS interception/decryption, no system proxy modification, and no third-party traffic capture.**
 - **Same-stack desktop**: a Tauri 2 shell + a page written in Rust and compiled to WASM (no TypeScript / React), calling only the fixed loopback core through six typed IPC commands.
+- **Anonymous public-share pre-step (public share videos only)**: Douyin short links/share pages first try the anonymous public share page `_ROUTER_DATA` → `play_addr.uri` → public `aweme.snssdk.com/aweme/v1/play/` candidates (0 cookies, 0 signatures, Python standard library only; no third-party code; `moehans-official/DouyinSolver` returned 404 and was not introduced). SSR `playwm`/watermarked candidates are explicitly marked `watermark=true`; default downloads only try non-watermarked endpoint candidates (`public-play-1080p` → `720p`) and never mislabel watermarked candidates; failure/rate-limit/structure changes fall back to the explicit local cookie prompt. Disable with `LITCHI_DOUYIN_PUBLIC_SSR=0`; tested against only one public sample, with no universal or permanent availability guarantee.
 - **Explicit local cookies only**: the desktop UI lets the user explicitly select a local browser (Chrome/Safari/Edge/Firefox and other yt-dlp-supported browsers) or actively pick a cookie file; it is passed locally to yt-dlp only when the user starts resolve/download. No default-browser auto-detection, and cookie contents are never read/printed/saved/uploaded/written to manifests, payloads, or logs. CLI/API use explicit `--cookies-from-browser` / `--cookies-file` or `cookiesFromBrowser` / `cookiesFile`; MCP exposes no cookie arguments. Permission/Keychain failures and fresh-cookie errors map to actionable Chinese errors (`cookies_required` / `cookies_permission_denied`).
 - **Honest boundaries**: this project does **not** offer or promise "full platform coverage", "original quality / lossless", "watermark-free / watermark removal", or any protected-content bypass.
 
@@ -28,7 +29,7 @@ cd core
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python 'yt-dlp==2026.12.12'
 
-PYTHONPATH=src .venv/bin/python -m litchi_download version   # 0.5.1
+PYTHONPATH=src .venv/bin/python -m litchi_download version   # 0.5.3
 PYTHONPATH=src .venv/bin/python -m litchi_download health
 PYTHONPATH=src .venv/bin/python -m litchi_download platforms --json   # offline registry + probe snapshot
 ```
