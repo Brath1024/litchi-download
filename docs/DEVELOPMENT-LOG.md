@@ -755,3 +755,28 @@
 
 - 218/218 外部 Rust crate 许可文本、CPython 22 个上游许可文件、yt-dlp Unlicense、MPL-2.0 源码获取指引均已随包；无许可缺失阻塞。objc2 上游 `LICENSE.md` 原文含 Apple SDK 衍生作品许可不确定性提示，原样保留并建议法务知悉。
 - 待提交/推送 PR #2 并核对 CI，报告可合并 SHA；**未合并、未打 tag、未创建/上传 Release、未改 main/设置/Secrets/AIHOT**；待总监合并后从准确 main SHA 核验构建与哈希，再打唯一 `v0.5.0` tag 发 GitHub prerelease、上传 pkg+SHA-256 并核验公开下载。
+
+## 2026-12-28 · v0.5.1 改为 DMG 发布与本机安装验收准备（PR，待合并；v0.5.0 保留）
+
+### 1. 背景与约束
+
+- `v0.5.0` 已作为 GitHub prerelease 发布成功（run `52241683771` attempt 3 success；tag `v0.5.0` 指向 `3ac96a1…`；公开 pkg SHA-256 `15c1f639…` 经下载核对）。
+- 协调消息（业主最新要求）：改为发布 **DMG** 并明确授权将经核验 DMG 内 `.app` 安装到本机 `/Applications/litchi-download.app` 供查看；不启动可见窗口、不绕过 Gatekeeper、不装全局依赖、不改 AIHOT、不配置签名 secrets；若改代码走 PR 由总监合并后再用唯一新版本标签 `v0.5.1` 发布，**不移动/删除已推 v0.5.0、不覆盖旧 Release**。当前 `/Applications/litchi-download.app` 不存在（安装前再检查，若同名先记录询问）。
+
+### 2. 变更
+
+- 版本 0.5.0 → **0.5.1**（core pyproject/__init__/openapi/tests、desktop workspace/Cargo.lock/tauri.conf、Rust/Python/JS 测试期望、脚本默认 expected version、PROVENANCE 标题）。
+- `build-macos-installer.sh --unsigned-prerelease` 输出 `litchi-download-0.5.1-macos-arm64-unsigned-unnotarized.dmg`（`hdiutil create -format UDZO`，根含 app）+ `SHA256SUMS.txt`，自动预览校验；`verify-macos-prerelease.sh` 支持 DMG（`hdiutil verify`、只读 `-nobrowse` 临时挂载、无签名/无公证/无 staple 标签、app `Signature=adhoc` 无 Authority、bundle/218 crate 许可覆盖/无 GPL、自动卸载）；`verify-macos-package.mjs` 支持 DMG 只读挂载并把 app 复制到隔离临时目录跑隐藏原生 WKWebView（`LITCHI_EXPECTED_VERSION` 默认 0.5.1）；`webview-headless` probe 增加 `detail` 方便诊断。
+- `release.yml` 资产改为 `.dmg`（构建校验→独立 verify 挂载复核→draft prerelease 附件字节/SHA 校验后公开）；runner 默认回退从失效的 `macos-14` 改为 `macos-15`，verify job 也改用同一 arm64 变量/回退避免 macOS-latest 容量排队；无需 Secrets。
+- 双语 README、desktop/README、docs/macos-release-signing、SECURITY、checklist §14 同步 v0.5.0 已发布保留与 v0.5.1 DMG 待合并；测试脚本增加 DMG 静态断言。
+
+### 3. 本机无凭据验证
+
+- `./desktop/scripts/build-macos-installer.sh --unsigned-prerelease` → `litchi-download-0.5.1-macos-arm64-unsigned-unnotarized.dmg`，**37,330,306 bytes**，SHA-256 `d26984f1070f445152502f91c17a49374eef72b34a76dc0059f93dad553bca01`；`bundle_check_ok macho=4 arch=arm64 minos<=11.0 deps=system-only`；`verify-macos-prerelease.sh` → `prerelease_verification_ok media=dmg ... signed=false notarized=false stapled=false unsigned_unnotarized_label=true bundle_checked=true license_manifest_checked=true`。
+- `LITCHI_EXPECTED_VERSION=0.5.1 node desktop/scripts/verify-macos-package.mjs <dmg>` → `ok:true` 11/11：只读挂载 DMG、app 复制到临时目录、健康「核心已连接 · v0.5.1」、解析 `clip.mp4`、合成下载 manifest SHA-256 与 4,184 B clip 一致、`ffmpeg.available=false`、取消→DOM 244ms、启动 1222.3ms、下载 220ms、无残留进程；无窗口、无 `/Applications` 安装。
+- Python core 60 tests OK（skipped=8）；Rust model 5 / host 2 / loopback_core 1 通过；`test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`；`bash -n`/`node --check`/YAML 与 workflow run 块语法通过。
+
+### 4. 待办
+
+- 推送新分支 `Brath1024/macos-dmg-0.5.1` 并开 PR，核对 CI 后报告可合并 SHA；等待总监合并（不自行合并 main、不提前打 tag）。
+- 合并后从准确 main SHA 核验，推唯一 `v0.5.1` tag，让 release workflow 发布 prerelease（DMG + SHA256SUMS），实际公开下载核验 SHA-256；随后将经核验 DMG 内 `.app` 安装到 `/Applications/litchi-download.app`（先检查同名，若存在先询问）并核对 codesign 完整性/文件/SHA；回报路径、Release 链接、公开哈希与未验证项。

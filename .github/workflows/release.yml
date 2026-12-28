@@ -98,7 +98,7 @@ jobs:
       - gate
       - ci
     if: needs.gate.outputs.exists != 'true'
-    runs-on: ${{ vars.MACOS_ARM64_RUNNER || 'macos-14' }}
+    runs-on: ${{ vars.MACOS_ARM64_RUNNER || 'macos-15' }}
     timeout-minutes: 45
     permissions:
       contents: read
@@ -161,24 +161,25 @@ jobs:
           fi
           ffmpeg -version | head -1
 
-      - name: Build unsigned/unnotarized macOS arm64 technical preview package and verify
+      - name: Build unsigned/unnotarized macOS arm64 technical preview DMG and verify
         env:
           VERSION: ${{ needs.gate.outputs.version }}
+          LITCHI_EXPECTED_VERSION: ${{ needs.gate.outputs.version }}
         run: |
           set -euo pipefail
           export WASM_BINDGEN="${WASM_BINDGEN:-$RUNNER_TEMP/bin/wasm-bindgen}"
           ./desktop/scripts/build-macos-installer.sh --unsigned-prerelease
-          pkg="desktop/dist-macos/litchi-download-${VERSION}-macos-arm64-unsigned-unnotarized.pkg"
-          test -f "$pkg"
-          ./desktop/scripts/verify-macos-prerelease.sh "$pkg" desktop/dist-macos/SHA256SUMS.txt "$VERSION"
-          node desktop/scripts/verify-macos-package.mjs "$pkg"
+          dmg="desktop/dist-macos/litchi-download-${VERSION}-macos-arm64-unsigned-unnotarized.dmg"
+          test -f "$dmg"
+          ./desktop/scripts/verify-macos-prerelease.sh "$dmg" desktop/dist-macos/SHA256SUMS.txt "$VERSION"
+          node desktop/scripts/verify-macos-package.mjs "$dmg"
 
-      - name: Upload unsigned preview package and checksum
+      - name: Upload unsigned preview DMG and checksum
         uses: actions/upload-artifact@v4
         with:
           name: litchi-download-macos-${{ needs.gate.outputs.version }}
           path: |
-            desktop/dist-macos/litchi-download-${{ needs.gate.outputs.version }}-macos-arm64-unsigned-unnotarized.pkg
+            desktop/dist-macos/litchi-download-${{ needs.gate.outputs.version }}-macos-arm64-unsigned-unnotarized.dmg
             desktop/dist-macos/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 7
@@ -188,7 +189,7 @@ jobs:
       - gate
       - build-macos
     if: needs.gate.outputs.exists != 'true'
-    runs-on: macos-latest
+    runs-on: ${{ vars.MACOS_ARM64_RUNNER || 'macos-15' }}
     timeout-minutes: 15
     permissions:
       contents: read
@@ -204,14 +205,14 @@ jobs:
           name: litchi-download-macos-${{ needs.gate.outputs.version }}
           path: artifact
 
-      - name: Verify SHA-256, unsigned/unnotarized label, bundle compatibility and licenses
+      - name: Verify SHA-256, unsigned/unnotarized label, DMG/app compatibility and licenses
         env:
           VERSION: ${{ needs.gate.outputs.version }}
         run: |
           set -euo pipefail
           (cd artifact && shasum -a 256 -c SHA256SUMS.txt)
           ./desktop/scripts/verify-macos-prerelease.sh \
-            "artifact/litchi-download-${VERSION}-macos-arm64-unsigned-unnotarized.pkg" \
+            "artifact/litchi-download-${VERSION}-macos-arm64-unsigned-unnotarized.dmg" \
             "artifact/SHA256SUMS.txt" \
             "$VERSION"
 
@@ -240,23 +241,23 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          pkg="litchi-download-${VERSION}-macos-arm64-unsigned-unnotarized.pkg"
+          dmg="litchi-download-${VERSION}-macos-arm64-unsigned-unnotarized.dmg"
           asset_dir="$PWD/dist"
-          test -f "$asset_dir/$pkg"
+          test -f "$asset_dir/$dmg"
           test -f "$asset_dir/SHA256SUMS.txt"
-          grep -Fq "  $pkg" "$asset_dir/SHA256SUMS.txt"
+          grep -Fq "  $dmg" "$asset_dir/SHA256SUMS.txt"
           (cd "$asset_dir" && shasum -a 256 -c SHA256SUMS.txt)
           shared_sha="$(awk '{print $1}' "$asset_dir/SHA256SUMS.txt")"
           notes="$RUNNER_TEMP/release-notes.md"
           cat > "$notes" <<EOF
-          litchi-download ${VERSION} technical preview — macOS arm64 (Apple Silicon) UNSIGNED / UNNOTARIZED installer.
+          litchi-download ${VERSION} technical preview — macOS arm64 (Apple Silicon) UNSIGNED / UNNOTARIZED disk image (DMG).
 
-          - **Unsigned and unnotarized**: no Developer ID signature and no notarization ticket are applied. macOS Gatekeeper may block or warn when opening/installing it; this project provides no Gatekeeper bypass instructions.
+          - **Unsigned and unnotarized**: no Developer ID signature and no notarization ticket are applied. macOS Gatekeeper may block or warn when mounting or opening the app; this project provides no Gatekeeper bypass instructions.
           - Requires macOS 11.0+ on Apple Silicon (arm64); bundles CPython 3.12.16 and yt-dlp 2026.12.12; ffmpeg is not bundled (single-file downloads work without it; merging separate streams requires user-installed ffmpeg).
-          - Verified by CI (test + desktop), signed-off unsigned/unnotarized label checks, package SHA-256 and license/bundle compatibility checks, and isolated hidden native WKWebView first-launch/health/resolve/synthetic loopback download/cancel verification before upload.
+          - Verified by CI (test + desktop), unsigned/unnotarized label checks, DMG mount/SHA-256/license/bundle compatibility checks, and isolated hidden native WKWebView first-launch/health/resolve/synthetic loopback download/cancel verification before upload.
           - Scope and untested boundaries: see README.md / README.en.md, desktop/README.md and docs/RELEASE-CHECKLIST.md. Real third-party platform extractors and visible foreground window are not verified in this preview.
           - SHA-256:
-          ${shared_sha}  ${pkg}
+          ${shared_sha}  ${dmg}
           EOF
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release $tag already exists; skipping."
@@ -279,21 +280,21 @@ jobs:
             --draft \
             --prerelease \
             --verify-tag \
-            --title "litchi-download ${VERSION} — macOS arm64 unsigned technical preview" \
+            --title "litchi-download ${VERSION} — macOS arm64 unsigned technical preview (DMG)" \
             --notes-file "$notes" \
-            "$asset_dir/$pkg" \
+            "$asset_dir/$dmg" \
             "$asset_dir/SHA256SUMS.txt"
           verify_dir="$RUNNER_TEMP/downloaded-assets"
           rm -rf "$verify_dir"
           mkdir -p "$verify_dir"
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$verify_dir"
           (cd "$verify_dir" && shasum -a 256 -c SHA256SUMS.txt)
-          cmp "$verify_dir/$pkg" "$asset_dir/$pkg"
+          cmp "$verify_dir/$dmg" "$asset_dir/$dmg"
           gh release edit "$tag" --repo "$GITHUB_REPOSITORY" --draft=false
           published=1
           release_json="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets)"
           printf '%s\n' "$release_json" | grep -q '"isDraft":false'
           printf '%s\n' "$release_json" | grep -q '"isPrerelease":true'
-          printf '%s\n' "$release_json" | grep -q "$pkg"
+          printf '%s\n' "$release_json" | grep -q "$dmg"
           printf '%s\n' "$release_json" | grep -q 'SHA256SUMS.txt'
-          echo "Published prerelease $tag with verified assets (${pkg}, SHA256SUMS.txt)."
+          echo "Published prerelease $tag with verified assets (${dmg}, SHA256SUMS.txt)."

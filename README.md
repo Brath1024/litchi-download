@@ -4,7 +4,7 @@
 
 **一个面向合法、获授权内容工作流的开源技术参考实现**：用 Python 统一核心封装 yt-dlp（外部依赖，不复制源码），通过 CLI、stdio MCP 与仅回环 REST + OpenAPI 薄适配器对外提供能力，配套 Tauri 2 壳 + Rust/WASM 桌面前端、仅面向**本机显式授权回环 HTTP 测试源**的 Go 采集服务，以及默认 dry-run 的 AIHOT 推送客户端。
 
-> **技术预览（0.5.0）**：位于候选分支 `preview/technical-preview-0.5.0` / [草稿 PR #1](https://github.com/Brath1024/litchi-download/pull/1) 与发布候选分支 `Brath1024/release-installers` / PR #2（未合并、未打 tag、未发布）；按业主最新指令，已准备**明确标注 unsigned/unnotarized 的 macOS arm64 技术预览安装包** `litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg`（18,229,609 bytes，SHA-256 `4dec1e7e1cd78314aa802873c18d24500647f6bd2f8b350d793d87cbcb7212ac`；仅在隔离临时目录解包/隐藏原生 WKWebView 验收通过，**未发布**，系统可能阻止运行，不提供绕过 Gatekeeper 指引；待 PR #2 合并后由 `v0.5.0` tag 触发 GitHub prerelease；见 [`desktop/README.md`](desktop/README.md)）。真实第三方平台 extractor / 下载尚未实测；桌面仅完成无头构建/测试与隐藏窗口原生 WKWebView 真实 IPC 验证，**可见前台窗口、真实帧时间与长时稳定性未测**；平台覆盖与性能请以下方验证矩阵为准。
+> **技术预览（0.5.1）**：`v0.5.0` 已发布为 GitHub prerelease（unsigned/unnotarized macOS arm64 `.pkg`：https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0 ，保留不覆盖）。当前 PR 分支 `Brath1024/macos-dmg-0.5.1`（待总监合并）按业主最新要求改为 **DMG** 并准备 `v0.5.1`：本机已验证明确标注 unsigned/unnotarized 的 `litchi-download-0.5.1-macos-arm64-unsigned-unnotarized.dmg`（37,330,306 bytes，SHA-256 `d26984f1070f445152502f91c17a49374eef72b34a76dc0059f93dad553bca01`；仅临时只读挂载解包 + 隐藏原生 WKWebView 验收，未发布，系统可能阻止运行，不提供绕过 Gatekeeper 指引；待 PR 合并后由唯一 `v0.5.1` tag 触发 prerelease；见 [`desktop/README.md`](desktop/README.md)）。真实第三方平台 extractor / 下载尚未实测；桌面仅完成无头构建/测试与隐藏窗口原生 WKWebView 真实 IPC 验证，**可见前台窗口、真实帧时间与长时稳定性未测**；平台覆盖与性能请以下方验证矩阵为准。
 
 > ⚠️ 仅用于合法、获授权的内容与技术研究。请遵守目标平台服务条款、robots 协议与著作权法律；**不绕过 DRM、付费墙、验证码、风控或访问控制**；不内置账号、Cookie 或任何密钥。自动化验证只使用本机回环合成媒体与 fixtures，不下载第三方媒体。
 
@@ -27,7 +27,7 @@ cd core
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python 'yt-dlp==2026.12.12'
 
-PYTHONPATH=src .venv/bin/python -m litchi_download version   # 0.5.0
+PYTHONPATH=src .venv/bin/python -m litchi_download version   # 0.5.1
 PYTHONPATH=src .venv/bin/python -m litchi_download health
 PYTHONPATH=src .venv/bin/python -m litchi_download platforms --json   # 离线读取登记与探测快照
 ```

@@ -3,7 +3,7 @@
 set -euo pipefail
 
 APP_DIR="${1:?usage: check-macos-bundle.sh <path-to-litchi-download.app> [expected-version]}"
-EXPECTED_VERSION="${2:-0.5.0}"
+EXPECTED_VERSION="${2:-0.5.1}"
 fail() {
   echo "bundle check failed: $*" >&2
   exit 1
