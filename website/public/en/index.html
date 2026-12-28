@@ -2,143 +2,349 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>litchi-download Docs — open-source content workflow reference</title>
-<meta name="description" content="Docs for litchi-download: macOS release status, MCP quick start, and the 15-platform test matrix. Published: v0.5.0 prerelease; platform downloads untested.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>litchi-download — Open-source content workflow docs</title>
+<meta name="description" content="litchi-download official site and docs: open-source, strict-by-default authorized content workflow reference with CLI, stdio MCP, loopback REST and desktop.">
 <link rel="canonical" href="https://litchi-download.litchiuniverse.com/en/">
 <link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/">
 <link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/">
 <link rel="alternate" hreflang="x-default" href="https://litchi-download.litchiuniverse.com/zh/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="litchi-download Docs">
-<meta property="og:title" content="litchi-download Docs — open-source content workflow reference">
-<meta property="og:description" content="Docs for litchi-download: macOS release status, MCP quick start, and the 15-platform test matrix. Published: v0.5.0 prerelease; platform downloads untested.">
+<meta property="og:site_name" content="litchi-download">
+<meta property="og:title" content="litchi-download — Open-source content workflow docs">
+<meta property="og:description" content="litchi-download official site and docs: open-source, strict-by-default authorized content workflow reference with CLI, stdio MCP, loopback REST and desktop.">
 <meta property="og:url" content="https://litchi-download.litchiuniverse.com/en/">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090c">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/favicon.svg">
 <link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/site.js" defer></script>
 </head>
-<body>
-<a class="skip" href="#main">Skip to content / 跳到正文</a>
-<header class="site-header">
-  <div class="wrap header-row">
-    <a class="brand" href="/en/">litchi-download <span>docs</span></a>
-    <nav aria-label="Main navigation"><a href="/en/" aria-current="page">Home</a>
-      <a href="/en/macos/">macOS install</a>
-      <a href="/en/mcp/">MCP quick start</a>
+<body class="is-home">
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="ambient" aria-hidden="true">
+  <span class="ambient-a"></span>
+  <span class="ambient-b"></span>
+  <span class="ambient-c"></span>
+</div>
+<header class="nav-wrap">
+  <nav class="nav" aria-label="Main navigation">
+    <a class="brand" href="/en/" aria-label="litchi-download">
+      <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+      <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+    </a>
+    <div class="nav-links">
+<a href="/en/start/">Quick start</a>
+      <a href="/en/architecture/">Architecture</a>
+      <a href="/en/mcp/">Agent</a>
       <a href="/en/platforms/">Platform matrix</a>
-      <a href="https://github.com/Brath1024/litchi-download">GitHub</a></nav>
-    <a class="lang-switch" href="/zh/" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+    </div>
+    <div class="nav-actions">
+      <a class="lang-switch" href="/zh/" hreflang="zh-CN" lang="zh-CN">简体中文</a>
+      <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
+      <a class="nav-cta" href="/en/start/">Get started</a>
+      <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </nav>
+  <div class="mobile-menu" id="mobile-menu" hidden>
+<a href="/en/start/">Quick start</a>
+    <a href="/en/macos/">macOS install</a>
+    <a href="/en/mcp/">MCP quick start</a>
+    <a href="/en/architecture/">Architecture</a>
+    <a href="/en/platforms/">Platform matrix</a>
+    <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
   </div>
 </header>
-<main id="main" class="wrap">
-<section class="hero">
-  <p class="eyebrow">Technical preview · 0.5.x</p>
-  <h1>litchi-download Docs</h1>
-  <p class="lead">An open-source technical reference implementation for <strong>lawful, authorized content workflows</strong>: a unified Python core wraps yt-dlp (an external dependency; no source copied) and exposes it through thin CLI, stdio MCP, and loopback-only REST + OpenAPI adapters, with a Tauri 2 + Rust/WASM desktop frontend and a loopback-only capture service that is disabled by default.</p>
-  <p class="actions">
-    <a class="button primary" href="/en/macos/">macOS install &amp; release status</a>
-    <a class="button" href="/en/mcp/">MCP quick start</a>
-    <a class="button" href="/en/platforms/">Platform test matrix</a>
-  </p>
+<main id="main">
+<section class="home-hero">
+  <div class="container home-hero-grid">
+    <div class="home-hero-copy">
+      <p class="eyebrow"><span class="dot"></span>OPEN SOURCE · TECHNICAL PREVIEW 0.5.x</p>
+      <h1>One core,<br><span class="serif">many <em>doors</em></span></h1>
+      <p class="hero-lead">An open-source technical reference implementation for lawful, authorized content workflows. A unified Python core wraps <span class="nowrap">yt-dlp</span> and exposes the same capabilities through CLI, stdio MCP, and loopback-only REST/OpenAPI adapters — with a same-stack desktop shell and strict defaults.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="/en/start/">Get started
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/Brath1024/litchi-download">View on GitHub</a>
+      </div>
+      <p class="hero-meta">
+        <span>Apache-2.0</span><i class="sep"></i>
+        <span>v0.5.0 macOS arm64 preview published</span><i class="sep"></i>
+        <span>Third-party platform downloads untested</span>
+      </p>
+    </div>
+    <div class="hero-visual" data-parallax>
+      <div class="orbit-stage">
+        <div class="orbit-glow"></div>
+        <div class="orbit-ring ring-1"></div>
+        <div class="orbit-ring ring-2"></div>
+        <div class="orbit-ring ring-3"></div>
+        <div class="core-badge">
+          <img src="/assets/mark.svg" width="512" height="512" alt="litchi-download lychee mark">
+        </div>
+        <div class="orbit-node node-1"><i></i><span>CLI</span></div>
+        <div class="orbit-node node-2"><i></i><span>stdio MCP · 11 tools</span></div>
+        <div class="orbit-node node-3 coral"><i></i><span>REST · 11 routes</span></div>
+        <div class="orbit-node node-4"><i></i><span>Tauri 2 · Rust/WASM</span></div>
+        <div class="float-card card-mcp">
+          <span class="fc-label">MCP · STDIO</span>
+          <strong>11 fixed tools</strong>
+          <span class="fc-small">JSON-RPC 2.0 · no network listener</span>
+        </div>
+        <div class="float-card card-rest">
+          <span class="fc-label coral">REST · OPENAPI</span>
+          <strong>Loopback 127.0.0.1</strong>
+          <span class="fc-small">Bearer auth · off by default</span>
+        </div>
+        <div class="float-card card-manifest">
+          <span class="fc-label amber">MANIFEST.JSON</span>
+          <strong>SHA-256 verified</strong>
+          <span class="fc-small">schema 1.0 · local synthetic media test</span>
+        </div>
+        <span class="orbit-caption">LITCHI-DOWNLOAD · CORE MAP</span>
+      </div>
+    </div>
+  </div>
 </section>
 
-<div class="callout warn">
-  <p><strong>For lawful, authorized content and technical research only.</strong> Respect target-platform terms, robots rules, and copyright law; never bypass DRM, paywalls, CAPTCHAs, risk controls, or access controls. The repository contains no accounts, cookies, or secrets. Automated verification uses only local loopback synthetic media and fixtures; <strong>no third-party media is downloaded</strong>.</p>
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-inner">
+    <div class="ticker-seq">
+      <span>PYTHON CORE</span><i></i><span>CLI</span><i></i><span>STDIO MCP · 11 TOOLS</span><i></i><span>LOOPBACK REST · 11 ROUTES</span><i></i><span>TAURI 2 · RUST/WASM</span><i></i><span>GO CAPTURE · DEFAULT OFF</span><i></i><span>APACHE-2.0</span><i></i>
+    </div>
+    <div class="ticker-seq">
+      <span>PYTHON CORE</span><i></i><span>CLI</span><i></i><span>STDIO MCP · 11 TOOLS</span><i></i><span>LOOPBACK REST · 11 ROUTES</span><i></i><span>TAURI 2 · RUST/WASM</span><i></i><span>GO CAPTURE · DEFAULT OFF</span><i></i><span>APACHE-2.0</span><i></i>
+    </div>
+  </div>
 </div>
 
-<section>
-<h2>Current release status</h2>
-<div class="table-wrap">
-<table>
-<thead><tr><th>Item</th><th>Status (checked 2026-12-28)</th></tr></thead>
-<tbody>
-<tr>
-  <td>v0.5.0 installer</td>
-  <td><span class="pill ok">Published · GitHub prerelease</span> unsigned/unnotarized macOS arm64 <code>.pkg</code>; macOS may block it. <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">View the release</a></td>
-</tr>
-<tr>
-  <td>v0.5.1 DMG</td>
-  <td><span class="pill warn">Not published</span> Locally verified in the repository, but there is currently <strong>no v0.5.1 GitHub Release</strong>; it is not offered as a downloadable installer.</td>
-</tr>
-<tr>
-  <td>Third-party platform downloads</td>
-  <td><span class="pill warn">Untested</span> No real platform extractor has been run and no third-party media downloaded; the platform matrix is only a read-only registry plus a compliance probe snapshot.</td>
-</tr>
-</tbody>
-</table>
-</div>
+<section class="manifesto">
+  <div class="container manifesto-grid">
+    <div class="manifesto-index">
+      <span>01</span>
+      <p>PRINCIPLES</p>
+    </div>
+    <div class="manifesto-body">
+      <h2>Restraint is <em>part of the design</em></h2>
+      <p class="manifesto-lead">litchi-download is for lawful, authorized content and technical research. It folds capabilities into one core, puts risk boundaries into defaults, and states plainly what has not been tested.</p>
+      <div class="principles">
+        <article>
+          <span class="p-no">01 / DEFAULT STRICT</span>
+          <h3>Strict by default</h3>
+          <p>REST is off by default and binds only <code>127.0.0.1</code>; URL resolve, formats, and download return <code>network_disabled</code> unless the operator adds <code>--allow-network</code>; MCP <code>push_to_aihot</code> is dry-run only.</p>
+        </article>
+        <article>
+          <span class="p-no">02 / ONE CORE</span>
+          <h3>One core, thin adapters</h3>
+          <p>CLI, stdio MCP, loopback REST, and the desktop shell reuse the same Python core operations and shared JSON contracts. No duplicated business logic, no hidden differences between entry points.</p>
+        </article>
+        <article>
+          <span class="p-no">03 / HONEST SCOPE</span>
+          <h3>Honest boundaries</h3>
+          <p>No third-party platform extractor has been run and no third-party media downloaded. The project does not promise full platform coverage, original/lossless quality, watermark removal, or any protected-content bypass.</p>
+        </article>
+      </div>
+    </div>
+  </div>
 </section>
 
-<section>
-<h2>Start here</h2>
-<div class="cards">
-  <a class="card" href="/en/macos/">
-    <h3>macOS install</h3>
-    <p>The published unsigned/unnotarized macOS arm64 technical preview, checksums, and unpublished items.</p>
-    <span class="card-link">Read install notes →</span>
-  </a>
-  <a class="card" href="/en/mcp/">
-    <h3>MCP quick start</h3>
-    <p>Install dependencies, launch stdio MCP, and connect the 11 fixed tools in Claude Code / Codex / Cursor.</p>
-    <span class="card-link">Connect an agent →</span>
-  </a>
-  <a class="card" href="/en/platforms/">
-    <h3>Platform test matrix</h3>
-    <p>yt-dlp registry status, compliance metadata probe results, and explicitly untested boundaries for 15 platforms.</p>
-    <span class="card-link">View the matrix →</span>
-  </a>
-</div>
+<section class="capabilities">
+  <div class="container">
+    <div class="section-head split reveal">
+      <div>
+        <p class="eyebrow"><span class="dot"></span>CAPABILITIES &amp; BOUNDARIES</p>
+        <h2>Capabilities stated clearly,<br><span class="serif">boundaries too</span></h2>
+      </div>
+      <p class="section-lead">This is not an “everything downloader”. litchi-download keeps reusable capabilities in one core and leaves defaults, verified scope, and untested areas in plain sight.</p>
+    </div>
+    <div class="bento">
+      <article class="bento-card span-7 reveal">
+        <div class="card-top"><span class="card-no">01</span><span class="card-en">ONE CORE · THIN ADAPTERS</span></div>
+        <h3>One core, reused by every entry</h3>
+        <p>The Python core wraps the external dependency <code>yt-dlp==2026.12.12</code> (no source copied) and provides resolve, formats, download jobs, cancel, platform matrix, capture control, and health checks.</p>
+        <div class="adapter-flow">
+          <div class="adapter-col">
+            <span>CLI</span>
+            <span class="hot">stdio MCP · 11</span>
+            <span>REST + OpenAPI · 11</span>
+          </div>
+          <div class="adapter-core">
+            <img src="/assets/mark.svg" width="104" height="104" alt="">
+            <strong>Python Core</strong>
+            <small>JSON CONTRACTS</small>
+          </div>
+          <div class="adapter-col">
+            <span>Tauri 2 · Rust/WASM</span>
+            <span>Go Capture · default off</span>
+            <span>AIHOT · dry-run</span>
+          </div>
+        </div>
+      </article>
+
+      <article class="bento-card span-5 reveal">
+        <div class="card-top"><span class="card-no">02</span><span class="card-en">SECURITY DEFAULTS</span></div>
+        <h3>Strict security defaults</h3>
+        <p>MCP is stdio only with no network listener. REST starts only with explicit <code>--enable --port</code> and a ≥32-character token, binds <code>127.0.0.1</code>, and checks Host / Origin and Bearer auth.</p>
+        <p>Capture installs no CA, performs no TLS interception/decryption, changes no system proxy, and captures no third-party traffic. State directories are user-isolated as <code>0700</code> / <code>0600</code>.</p>
+        <div class="code-tags">
+          <code>127.0.0.1</code>
+          <code>network_disabled</code>
+          <code>--allow-network</code>
+          <code>dry-run only</code>
+          <code>Host / Origin</code>
+          <code>0700 / 0600</code>
+        </div>
+      </article>
+
+      <article class="bento-card span-4 reveal">
+        <div class="card-top"><span class="card-no">03</span><span class="card-en">DESKTOP</span></div>
+        <h3>Same-stack desktop</h3>
+        <p>A Tauri 2 shell plus a page written in Rust and compiled to WASM (no TypeScript / React), calling only the fixed loopback core through five typed IPC commands. No shell / fs / http / opener plugins, strict CSP, token stays in the host process.</p>
+        <div class="code-tags">
+          <code>core_health</code>
+          <code>resolve_link</code>
+          <code>submit_download</code>
+          <code>cancel_job</code>
+          <code>queue_page</code>
+        </div>
+      </article>
+
+      <article class="bento-card span-4 reveal">
+        <div class="card-top"><span class="card-no">04</span><span class="card-en">PLATFORM MATRIX</span></div>
+        <h3>15-platform read-only registry</h3>
+        <p>yt-dlp registry status plus the 2026-12-27 compliance metadata probe snapshot. This is not proof of availability or coverage.</p>
+        <div class="mini-stats">
+          <div class="mini-stat ok"><strong>6</strong><span>metadata_found</span></div>
+          <div class="mini-stat warn"><strong>4</strong><span>metadata_missing</span></div>
+          <div class="mini-stat"><strong>5</strong><span>skipped_robots</span></div>
+        </div>
+        <a class="card-link" href="/en/platforms/">View the platform matrix →</a>
+      </article>
+
+      <article class="bento-card span-4 reveal">
+        <div class="card-top"><span class="card-no">05</span><span class="card-en">VERIFIED · BOUNDED</span></div>
+        <h3>Verified, with gaps kept visible</h3>
+        <p>Verified: 60 local loopback / defensive regression tests pass; loopback tests for 11 MCP tools and 11 REST routes; hidden-window native WKWebView real IPC checks.</p>
+        <p>Unverified: real third-party platform extractors and media downloads; visible foreground window, real frame time, and long-run stability; public-network / multi-client load tests.</p>
+        <a class="card-link" href="https://github.com/Brath1024/litchi-download/blob/main/README.en.md#verified--unverified-matrix">View the full matrix →</a>
+      </article>
+    </div>
+  </div>
 </section>
 
-<section>
-<h2>Capability overview</h2>
-<ul class="list">
-  <li><strong>One core, thin adapters</strong>: CLI, stdio MCP (11 fixed tools), and loopback-only REST + OpenAPI (11 routes) call the same Python core operations and share one set of JSON contracts.</li>
-  <li><strong>Strict by default</strong>: REST is off by default and binds <code>127.0.0.1</code> only; URL resolve, formats, and download entry points are disabled by default in MCP/REST (<code>network_disabled</code>) and require explicit operator <code>--allow-network</code>; MCP <code>push_to_aihot</code> is forced to dry-run only.</li>
-  <li><strong>Bounded local capture</strong>: the Go capture service is disabled by default and starts only with explicit <code>--enable</code> + an explicit loopback <code>http://</code> upstream + a session token; no CA installation, no TLS interception/decryption, no system proxy changes, and no third-party traffic capture.</li>
-  <li><strong>Same-stack desktop</strong>: a Tauri 2 shell + a page written in Rust and compiled to WASM (no TypeScript / React), calling only the fixed loopback core through five typed IPC commands.</li>
-  <li><strong>Honest boundaries</strong>: the project does not offer or promise “full platform coverage”, “original quality / lossless”, “watermark-free / watermark removal”, or any protected-content bypass.</li>
-</ul>
+<section class="explore">
+  <div class="container">
+    <div class="section-head split reveal">
+      <div>
+        <p class="eyebrow"><span class="dot"></span>DOCUMENTATION MAP</p>
+        <h2>Go deeper <span class="serif">from <em>here</em></span></h2>
+      </div>
+      <p class="section-lead">The docs run from start → install → agent → architecture → platform matrix, kept consistent across Chinese and English.</p>
+    </div>
+    <div class="doc-entries">
+      <a class="doc-entry reveal" href="/en/architecture/">
+        <span class="entry-no">01 / ARCHITECTURE</span>
+        <h3>Architecture</h3>
+        <p>Layers, entry-point matrix, shared JSON contracts, security model, and the same-stack desktop shell.</p>
+        <span class="entry-link">Read architecture →</span>
+      </a>
+      <a class="doc-entry reveal" href="/en/mcp/">
+        <span class="entry-no">02 / AGENT · MCP</span>
+        <h3>Agent integration</h3>
+        <p>The 11 fixed stdio MCP tools, default boundaries, and setup for Claude Code / Codex / Cursor.</p>
+        <span class="entry-link">Connect an agent →</span>
+      </a>
+      <a class="doc-entry reveal" href="/en/platforms/">
+        <span class="entry-no">03 / PLATFORM MATRIX</span>
+        <h3>Platform test matrix</h3>
+        <p>Registry status for 15 platforms, 2026-12-27 compliance probe results, and explicitly untested boundaries.</p>
+        <span class="entry-link">View the matrix →</span>
+      </a>
+    </div>
+  </div>
 </section>
 
-<section>
-<h2>Verified vs. unverified (summary)</h2>
-<div class="table-wrap">
-<table>
-<thead><tr><th>Area</th><th>Verified</th><th>Unverified / boundaries</th></tr></thead>
-<tbody>
-<tr>
-  <td>Python core + CLI</td>
-  <td>60 local loopback/defensive regression tests pass; after installing <code>yt-dlp==2026.12.12</code> in a clean virtualenv, local synthetic media resolve/download produces a manifest with SHA-256.</td>
-  <td>No third-party platform extractor has been run and no third-party media downloaded; Douyin image-text notes return <code>unsupported_note</code>; Kuaishou is unsupported.</td>
-</tr>
-<tr>
-  <td>Adapters (MCP / REST / AIHOT)</td>
-  <td>Loopback tests for 11 MCP tools and 11 REST routes, Bearer auth, Host/Origin checks, URL network disabled by default, MCP AIHOT forced dry-run.</td>
-  <td>Public-network / multi-client load tests and official SDK interop untested; no write request to a real AIHOT instance.</td>
-</tr>
-<tr>
-  <td>Desktop</td>
-  <td>Headless build/tests and hidden-window native WKWebView real IPC 11/11 runs (resolve/format/download/cancel/error/10k queue).</td>
-  <td>Visible foreground window, real rAF frame time, 4-hour/50,000-event run, and idle memory/CPU untested; no real double-click install.</td>
-</tr>
-<tr>
-  <td>Platform registry (15)</td>
-  <td>Read-only yt-dlp registry + 2026-12-27 compliance probe snapshot (<code>metadata_found</code> 6, <code>metadata_missing</code> 4, <code>skipped_robots</code> 5).</td>
-  <td>Not proof of platform availability or coverage; no extractor run, no login/Cookie used, no risk-control bypass.</td>
-</tr>
-</tbody>
-</table>
-</div>
-<p class="muted">See the full matrix and evidence in the <a href="https://github.com/Brath1024/litchi-download/blob/main/README.en.md#verified--unverified-matrix">GitHub README</a> and <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/platform-coverage.md">docs/platform-coverage.md</a>.</p>
+<section class="status">
+  <div class="container status-panel">
+    <div class="status-head">
+      <p class="eyebrow"><span class="dot"></span>RELEASE STATUS · 2026-12-28</p>
+      <h2>Only <em>real status</em></h2>
+      <p>See <a href="/en/macos/">macOS install &amp; release status</a> for install notes and checksums, and <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">GitHub · v0.5.0</a> for the published artifact.</p>
+    </div>
+    <div class="status-list">
+      <div class="status-item">
+        <strong>v0.5.0 installer</strong>
+        <span class="status-pill ok">Published · GitHub prerelease</span>
+        <p>Unsigned / unnotarized macOS arm64 <code>.pkg</code>; macOS may block it. <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">View the release</a>.</p>
+      </div>
+      <div class="status-item">
+        <strong>v0.5.1 DMG</strong>
+        <span class="status-pill warn">Not published</span>
+        <p>Only a locally verified candidate exists in the repository. It is <strong>not a GitHub Release</strong>, has no public download link, and is not offered as an installer.</p>
+      </div>
+      <div class="status-item">
+        <strong>Third-party platform downloads</strong>
+        <span class="status-pill warn">Untested</span>
+        <p>No real platform extractor has been run and no third-party media downloaded; the platform matrix is only a read-only registry plus a compliance probe snapshot.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-band">
+  <div class="container">
+    <p class="eyebrow"><span class="dot"></span>GET STARTED</p>
+    <h2>Run the flow <span class="serif">on <em>your machine</em></span></h2>
+    <p>Start with the local synthetic-media quickstart, or connect stdio MCP to your agent workflow first.</p>
+    <div class="cta-actions">
+      <a class="btn btn-primary" href="/en/start/">Get started
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M10.5 5.5 15 10l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </a>
+      <a class="btn btn-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
+    </div>
+    <p class="cta-meta">Technical preview · Apache-2.0 · For lawful, authorized content and technical research only</p>
+  </div>
 </section>
 </main>
 <footer class="site-footer">
-  <div class="wrap"><p>© 2026 litchi-download · Apache-2.0 · <a href="https://github.com/Brath1024/litchi-download">GitHub</a> · <a href="https://github.com/Brath1024/litchi-download/releases">Releases</a></p><p>For lawful, authorized content and technical research only. Based on repository docs and release status checked 2026-12-28.</p></div>
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="/en/" aria-label="litchi-download">
+        <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+        <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+      </a>
+      <p>An open-source technical reference for lawful, authorized content workflows. One Python core, thin adapters, strict defaults.</p>
+    </div>
+    <div class="footer-col">
+      <h4>DOCS</h4>
+      <a href="/en/start/">Quick start</a>
+      <a href="/en/macos/">macOS install</a>
+      <a href="/en/mcp/">MCP quick start</a>
+    </div>
+    <div class="footer-col">
+      <h4>REFERENCE</h4>
+      <a href="/en/architecture/">Architecture</a>
+      <a href="/en/platforms/">Platform matrix</a>
+      <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
+    </div>
+    <div class="footer-col">
+      <h4>PROJECT</h4>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
+      <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">Security</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>© 2026 litchi-download · Apache-2.0</span>
+    <span class="footer-legal">For lawful, authorized content and technical research only. Based on repository docs and release status checked 2026-12-28.</span>
+  </div>
 </footer>
+
 </body>
 </html>

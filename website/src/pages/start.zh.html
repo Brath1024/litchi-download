@@ -1,0 +1,93 @@
+<!--
+title: 快速开始 — litchi-download 文档
+description: 从本机合成媒体开始 litchi-download：安装 Python 核心与 yt-dlp、运行 CLI 与 stdio MCP、执行 60 个本机回环回归用例，并了解默认网络与安全边界。
+-->
+<section class="hero">
+  <p class="eyebrow">快速开始 · START HERE</p>
+  <h1>快速开始</h1>
+  <p class="lead">从本机合成媒体跑通一条完整链路：安装 Python 核心与锁定版本的 yt-dlp，通过 CLI 解析并下载自制 1 秒视频，再按需接入 stdio MCP。<strong>以下步骤只使用本机回环 fixtures 与合成媒体，不访问第三方站点。</strong></p>
+  <p class="actions">
+    <a class="button primary" href="/zh/macos/">macOS 安装</a>
+    <a class="button" href="/zh/mcp/">MCP 快速入门</a>
+    <a class="button" href="/zh/architecture/">架构总览</a>
+  </p>
+</section>
+
+<div class="callout warn">
+  <p><strong>仅用于合法、获授权的内容与技术研究。</strong>请遵守目标平台服务条款、robots 协议与著作权法律；不绕过 DRM、付费墙、验证码、风控或访问控制；不内置账号、Cookie 或任何密钥。</p>
+</div>
+
+<section>
+<h2>前置条件</h2>
+<ul class="list">
+  <li>Python ≥ 3.11（项目以 uv 管理 CPython 3.12）与 <code>uv</code>；</li>
+  <li><code>ffmpeg</code> / <code>ffprobe</code>（用于音视频合并与合成测试媒体）；</li>
+  <li>Go ≥ 1.22（仅可选构建回环采集服务）。</li>
+</ul>
+<p>以下命令均从仓库根目录开始。仓库地址：<a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a>。</p>
+</section>
+
+<section>
+<h2>1. 安装 Python 核心</h2>
+<pre><code>cd core
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python 'yt-dlp==2026.12.12'
+
+PYTHONPATH=src .venv/bin/python -m litchi_download version
+PYTHONPATH=src .venv/bin/python -m litchi_download health
+PYTHONPATH=src .venv/bin/python -m litchi_download platforms --json</code></pre>
+<p><code>platforms --json</code> 离线读取 15 个平台的登记与合规探测快照；<strong>不代表平台可用或已覆盖</strong>。</p>
+</section>
+
+<section>
+<h2>2. 自制媒体 quickstart（仅本机）</h2>
+<p>用 ffmpeg 生成 1 秒合成视频，并通过 <code>127.0.0.1</code> 回环 HTTP 提供，再用 CLI 解析并下载；不访问任何第三方站点。</p>
+<pre><code>DEMO="$(mktemp -d)"
+mkdir -p "$DEMO/out"
+ffmpeg -hide_banner -loglevel error -y \
+  -f lavfi -i "testsrc=size=320x240:rate=15:duration=1" \
+  -f lavfi -i "sine=frequency=440:duration=1" \
+  -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$DEMO/clip.mp4"
+python3 -m http.server 18765 --bind 127.0.0.1 --directory "$DEMO" >/dev/null 2>&1 &
+SERVER_PID=$!
+sleep 0.5
+cd core
+PYTHONPATH=src .venv/bin/python -m litchi_download resolve http://127.0.0.1:18765/clip.mp4
+PYTHONPATH=src .venv/bin/python -m litchi_download download http://127.0.0.1:18765/clip.mp4 --output "$DEMO/out"
+cd ..
+kill "$SERVER_PID"
+ls "$DEMO/out"</code></pre>
+<p>输出目录会包含媒体文件与 <code>manifest.json</code>（含文件大小与 SHA-256 校验值，符合 <code>contracts/manifest.schema.json</code>）。若 <code>18765</code> 端口被占用，替换为其他本机端口即可。</p>
+</section>
+
+<section>
+<h2>3. 接入 stdio MCP</h2>
+<p>MCP 客户端显式拉起 <code>python -m litchi_download mcp</code>，通过 stdio JSON-RPC 2.0 暴露 11 个固定工具，不监听网络。</p>
+<pre><code>cd &lt;repo&gt;
+PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
+  --output-dir /absolute/path/to/downloads
+
+# 仅受信本机测试/桌面流程需要 URL 网络工具时显式追加：
+#   --allow-network</code></pre>
+<p>URL 解析、格式与下载默认返回 <code>network_disabled</code>，只有受信本机 / 桌面流程显式加 <code>--allow-network</code> 才开启。<a href="/zh/mcp/">查看 11 个工具与 Claude Code / Codex / Cursor 配置 →</a></p>
+</section>
+
+<section>
+<h2>4. 运行本机回归</h2>
+<pre><code>cd capture
+test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./... && go build -o bin/litchi-capture ./cmd/litchi-capture
+
+cd ../core
+LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin/python -m unittest discover -s tests</code></pre>
+<p>Python 核心包含 60 个本机回环 / 防御性回归用例；Go 采集服务默认禁用，仅面向显式配置的本机回环 HTTP 测试源。</p>
+</section>
+
+<section>
+<h2>接下来</h2>
+<ul class="list">
+  <li><a href="/zh/macos/">macOS 安装与发布状态</a> — 已发布的 v0.5.0 prerelease、校验值与未发布项说明。</li>
+  <li><a href="/zh/mcp/">MCP 快速入门</a> — 11 个工具、默认安全边界与客户端配置。</li>
+  <li><a href="/zh/architecture/">架构总览</a> — 分层、入口矩阵、共享契约与桌面端同栈关系。</li>
+  <li><a href="/zh/platforms/">平台实测矩阵</a> — 15 平台只读登记与合规探测快照。</li>
+</ul>
+</section>

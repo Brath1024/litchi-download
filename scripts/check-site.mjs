@@ -8,10 +8,13 @@ const BASE_URL = (process.env.SITE_BASE_URL || 'https://litchi-download.litchiun
 
 const ROUTES = {
   home: { zh: '/zh/', en: '/en/' },
+  start: { zh: '/zh/start/', en: '/en/start/' },
   macos: { zh: '/zh/macos/', en: '/en/macos/' },
   mcp: { zh: '/zh/mcp/', en: '/en/mcp/' },
+  architecture: { zh: '/zh/architecture/', en: '/en/architecture/' },
   platforms: { zh: '/zh/platforms/', en: '/en/platforms/' },
 };
+const DOC_IDS = ['start', 'macos', 'mcp', 'architecture', 'platforms'];
 
 const errors = [];
 const warnings = [];
@@ -52,11 +55,12 @@ function walk(dir) {
 walk(OUT);
 
 for (const file of files) {
-  if (!/\.(html|css|txt|xml)$|^_headers$/.test(path.basename(file))) continue;
+  if (!/\.(html|css|js|json|txt|xml)$|^_headers$/.test(path.basename(file))) continue;
   const text = fs.readFileSync(file, 'utf8');
   if (text.includes('{{')) fail(`${path.relative(OUT, file)}: unresolved template placeholder`);
 }
 
+const htmlByRoute = new Map();
 const canonicalByRoute = new Map();
 for (const [id, routes] of Object.entries(ROUTES)) {
   for (const lang of ['zh', 'en']) {
@@ -68,6 +72,7 @@ for (const [id, routes] of Object.entries(ROUTES)) {
       continue;
     }
     const html = fs.readFileSync(file, 'utf8');
+    htmlByRoute.set(`${id}:${lang}`, html);
     const htmlLang = matchOne(html, /<html lang="([^"]+)"/, 'html lang', label);
     const expectedLang = lang === 'zh' ? 'zh-CN' : 'en';
     if (htmlLang && htmlLang !== expectedLang) fail(`${label}: html lang=${htmlLang}, expected ${expectedLang}`);
@@ -98,8 +103,10 @@ for (const [id, routes] of Object.entries(ROUTES)) {
     if (alternates.en !== altEn) fail(`${label}: hreflang en=${alternates.en}, expected ${altEn}`);
     if (alternates['x-default'] !== altZh) fail(`${label}: hreflang x-default=${alternates['x-default']}, expected ${altZh}`);
 
-    const jsonLd = html.includes('application/ld+json');
-    if (jsonLd) warnings.push(`${label}: inline JSON-LD present; verify CSP`);
+    if (/<script(?![^>]*\bsrc="\/assets\/site\.js")/i.test(html)) fail(`${label}: inline or unexpected script element`);
+    if (/\sstyle="/i.test(html)) fail(`${label}: inline style attribute is blocked by CSP`);
+    if (/\son[a-z]+\s*=\s*["']/i.test(html)) warnings.push(`${label}: inline event handler found; verify CSP`);
+    if (/href="javascript:/i.test(html)) fail(`${label}: javascript: link not allowed`);
 
     for (const m of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       const raw = decode(m[1]);
@@ -128,6 +135,27 @@ for (const [id, routes] of Object.entries(ROUTES)) {
         fail(`${label}: broken internal link ${raw} (resolved ${path.relative(OUT, resolved)})`);
       }
     }
+
+    if (id === 'home') {
+      for (const cls of ['home-hero', 'hero-visual', 'orbit-stage', 'manifesto', 'bento', 'doc-entries', 'status-panel', 'cta-band']) {
+        if (!html.includes(`class="${cls}`) && !html.includes(` ${cls}"`)) fail(`${label}: home page missing ${cls}`);
+      }
+    } else {
+      for (const marker of ['class="doc-shell"', 'class="docs-sidebar"', 'class="doc-sheet"', 'class="docs-toc"', 'class="breadcrumbs"', 'class="page-nav"', 'id="search-dialog"', 'data-docs-toggle', 'data-search-open']) {
+        if (!html.includes(marker)) fail(`${label}: docs page missing ${marker}`);
+      }
+      const sidebarCurrent = (html.match(/docs-nav[\s\S]*?aria-current="page"/g) || []).length;
+      if (sidebarCurrent < 1) fail(`${label}: docs sidebar missing aria-current="page"`);
+      const tocHrefs = [...html.matchAll(/<ul class="toc-list">[\s\S]*?<\/ul>/g)]
+        .flatMap((block) => [...block[0].matchAll(/href="#([^"]+)"/g)].map((m) => m[1]));
+      const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+      const missingAnchors = [...new Set(tocHrefs)].filter((anchor) => !ids.has(anchor));
+      if (!tocHrefs.length) fail(`${label}: docs TOC has no links`);
+      if (missingAnchors.length) fail(`${label}: TOC anchors missing targets: ${missingAnchors.join(', ')}`);
+      if (!/<(h2|h3)[^>]*>[\s\S]*?<a class="heading-anchor"/.test(html)) fail(`${label}: headings missing anchor links`);
+      const pageNavLinks = (html.match(/class="page-nav-link/g) || []).length;
+      if (pageNavLinks < 1) fail(`${label}: missing prev/next link`);
+    }
   }
 }
 
@@ -151,7 +179,8 @@ if (!fs.existsSync(sitemapFile)) fail('missing sitemap.xml');
 else {
   const sitemap = fs.readFileSync(sitemapFile, 'utf8');
   const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => decode(m[1]));
-  if (locs.length !== 8) fail(`sitemap.xml has ${locs.length} URLs, expected 8`);
+  const expectedUrls = Object.keys(ROUTES).length * 2;
+  if (locs.length !== expectedUrls) fail(`sitemap.xml has ${locs.length} URLs, expected ${expectedUrls}`);
   for (const [id, routes] of Object.entries(ROUTES)) {
     for (const lang of ['zh', 'en']) {
       const url = `${BASE_URL}${routes[lang]}`;
@@ -159,7 +188,7 @@ else {
     }
   }
   const altCount = (sitemap.match(/<xhtml:link rel="alternate"/g) || []).length;
-  if (altCount !== 24) fail(`sitemap.xml has ${altCount} alternate links, expected 24`);
+  if (altCount !== expectedUrls * 3) fail(`sitemap.xml has ${altCount} alternate links, expected ${expectedUrls * 3}`);
 }
 
 const robotsFile = path.join(OUT, 'robots.txt');
@@ -173,7 +202,59 @@ else {
 
 const headersFile = path.join(OUT, '_headers');
 if (!fs.existsSync(headersFile)) fail('missing _headers');
-else if (!fs.readFileSync(headersFile, 'utf8').includes('X-Content-Type-Options: nosniff')) fail('_headers missing security headers');
+else {
+  const headers = fs.readFileSync(headersFile, 'utf8');
+  for (const needle of ['X-Content-Type-Options: nosniff', 'Content-Security-Policy:', "script-src 'self' https://static.cloudflareinsights.com", "style-src 'self'", "object-src 'none'", 'frame-ancestors']) {
+    if (!headers.includes(needle)) fail(`_headers missing ${needle}`);
+  }
+}
+
+for (const name of ['style.css', 'site.js', 'mark.svg', 'favicon.svg', 'search-index.json']) {
+  if (!fs.existsSync(path.join(OUT, 'assets', name))) fail(`missing assets/${name}`);
+}
+const favicon = fs.existsSync(path.join(OUT, 'assets', 'favicon.svg')) ? fs.readFileSync(path.join(OUT, 'assets', 'favicon.svg'), 'utf8') : '';
+if (!favicon.includes('lychee') || !favicon.includes('stream')) fail('favicon.svg does not look like the lychee-ring brand icon');
+
+const cssFile = path.join(OUT, 'assets', 'style.css');
+if (fs.existsSync(cssFile)) {
+  const css = fs.readFileSync(cssFile, 'utf8');
+  if (/@import\s+url\(/i.test(css)) fail('style.css must not use external @import');
+  if (/url\(\s*['"]?https?:/i.test(css)) fail('style.css must not load external URLs');
+}
+
+const searchFile = path.join(OUT, 'assets', 'search-index.json');
+if (!fs.existsSync(searchFile)) fail('missing search-index.json');
+else {
+  let index = null;
+  try {
+    index = JSON.parse(fs.readFileSync(searchFile, 'utf8'));
+  } catch (err) {
+    fail(`search-index.json is not valid JSON: ${err.message}`);
+  }
+  if (Array.isArray(index)) {
+    const expectedEntries = DOC_IDS.length * 2;
+    if (index.length !== expectedEntries) fail(`search-index.json has ${index.length} entries, expected ${expectedEntries}`);
+    for (const id of DOC_IDS) {
+      for (const lang of ['zh', 'en']) {
+        const entry = index.find((item) => item.id === id && item.lang === lang);
+        if (!entry) {
+          fail(`search-index.json missing ${id}:${lang}`);
+          continue;
+        }
+        const expectedUrl = `${BASE_URL}${ROUTES[id][lang]}`;
+        if (entry.url !== expectedUrl) fail(`search-index.json ${id}:${lang} url ${entry.url} != ${expectedUrl}`);
+        if (!entry.headings || !entry.headings.length) fail(`search-index.json ${id}:${lang} has no headings`);
+        if (!entry.body || entry.body.length < 200) fail(`search-index.json ${id}:${lang} has no body text`);
+        const html = htmlByRoute.get(`${id}:${lang}`) || '';
+        for (const heading of entry.headings || []) {
+          if (!html.includes(`id="${heading.id}"`)) fail(`search-index.json ${id}:${lang} heading #${heading.id} missing in page`);
+        }
+      }
+    }
+  } else if (index !== null) {
+    fail('search-index.json must be a JSON array');
+  }
+}
 
 for (const file of files) {
   if (file.endsWith('.html')) {
@@ -186,7 +267,7 @@ for (const file of files) {
 
 for (const warning of warnings) console.warn(`WARN  ${warning}`);
 for (const error of errors) console.error(`FAIL  ${error}`);
-console.log(`Checked ${ROUTES ? Object.keys(ROUTES).length * 2 : 0} localized pages, ${linksChecked} internal links, ${externalLinks} external links, sitemap, robots, _headers.`);
+console.log(`Checked ${Object.keys(ROUTES).length * 2} localized pages, ${linksChecked} internal links, ${externalLinks} external links, docs chrome, search index, sitemap, robots, _headers.`);
 if (errors.length) {
   console.error(`${errors.length} error(s), ${warnings.length} warning(s)`);
   process.exit(1);

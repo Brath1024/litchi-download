@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MCP 快速入门 — litchi-download 文档</title>
 <meta name="description" content="为 litchi-download 安装 Python 核心依赖、启动 stdio MCP，并在 Claude Code、Codex、Cursor 中配置 11 个固定工具。URL 网络工具默认禁用，仅显式 --allow-network 开启。">
 <link rel="canonical" href="https://litchi-download.litchiuniverse.com/zh/mcp/">
@@ -10,32 +10,110 @@
 <link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/mcp/">
 <link rel="alternate" hreflang="x-default" href="https://litchi-download.litchiuniverse.com/zh/mcp/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="litchi-download Docs">
+<meta property="og:site_name" content="litchi-download">
 <meta property="og:title" content="MCP 快速入门 — litchi-download 文档">
 <meta property="og:description" content="为 litchi-download 安装 Python 核心依赖、启动 stdio MCP，并在 Claude Code、Codex、Cursor 中配置 11 个固定工具。URL 网络工具默认禁用，仅显式 --allow-network 开启。">
 <meta property="og:url" content="https://litchi-download.litchiuniverse.com/zh/mcp/">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090c">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/favicon.svg">
 <link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/site.js" defer></script>
 </head>
-<body>
-<a class="skip" href="#main">Skip to content / 跳到正文</a>
-<header class="site-header">
-  <div class="wrap header-row">
-    <a class="brand" href="/zh/">litchi-download <span>docs</span></a>
-    <nav aria-label="主导航"><a href="/zh/">首页</a>
-      <a href="/zh/macos/">macOS 安装</a>
-      <a href="/zh/mcp/" aria-current="page">MCP 快速入门</a>
-      <a href="/zh/platforms/">平台实测矩阵</a>
-      <a href="https://github.com/Brath1024/litchi-download">GitHub</a></nav>
-    <a class="lang-switch" href="/en/mcp/" hreflang="en" lang="en">English</a>
+<body class="is-doc">
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="ambient" aria-hidden="true">
+  <span class="ambient-a"></span>
+  <span class="ambient-b"></span>
+  <span class="ambient-c"></span>
+</div>
+<header class="nav-wrap">
+  <nav class="nav" aria-label="主导航">
+    <a class="brand" href="/zh/" aria-label="litchi-download">
+      <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+      <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+    </a>
+    <div class="nav-links">
+<a href="/zh/start/">快速开始</a>
+      <a href="/zh/architecture/">架构</a>
+      <a href="/zh/mcp/" aria-current="page">Agent 接入</a>
+      <a href="/zh/platforms/">平台矩阵</a>
+    </div>
+    <div class="nav-actions">
+      <a class="lang-switch" href="/en/mcp/" hreflang="en" lang="en">English</a>
+      <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
+      <a class="nav-cta" href="/zh/start/">开始使用</a>
+      <button class="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="mobile-menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </nav>
+  <div class="mobile-menu" id="mobile-menu" hidden>
+<a href="/zh/start/">快速开始</a>
+    <a href="/zh/macos/">macOS 安装</a>
+    <a href="/zh/mcp/" aria-current="page">MCP 快速入门</a>
+    <a href="/zh/architecture/">架构总览</a>
+    <a href="/zh/platforms/">平台实测矩阵</a>
+    <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
   </div>
 </header>
-<main id="main" class="wrap">
-<section class="hero">
+<main id="main">
+<div class="doc-shell">
+  <aside class="docs-sidebar" id="docs-sidebar" aria-label="文档导航">
+    <div class="docs-sidebar-head">
+      <p class="sidebar-label">文档目录</p>
+      <button class="docs-sidebar-close" type="button" data-docs-close aria-label="关闭目录">×</button>
+    </div>
+    <button class="sidebar-search" type="button" data-search-open>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m10.2 10.2 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span>搜索文档</span>
+      <kbd>⌘K</kbd>
+    </button>
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">开始使用</p>
+      <nav class="docs-nav" aria-label="开始使用">
+        <a href="/zh/start/">快速开始</a>
+        <a href="/zh/macos/">macOS 安装</a>
+        <a href="/zh/mcp/" aria-current="page">MCP 快速入门</a>
+      </nav>
+    </div>
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">参考</p>
+      <nav class="docs-nav" aria-label="参考">
+        <a href="/zh/architecture/">架构总览</a>
+        <a href="/zh/platforms/">平台实测矩阵</a>
+      </nav>
+    </div>
+    <div class="docs-sidebar-foot">技术预览 · 状态核对 2026-12-28<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+  </aside>
+  <div class="docs-content">
+    <div class="docs-mobile-bar">
+      <button class="docs-menu-btn" type="button" data-docs-toggle aria-expanded="false" aria-controls="docs-sidebar">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>目录</span>
+      </button>
+      <button class="search-trigger" type="button" data-search-open>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m10.2 10.2 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>搜索文档</span>
+      </button>
+    </div>
+    <article class="doc-sheet">
+      <details class="toc-mobile">
+        <summary>本页目录</summary>
+        <ul class="toc-list"><li><a href="#s1">1. 准备依赖</a></li><li><a href="#s2">2. 启动 stdio MCP</a></li><li><a href="#s3">3. 在客户端中配置</a></li><li><a href="#s4">工具列表（11 个）</a></li><li><a href="#s5">默认安全边界</a></li></ul>
+      </details>
+      <nav class="breadcrumbs" aria-label="面包屑">
+      <ol>
+        <li><a href="/zh/">首页</a></li>
+        <li><a href="/zh/start/">文档</a></li>
+        <li aria-current="page">MCP 快速入门</li>
+      </ol>
+      <span class="doc-updated">更新于 2026-12-28</span>
+    </nav>
+      <section class="hero">
   <p class="eyebrow">Agent 接入 · stdio MCP</p>
   <h1>MCP 快速入门</h1>
   <p class="lead">litchi-download 通过标准输入输出（stdio）JSON-RPC 2.0 提供 <strong>11 个固定工具</strong>，由 MCP 客户端显式拉起，<strong>不监听网络</strong>。所有工具输入 schema 均为 <code>additionalProperties: false</code>。</p>
@@ -46,7 +124,7 @@
 </div>
 
 <section>
-<h2>1. 准备依赖</h2>
+<h2 id="s1">1. 准备依赖<a class="heading-anchor" href="#s1" aria-label="链接到本节">#</a></h2>
 <p>前置：Python ≥ 3.11（本项目用 uv 管理 CPython 3.12）与 uv；ffmpeg / ffprobe（用于音视频合并与合成测试媒体）；Go ≥ 1.22（仅可选构建采集服务）。以下命令从仓库根目录开始：</p>
 <pre><code>cd core
 uv venv --python 3.12 .venv
@@ -57,7 +135,7 @@ PYTHONPATH=src .venv/bin/python -m litchi_download health</code></pre>
 </section>
 
 <section>
-<h2>2. 启动 stdio MCP</h2>
+<h2 id="s2">2. 启动 stdio MCP<a class="heading-anchor" href="#s2" aria-label="链接到本节">#</a></h2>
 <pre><code>cd &lt;repo&gt;
 PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
   --output-dir /absolute/path/to/downloads
@@ -68,7 +146,7 @@ PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
 </section>
 
 <section>
-<h2>3. 在客户端中配置</h2>
+<h2 id="s3">3. 在客户端中配置<a class="heading-anchor" href="#s3" aria-label="链接到本节">#</a></h2>
 <p>把 <code>&lt;repo&gt;</code>、<code>&lt;abs&gt;</code> 替换为绝对路径。<strong>Claude Code</strong> 项目根目录 <code>.mcp.json</code>、<strong>Cursor</strong> 项目根目录 <code>.cursor/mcp.json</code>（同一份 JSON）：</p>
 <pre><code>{
   "mcpServers": {
@@ -88,7 +166,7 @@ env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
 </section>
 
 <section>
-<h2>工具列表（11 个）</h2>
+<h2 id="s4">工具列表（11 个）<a class="heading-anchor" href="#s4" aria-label="链接到本节">#</a></h2>
 <div class="table-wrap">
 <table>
 <thead><tr><th>工具</th><th>输入</th><th>说明</th></tr></thead>
@@ -110,7 +188,7 @@ env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
 </section>
 
 <section>
-<h2>默认安全边界</h2>
+<h2 id="s5">默认安全边界<a class="heading-anchor" href="#s5" aria-label="链接到本节">#</a></h2>
 <ul class="list">
   <li><strong>不监听网络</strong>：MCP 仅 stdio；REST 服务器默认关闭，需 <code>--enable --port</code> 与 <code>LITCHI_REST_TOKEN</code>（≥32 个非空白字符），只绑定 <code>127.0.0.1</code> 并校验 <code>Host</code>/<code>Origin</code>。</li>
   <li><strong>输入校验</strong>：URL 仅接受 <code>http</code>/<code>https</code>，拒绝 URL 凭据与控制字符；<code>format</code>、<code>jobId</code> 均有严格字符集与长度限制；所有工具 schema 为 <code>additionalProperties: false</code>。</li>
@@ -120,9 +198,61 @@ env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
 </ul>
 <p class="muted">契约与完整说明：<a href="https://github.com/Brath1024/litchi-download/blob/main/contracts/openapi.json">contracts/openapi.json</a>、<a href="https://github.com/Brath1024/litchi-download/blob/main/docs/agent-integration.md">docs/agent-integration.md</a>、<a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">SECURITY.md</a>。</p>
 </section>
+      <nav class="page-nav" aria-label="文档翻页">
+      <a class="page-nav-link prev" href="/zh/macos/"><span>← 上一页</span><strong>macOS 安装</strong></a>
+      <a class="page-nav-link next" href="/zh/architecture/"><span>下一页 →</span><strong>架构总览</strong></a>
+    </nav>
+    </article>
+  </div>
+  <aside class="docs-toc" aria-label="本页目录">
+    <p class="toc-title">本页目录</p><ul class="toc-list"><li><a href="#s1">1. 准备依赖</a></li><li><a href="#s2">2. 启动 stdio MCP</a></li><li><a href="#s3">3. 在客户端中配置</a></li><li><a href="#s4">工具列表（11 个）</a></li><li><a href="#s5">默认安全边界</a></li></ul>
+  </aside>
+</div>
+<div class="docs-scrim" data-docs-scrim hidden></div>
 </main>
 <footer class="site-footer">
-  <div class="wrap"><p>© 2026 litchi-download · Apache-2.0 · <a href="https://github.com/Brath1024/litchi-download">GitHub</a> · <a href="https://github.com/Brath1024/litchi-download/releases">Releases</a></p><p>仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。</p></div>
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="/zh/" aria-label="litchi-download">
+        <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+        <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+      </a>
+      <p>面向合法、获授权内容工作流的开源技术参考实现。Python 统一核心，薄适配器，默认收紧。</p>
+    </div>
+    <div class="footer-col">
+      <h4>文档</h4>
+      <a href="/zh/start/">快速开始</a>
+      <a href="/zh/macos/">macOS 安装</a>
+      <a href="/zh/mcp/">MCP 快速入门</a>
+    </div>
+    <div class="footer-col">
+      <h4>参考</h4>
+      <a href="/zh/architecture/">架构总览</a>
+      <a href="/zh/platforms/">平台实测矩阵</a>
+      <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
+    </div>
+    <div class="footer-col">
+      <h4>项目</h4>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
+      <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">安全策略</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>© 2026 litchi-download · Apache-2.0</span>
+    <span class="footer-legal">仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。</span>
+  </div>
 </footer>
+<dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">
+  <div class="search-head">
+    <h2 id="search-title">搜索文档</h2>
+    <button class="search-close" type="button" data-search-close aria-label="关闭搜索">Esc</button>
+  </div>
+  <form class="search-form" role="search">
+    <label class="sr-only" for="search-input">搜索文档</label>
+    <input class="search-input" id="search-input" type="search" placeholder="搜索页面、标题或关键词…" autocomplete="off" spellcheck="false">
+  </form>
+  <div class="search-results" id="search-results" aria-live="polite"></div>
+</dialog>
 </body>
 </html>

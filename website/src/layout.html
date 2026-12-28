@@ -2,7 +2,7 @@
 <html lang="{{html_lang}}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{title}}</title>
 <meta name="description" content="{{description}}">
 <link rel="canonical" href="{{canonical}}">
@@ -10,31 +10,52 @@
 <link rel="alternate" hreflang="en" href="{{alt_en}}">
 <link rel="alternate" hreflang="x-default" href="{{alt_default}}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="litchi-download Docs">
+<meta property="og:site_name" content="litchi-download">
 <meta property="og:title" content="{{title}}">
 <meta property="og:description" content="{{description}}">
 <meta property="og:url" content="{{canonical}}">
 <meta property="og:locale" content="{{og_locale}}">
 <meta name="twitter:card" content="summary">
-<meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#08090c">
+<meta name="color-scheme" content="dark">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/favicon.svg">
 <link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/site.js" defer></script>
 </head>
-<body>
-<a class="skip" href="#main">Skip to content / 跳到正文</a>
-<header class="site-header">
-  <div class="wrap header-row">
-    <a class="brand" href="{{home_url}}">litchi-download <span>docs</span></a>
-    <nav aria-label="{{nav_label}}">{{nav}}</nav>
-    <a class="lang-switch" href="{{switch_url}}" hreflang="{{switch_hreflang}}" lang="{{switch_html_lang}}">{{switch_label}}</a>
+<body class="{{body_class}}">
+<a class="skip-link" href="#main">{{skip_label}}</a>
+<div class="ambient" aria-hidden="true">
+  <span class="ambient-a"></span>
+  <span class="ambient-b"></span>
+  <span class="ambient-c"></span>
+</div>
+<header class="nav-wrap">
+  <nav class="nav" aria-label="{{nav_label}}">
+    <a class="brand" href="{{home_url}}" aria-label="litchi-download">
+      <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+      <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+    </a>
+    <div class="nav-links">
+{{nav_links}}
+    </div>
+    <div class="nav-actions">
+      <a class="lang-switch" href="{{lang_url}}" hreflang="{{lang_hreflang}}" lang="{{lang_html_lang}}">{{lang_label}}</a>
+      <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
+      <a class="nav-cta" href="{{start_url}}">{{start_label}}</a>
+      <button class="menu-btn" type="button" aria-label="{{menu_label}}" aria-expanded="false" aria-controls="mobile-menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </nav>
+  <div class="mobile-menu" id="mobile-menu" hidden>
+{{mobile_links}}
   </div>
 </header>
-<main id="main" class="wrap">
-{{body}}
+<main id="main">
+{{main}}
 </main>
-<footer class="site-footer">
-  <div class="wrap">{{footer}}</div>
-</footer>
+{{footer}}
+{{search_dialog}}
 </body>
 </html>

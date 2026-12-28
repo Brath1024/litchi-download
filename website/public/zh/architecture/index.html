@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>架构总览 — litchi-download 文档</title>
+<meta name="description" content="litchi-download 架构总览：分层结构、入口矩阵、共享 JSON 契约、安全模型与 Tauri 2 + Rust/WASM 桌面端同栈关系，并明确已验证与未验证边界。">
+<link rel="canonical" href="https://litchi-download.litchiuniverse.com/zh/architecture/">
+<link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/architecture/">
+<link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/architecture/">
+<link rel="alternate" hreflang="x-default" href="https://litchi-download.litchiuniverse.com/zh/architecture/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="litchi-download">
+<meta property="og:title" content="架构总览 — litchi-download 文档">
+<meta property="og:description" content="litchi-download 架构总览：分层结构、入口矩阵、共享 JSON 契约、安全模型与 Tauri 2 + Rust/WASM 桌面端同栈关系，并明确已验证与未验证边界。">
+<meta property="og:url" content="https://litchi-download.litchiuniverse.com/zh/architecture/">
+<meta property="og:locale" content="zh_CN">
+<meta name="twitter:card" content="summary">
+<meta name="theme-color" content="#08090c">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/favicon.svg">
+<link rel="stylesheet" href="/assets/style.css">
+<script src="/assets/site.js" defer></script>
+</head>
+<body class="is-doc">
+<a class="skip-link" href="#main">跳到正文</a>
+<div class="ambient" aria-hidden="true">
+  <span class="ambient-a"></span>
+  <span class="ambient-b"></span>
+  <span class="ambient-c"></span>
+</div>
+<header class="nav-wrap">
+  <nav class="nav" aria-label="主导航">
+    <a class="brand" href="/zh/" aria-label="litchi-download">
+      <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+      <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+    </a>
+    <div class="nav-links">
+<a href="/zh/start/">快速开始</a>
+      <a href="/zh/architecture/" aria-current="page">架构</a>
+      <a href="/zh/mcp/">Agent 接入</a>
+      <a href="/zh/platforms/">平台矩阵</a>
+    </div>
+    <div class="nav-actions">
+      <a class="lang-switch" href="/en/architecture/" hreflang="en" lang="en">English</a>
+      <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
+      <a class="nav-cta" href="/zh/start/">开始使用</a>
+      <button class="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="mobile-menu">
+        <span></span><span></span>
+      </button>
+    </div>
+  </nav>
+  <div class="mobile-menu" id="mobile-menu" hidden>
+<a href="/zh/start/">快速开始</a>
+    <a href="/zh/macos/">macOS 安装</a>
+    <a href="/zh/mcp/">MCP 快速入门</a>
+    <a href="/zh/architecture/" aria-current="page">架构总览</a>
+    <a href="/zh/platforms/">平台实测矩阵</a>
+    <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
+  </div>
+</header>
+<main id="main">
+<div class="doc-shell">
+  <aside class="docs-sidebar" id="docs-sidebar" aria-label="文档导航">
+    <div class="docs-sidebar-head">
+      <p class="sidebar-label">文档目录</p>
+      <button class="docs-sidebar-close" type="button" data-docs-close aria-label="关闭目录">×</button>
+    </div>
+    <button class="sidebar-search" type="button" data-search-open>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m10.2 10.2 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span>搜索文档</span>
+      <kbd>⌘K</kbd>
+    </button>
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">开始使用</p>
+      <nav class="docs-nav" aria-label="开始使用">
+        <a href="/zh/start/">快速开始</a>
+        <a href="/zh/macos/">macOS 安装</a>
+        <a href="/zh/mcp/">MCP 快速入门</a>
+      </nav>
+    </div>
+    <div class="docs-nav-group">
+      <p class="docs-nav-title">参考</p>
+      <nav class="docs-nav" aria-label="参考">
+        <a href="/zh/architecture/" aria-current="page">架构总览</a>
+        <a href="/zh/platforms/">平台实测矩阵</a>
+      </nav>
+    </div>
+    <div class="docs-sidebar-foot">技术预览 · 状态核对 2026-12-28<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+  </aside>
+  <div class="docs-content">
+    <div class="docs-mobile-bar">
+      <button class="docs-menu-btn" type="button" data-docs-toggle aria-expanded="false" aria-controls="docs-sidebar">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>目录</span>
+      </button>
+      <button class="search-trigger" type="button" data-search-open>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m10.2 10.2 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>搜索文档</span>
+      </button>
+    </div>
+    <article class="doc-sheet">
+      <details class="toc-mobile">
+        <summary>本页目录</summary>
+        <ul class="toc-list"><li><a href="#s1">设计原则</a></li><li><a href="#s2">分层结构</a></li><li><a href="#s3">入口矩阵</a></li><li><a href="#s4">共享契约与状态</a></li><li><a href="#s5">安全模型</a></li><li><a href="#s6">桌面端同栈</a></li><li><a href="#s7">延伸阅读</a></li></ul>
+      </details>
+      <nav class="breadcrumbs" aria-label="面包屑">
+      <ol>
+        <li><a href="/zh/">首页</a></li>
+        <li><a href="/zh/start/">文档</a></li>
+        <li aria-current="page">架构总览</li>
+      </ol>
+      <span class="doc-updated">更新于 2026-12-28</span>
+    </nav>
+      <section class="hero">
+  <p class="eyebrow">架构 · ARCHITECTURE</p>
+  <h1>架构总览</h1>
+  <p class="lead">一套 Python 核心，向上被 CLI、stdio MCP、仅回环 REST/OpenAPI、桌面端与 AIHOT 推送复用；向下只依赖锁定版本的 <code>yt-dlp==2026.12.12</code>（外部依赖，不复制源码）与默认禁用的本机回环采集服务。</p>
+</section>
+
+<div class="callout">
+  <p><strong>一句话原则：</strong>所有入口复用同一套核心操作，不复制业务逻辑；桌面端只调用固定回环核心；采集只在用户显式授权且配置的回环上游范围内运行；AIHOT 只做独立可选推送客户端，不改 AIHOT。</p>
+</div>
+
+<section>
+<h2 id="s1">设计原则<a class="heading-anchor" href="#s1" aria-label="链接到本节">#</a></h2>
+<ul class="list">
+  <li><strong>一套核心，薄适配器：</strong>CLI、stdio MCP（11 个固定工具）、仅回环 REST + OpenAPI（11 条路由）与桌面端调用同一套 Python 核心操作与共享 JSON 契约。</li>
+  <li><strong>默认收紧：</strong>REST 默认关闭且只监听 <code>127.0.0.1</code>；MCP / REST 的 URL 解析、格式与下载入口默认返回 <code>network_disabled</code>，需操作者显式 <code>--allow-network</code>；MCP <code>push_to_aihot</code> 强制仅 dry-run。</li>
+  <li><strong>如实标注边界：</strong>不提供也不承诺“全平台覆盖”“原画 / 无损”“无水印 / 去水印”或任何受保护内容绕过；未运行任何第三方平台 extractor。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s2">分层结构<a class="heading-anchor" href="#s2" aria-label="链接到本节">#</a></h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>层级</th><th>组成</th><th>职责与边界</th></tr></thead>
+<tbody>
+<tr>
+  <td><strong>入口层</strong></td>
+  <td>CLI · stdio MCP · 仅回环 REST + OpenAPI · 桌面端 · AIHOT 推送</td>
+  <td>面向人与 Agent 的薄入口；各入口共享同一套核心操作与契约，不复制业务逻辑。</td>
+</tr>
+<tr>
+  <td><strong>核心层</strong></td>
+  <td>Python 统一核心（<code>core/</code>）；外部依赖 <code>yt-dlp==2026.12.12</code></td>
+  <td>解析 / 格式 / 下载 / 任务 / 取消 / 平台矩阵 / 采集控制 / AIHOT 推送 / 健康检查；状态目录按用户隔离（<code>0700</code> / <code>0600</code>、原子写入、队列独占锁）。</td>
+</tr>
+<tr>
+  <td><strong>采集层</strong></td>
+  <td>Go 回环采集服务（<code>capture/</code>，默认禁用）</td>
+  <td>只在显式 <code>--enable</code> + 显式回环 <code>http://</code> 上游 + 会话令牌时启动；数据面是固定上游受限反向代理，校验令牌与 Host / Origin。不装 CA、不做 TLS 拦截/解密、不改系统代理、不采集第三方流量。</td>
+</tr>
+<tr>
+  <td><strong>契约层</strong></td>
+  <td><code>contracts/task.schema.json</code> · <code>metadata.schema.json</code> · <code>manifest.schema.json</code> · <code>openapi.json</code></td>
+  <td>OpenAPI 3.1 与 JSON Schema 共享契约；Python 核心、Go 采集服务与 Rust 桌面端共同使用。</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="muted">完整架构说明与阶段状态见 <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>。</p>
+</section>
+
+<section>
+<h2 id="s3">入口矩阵<a class="heading-anchor" href="#s3" aria-label="链接到本节">#</a></h2>
+<div class="table-wrap">
+<table>
+<thead><tr><th>入口</th><th>传输 / 鉴权</th><th>默认状态</th><th>边界</th></tr></thead>
+<tbody>
+<tr>
+  <td><strong>CLI</strong></td>
+  <td>本机进程命令行</td>
+  <td>显式启动</td>
+  <td>直接调用保留，可访问 <code>http</code>/<code>https</code>；仅用于合法、获授权内容与技术研究。</td>
+</tr>
+<tr>
+  <td><strong>stdio MCP</strong></td>
+  <td>stdio JSON-RPC 2.0，由 MCP 客户端显式拉起</td>
+  <td>不监听网络</td>
+  <td>11 个固定工具，输入 schema 均为 <code>additionalProperties: false</code>；URL 网络工具默认 <code>network_disabled</code>（显式 <code>--allow-network</code> 开启）；<code>push_to_aihot</code> 强制 dry-run；<code>sniff_start</code> 不接受参数，只使用操作者配置的 <code>LITCHI_CAPTURE_UPSTREAM</code>。</td>
+</tr>
+<tr>
+  <td><strong>REST + OpenAPI</strong></td>
+  <td>仅 <code>127.0.0.1</code>；全部路由 Bearer 鉴权，<code>LITCHI_REST_TOKEN</code> 至少 32 个非空白字符</td>
+  <td>默认关闭，需 <code>--enable --port</code></td>
+  <td>11 条路由；校验 <code>Host</code> 与 <code>Origin</code>，POST 需 <code>application/json</code> 且请求体上限 64 KiB；<code>/v1/resolve</code>、<code>/v1/formats</code>、<code>/v1/downloads</code> 默认 403 <code>network_disabled</code>；契约见 <code>contracts/openapi.json</code> 与 <code>GET /openapi.json</code>。</td>
+</tr>
+<tr>
+  <td><strong>桌面端</strong></td>
+  <td>Tauri 2 壳 + Rust/WASM 页面；5 个类型化 IPC 命令</td>
+  <td>显式打开</td>
+  <td>仅调用固定回环核心；不启用 shell / fs / http / opener 插件；严格 CSP；<code>LITCHI_REST_TOKEN</code> 只在宿主进程内使用。隐藏窗口原生 WKWebView 真实 IPC 已验证，可见前台窗口与长时稳定性未测。</td>
+</tr>
+<tr>
+  <td><strong>AIHOT 推送</strong></td>
+  <td>独立可选客户端；目的地与令牌仅来自本机环境变量</td>
+  <td>默认 dry-run，<code>--send</code> 才实推</td>
+  <td>MCP <code>push_to_aihot</code> 强制仅 dry-run；不修改 AIHOT；未向真实 AIHOT 发写请求。</td>
+</tr>
+<tr>
+  <td><strong>Go 回环采集</strong></td>
+  <td>仅 <code>127.0.0.1</code>；受限反向代理 + 会话令牌 + Host / Origin 校验</td>
+  <td>默认禁用，需 <code>--enable</code> 与显式回环上游</td>
+  <td>仅面向本机回环明文 <code>http://</code> 测试源；HTTPS 上游、外部目标、CONNECT、第三方流量与长时压力未测。</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section>
+<h2 id="s4">共享契约与状态<a class="heading-anchor" href="#s4" aria-label="链接到本节">#</a></h2>
+<ul class="list">
+  <li><strong>任务契约</strong>（<code>contracts/task.schema.json</code>）：<code>kind</code> 为 <code>metadata</code> / <code>capture</code> / <code>push</code> / <code>download</code>；<code>status</code> 为 <code>queued</code> / <code>running</code> / <code>paused</code> / <code>succeeded</code> / <code>failed</code> / <code>canceled</code>；<code>progress</code> 范围 0–1。</li>
+  <li><strong>下载清单</strong>（<code>contracts/manifest.schema.json</code>）：<code>schemaVersion=1.0</code>，随下载文件写入 <code>manifest.json</code>；包含来源元数据、输出目录、文件列表（大小与 SHA-256）、引擎（<code>yt-dlp</code> 或 <code>litchi-capture</code>）与 ffmpeg 合并信息。</li>
+  <li><strong>元数据与 OpenAPI</strong>：<code>contracts/metadata.schema.json</code> 统一解析结果；<code>contracts/openapi.json</code> 为 OpenAPI 3.1，共 11 条路由。</li>
+  <li><strong>本地状态：</strong>状态目录按用户隔离，目录 <code>0700</code>、文件 <code>0600</code>、原子写入；拒绝符号链接、非本人目录与相对路径；AIHOT 队列使用独占文件锁拒绝并发写。</li>
+  <li><strong>日志边界：</strong>不记录令牌、查询参数、请求头或请求体。</li>
+</ul>
+</section>
+
+<section>
+<h2 id="s5">安全模型<a class="heading-anchor" href="#s5" aria-label="链接到本节">#</a></h2>
+<ul class="list">
+  <li><strong>不网关化：</strong>不安装 CA、不做 TLS 拦截 / 解密、不修改系统代理、不采集第三方流量；不内置账号、Cookie 或密钥。</li>
+  <li><strong>仅回环：</strong>MCP 不监听网络；REST 默认关闭且只绑定 <code>127.0.0.1</code>；采集服务仅绑定 <code>127.0.0.1</code>。</li>
+  <li><strong>最小暴露面：</strong>下载输出根目录由服务启动参数 / 环境变量固定；接口不接受任意命令、任意文件路径或任意采集上游；<code>sniff_start</code> 只读 <code>LITCHI_CAPTURE_UPSTREAM</code>。</li>
+  <li><strong>显式开启后的风险：</strong>加 <code>--allow-network</code> 后 yt-dlp 仍可访问任意 <code>http</code>/<code>https</code> 目标；该开关面向受信本机 / 桌面流程，而非沙箱。同账号已被入侵的本地进程不在令牌保护模型内。</li>
+</ul>
+<p class="muted">完整安全模型与漏洞报告入口见 <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">SECURITY.md</a>。</p>
+</section>
+
+<section>
+<h2 id="s6">桌面端同栈<a class="heading-anchor" href="#s6" aria-label="链接到本节">#</a></h2>
+<p>桌面端位于 <code>desktop/</code>：Tauri 2 壳 + 用 Rust 编译为 WASM 的页面（不用 TypeScript / React），生产宿主仅暴露 5 个类型化 IPC 命令：</p>
+<ul class="list">
+  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code>；</li>
+  <li>只调用固定回环核心（<code>LITCHI_DESKTOP_CORE_URL</code>，默认 <code>http://127.0.0.1:8765</code>，仅允许 <code>http://127.0.0.1:&lt;端口&gt;</code>）；</li>
+  <li>人工启动核心时需显式加 <code>--allow-network</code> 才可解析 / 下载 URL；</li>
+  <li>已实现链接解析、格式选择、下载进度与队列取消、空态 / 错误态、宿主分页与虚拟列表；</li>
+  <li>已验证：无头构建 / 测试、隐藏窗口原生 WKWebView 真实 IPC 验证（首启健康、解析、本机合成媒体下载与取消、错误路径、10k 队列）；未验证：可见前台窗口、真实 rAF 帧时间、4 小时 / 50,000 事件、空闲内存 / CPU、服务端完全停滞时的协作取消、真实双击安装。</li>
+</ul>
+<p class="muted">详见 <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a> 与 <a href="/zh/macos/">macOS 安装与发布状态</a>。</p>
+</section>
+
+<section>
+<h2 id="s7">延伸阅读<a class="heading-anchor" href="#s7" aria-label="链接到本节">#</a></h2>
+<ul class="list">
+  <li><a href="/zh/start/">快速开始</a> — 安装核心并用本机合成媒体跑通 resolve / download。</li>
+  <li><a href="/zh/mcp/">MCP 快速入门</a> — 11 个固定工具、客户端配置与默认安全边界。</li>
+  <li><a href="/zh/platforms/">平台实测矩阵</a> — 15 平台只读登记与合规探测快照。</li>
+  <li><a href="https://github.com/Brath1024/litchi-download/blob/main/docs/agent-integration.md">docs/agent-integration.md</a> — CLI / MCP / REST / AIHOT 用法与配置。</li>
+</ul>
+</section>
+      <nav class="page-nav" aria-label="文档翻页">
+      <a class="page-nav-link prev" href="/zh/mcp/"><span>← 上一页</span><strong>MCP 快速入门</strong></a>
+      <a class="page-nav-link next" href="/zh/platforms/"><span>下一页 →</span><strong>平台实测矩阵</strong></a>
+    </nav>
+    </article>
+  </div>
+  <aside class="docs-toc" aria-label="本页目录">
+    <p class="toc-title">本页目录</p><ul class="toc-list"><li><a href="#s1">设计原则</a></li><li><a href="#s2">分层结构</a></li><li><a href="#s3">入口矩阵</a></li><li><a href="#s4">共享契约与状态</a></li><li><a href="#s5">安全模型</a></li><li><a href="#s6">桌面端同栈</a></li><li><a href="#s7">延伸阅读</a></li></ul>
+  </aside>
+</div>
+<div class="docs-scrim" data-docs-scrim hidden></div>
+</main>
+<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="/zh/" aria-label="litchi-download">
+        <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+        <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+      </a>
+      <p>面向合法、获授权内容工作流的开源技术参考实现。Python 统一核心，薄适配器，默认收紧。</p>
+    </div>
+    <div class="footer-col">
+      <h4>文档</h4>
+      <a href="/zh/start/">快速开始</a>
+      <a href="/zh/macos/">macOS 安装</a>
+      <a href="/zh/mcp/">MCP 快速入门</a>
+    </div>
+    <div class="footer-col">
+      <h4>参考</h4>
+      <a href="/zh/architecture/">架构总览</a>
+      <a href="/zh/platforms/">平台实测矩阵</a>
+      <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
+    </div>
+    <div class="footer-col">
+      <h4>项目</h4>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
+      <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">安全策略</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>© 2026 litchi-download · Apache-2.0</span>
+    <span class="footer-legal">仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。</span>
+  </div>
+</footer>
+<dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">
+  <div class="search-head">
+    <h2 id="search-title">搜索文档</h2>
+    <button class="search-close" type="button" data-search-close aria-label="关闭搜索">Esc</button>
+  </div>
+  <form class="search-form" role="search">
+    <label class="sr-only" for="search-input">搜索文档</label>
+    <input class="search-input" id="search-input" type="search" placeholder="搜索页面、标题或关键词…" autocomplete="off" spellcheck="false">
+  </form>
+  <div class="search-results" id="search-results" aria-live="polite"></div>
+</dialog>
+</body>
+</html>

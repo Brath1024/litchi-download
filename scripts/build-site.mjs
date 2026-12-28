@@ -15,29 +15,83 @@ if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(BASE_URL)) {
 
 const ROUTES = {
   home: { zh: '/zh/', en: '/en/' },
+  start: { zh: '/zh/start/', en: '/en/start/' },
   macos: { zh: '/zh/macos/', en: '/en/macos/' },
   mcp: { zh: '/zh/mcp/', en: '/en/mcp/' },
+  architecture: { zh: '/zh/architecture/', en: '/en/architecture/' },
   platforms: { zh: '/zh/platforms/', en: '/en/platforms/' },
+};
+
+const PAGE_LABELS = {
+  zh: {
+    home: '首页',
+    start: '快速开始',
+    macos: 'macOS 安装',
+    mcp: 'MCP 快速入门',
+    architecture: '架构总览',
+    platforms: '平台实测矩阵',
+  },
+  en: {
+    home: 'Home',
+    start: 'Quick start',
+    macos: 'macOS install',
+    mcp: 'MCP quick start',
+    architecture: 'Architecture',
+    platforms: 'Platform matrix',
+  },
+};
+
+const DOC_ORDER = ['start', 'macos', 'mcp', 'architecture', 'platforms'];
+
+const DOC_GROUPS = {
+  zh: [
+    { title: '开始使用', ids: ['start', 'macos', 'mcp'] },
+    { title: '参考', ids: ['architecture', 'platforms'] },
+  ],
+  en: [
+    { title: 'GET STARTED', ids: ['start', 'macos', 'mcp'] },
+    { title: 'REFERENCE', ids: ['architecture', 'platforms'] },
+  ],
 };
 
 const NAV = {
   zh: [
-    ['home', '首页', '/zh/'],
-    ['macos', 'macOS 安装', '/zh/macos/'],
-    ['mcp', 'MCP 快速入门', '/zh/mcp/'],
-    ['platforms', '平台实测矩阵', '/zh/platforms/'],
+    ['start', '快速开始', '/zh/start/'],
+    ['architecture', '架构', '/zh/architecture/'],
+    ['mcp', 'Agent 接入', '/zh/mcp/'],
+    ['platforms', '平台矩阵', '/zh/platforms/'],
   ],
   en: [
-    ['home', 'Home', '/en/'],
-    ['macos', 'macOS install', '/en/macos/'],
-    ['mcp', 'MCP quick start', '/en/mcp/'],
+    ['start', 'Quick start', '/en/start/'],
+    ['architecture', 'Architecture', '/en/architecture/'],
+    ['mcp', 'Agent', '/en/mcp/'],
     ['platforms', 'Platform matrix', '/en/platforms/'],
   ],
 };
 
-const FOOTER = {
-  zh: `<p>© 2026 litchi-download · Apache-2.0 · <a href="${REPO_URL}">GitHub</a> · <a href="${REPO_URL}/releases">Releases</a></p><p>仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。</p>`,
-  en: `<p>© 2026 litchi-download · Apache-2.0 · <a href="${REPO_URL}">GitHub</a> · <a href="${REPO_URL}/releases">Releases</a></p><p>For lawful, authorized content and technical research only. Based on repository docs and release status checked 2026-12-28.</p>`,
+const SEARCH_DIALOG = {
+  zh: `<dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">
+  <div class="search-head">
+    <h2 id="search-title">搜索文档</h2>
+    <button class="search-close" type="button" data-search-close aria-label="关闭搜索">Esc</button>
+  </div>
+  <form class="search-form" role="search">
+    <label class="sr-only" for="search-input">搜索文档</label>
+    <input class="search-input" id="search-input" type="search" placeholder="搜索页面、标题或关键词…" autocomplete="off" spellcheck="false">
+  </form>
+  <div class="search-results" id="search-results" aria-live="polite"></div>
+</dialog>`,
+  en: `<dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">
+  <div class="search-head">
+    <h2 id="search-title">Search docs</h2>
+    <button class="search-close" type="button" data-search-close aria-label="Close search">Esc</button>
+  </div>
+  <form class="search-form" role="search">
+    <label class="sr-only" for="search-input">Search docs</label>
+    <input class="search-input" id="search-input" type="search" placeholder="Search pages, headings or keywords…" autocomplete="off" spellcheck="false">
+  </form>
+  <div class="search-results" id="search-results" aria-live="polite"></div>
+</dialog>`,
 };
 
 const escapeHtml = (value) => String(value)
@@ -46,6 +100,11 @@ const escapeHtml = (value) => String(value)
   .replaceAll('>', '&gt;')
   .replaceAll('"', '&quot;')
   .replaceAll("'", '&#39;');
+
+const stripTags = (value) => String(value)
+  .replace(/<[^>]*>/g, '')
+  .replace(/\s+/g, ' ')
+  .trim();
 
 function readPage(id, lang) {
   const file = path.join(SRC, 'pages', `${id}.${lang}.html`);
@@ -65,38 +124,255 @@ function readPage(id, lang) {
 }
 
 function buildNav(lang, activeId) {
-  const items = NAV[lang].map(([id, label, href]) => {
+  return NAV[lang].map(([id, label, href]) => {
     const current = id === activeId ? ' aria-current="page"' : '';
     return `<a href="${href}"${current}>${escapeHtml(label)}</a>`;
+  }).join('\n      ');
+}
+
+function buildMobileLinks(lang, activeId) {
+  const items = DOC_ORDER.map((id) => {
+    const current = id === activeId ? ' aria-current="page"' : '';
+    return `<a href="${ROUTES[id][lang]}"${current}>${escapeHtml(PAGE_LABELS[lang][id])}</a>`;
   });
   items.push(`<a href="${REPO_URL}">GitHub</a>`);
-  return items.join('\n      ');
+  return items.join('\n    ');
 }
+
+function buildSidebar(lang, activeId) {
+  const groups = DOC_GROUPS[lang].map((group) => {
+    const links = group.ids.map((id) => {
+      const current = id === activeId ? ' aria-current="page"' : '';
+      return `<a href="${ROUTES[id][lang]}"${current}>${escapeHtml(PAGE_LABELS[lang][id])}</a>`;
+    }).join('\n        ');
+    return `<div class="docs-nav-group">
+      <p class="docs-nav-title">${escapeHtml(group.title)}</p>
+      <nav class="docs-nav" aria-label="${escapeHtml(group.title)}">
+        ${links}
+      </nav>
+    </div>`;
+  }).join('\n    ');
+  const foot = lang === 'zh'
+    ? `技术预览 · 状态核对 2026-12-28<br><a href="${REPO_URL}">github.com/Brath1024/litchi-download</a>`
+    : `Technical preview · status checked 2026-12-28<br><a href="${REPO_URL}">github.com/Brath1024/litchi-download</a>`;
+  return `<div class="docs-sidebar-head">
+      <p class="sidebar-label">${lang === 'zh' ? '文档目录' : 'DOCS INDEX'}</p>
+      <button class="docs-sidebar-close" type="button" data-docs-close aria-label="${lang === 'zh' ? '关闭目录' : 'Close docs navigation'}">×</button>
+    </div>
+    <button class="sidebar-search" type="button" data-search-open>
+      <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m10.2 10.2 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+      <span>${lang === 'zh' ? '搜索文档' : 'Search docs'}</span>
+      <kbd>⌘K</kbd>
+    </button>
+    ${groups}
+    <div class="docs-sidebar-foot">${foot}</div>`;
+}
+
+function enhanceHeadings(body, lang) {
+  const items = [];
+  let h2Count = 0;
+  let h3Count = 0;
+  let current = null;
+  const anchorLabel = lang === 'zh' ? '链接到本节' : 'Link to this section';
+  const html = body.replace(/<(h2|h3)([^>]*)>([\s\S]*?)<\/\1>/g, (match, tag, attrs, inner) => {
+    const text = stripTags(inner);
+    let id;
+    if (tag === 'h2') {
+      h2Count += 1;
+      h3Count = 0;
+      id = `s${h2Count}`;
+      current = { id, text, children: [] };
+      items.push(current);
+    } else {
+      h3Count += 1;
+      id = `s${h2Count}-${h3Count}`;
+      if (!current) {
+        current = { id: 's0', text: '', children: [] };
+        items.push(current);
+      }
+      current.children.push({ id, text });
+    }
+    return `<${tag}${attrs} id="${id}">${inner}<a class="heading-anchor" href="#${id}" aria-label="${anchorLabel}">#</a></${tag}>`;
+  });
+  return { html, items };
+}
+
+function buildTocList(items) {
+  const rows = items.map((item) => {
+    const children = item.children.length
+      ? `<ul>${item.children.map((child) => `<li class="toc-h3"><a href="#${child.id}">${escapeHtml(child.text)}</a></li>`).join('')}</ul>`
+      : '';
+    return `<li><a href="#${item.id}">${escapeHtml(item.text)}</a>${children}</li>`;
+  }).join('');
+  return `<ul class="toc-list">${rows}</ul>`;
+}
+
+function buildBreadcrumbs(lang, id) {
+  const t = (zh, en) => (lang === 'zh' ? zh : en);
+  return `<nav class="breadcrumbs" aria-label="${t('面包屑', 'Breadcrumbs')}">
+      <ol>
+        <li><a href="${ROUTES.home[lang]}">${escapeHtml(PAGE_LABELS[lang].home)}</a></li>
+        <li><a href="${ROUTES.start[lang]}">${t('文档', 'Docs')}</a></li>
+        <li aria-current="page">${escapeHtml(PAGE_LABELS[lang][id])}</li>
+      </ol>
+      <span class="doc-updated">${t('更新于 2026-12-28', 'Updated 2026-12-28')}</span>
+    </nav>`;
+}
+
+function buildPrevNext(lang, id) {
+  const t = (zh, en) => (lang === 'zh' ? zh : en);
+  const index = DOC_ORDER.indexOf(id);
+  const prev = index > 0 ? DOC_ORDER[index - 1] : null;
+  const next = index < DOC_ORDER.length - 1 ? DOC_ORDER[index + 1] : null;
+  if (!prev && !next) return '';
+  const link = (target, dir) => {
+    if (!target) return '';
+    const label = dir === 'prev' ? t('← 上一页', '← Previous') : t('下一页 →', 'Next →');
+    return `<a class="page-nav-link ${dir}" href="${ROUTES[target][lang]}"><span>${label}</span><strong>${escapeHtml(PAGE_LABELS[lang][target])}</strong></a>`;
+  };
+  return `<nav class="page-nav" aria-label="${t('文档翻页', 'Docs pagination')}">
+      ${link(prev, 'prev')}
+      ${link(next, 'next')}
+    </nav>`;
+}
+
+function buildFooter(lang) {
+  const t = (zh, en) => (lang === 'zh' ? zh : en);
+  const brandLine = t(
+    '面向合法、获授权内容工作流的开源技术参考实现。Python 统一核心，薄适配器，默认收紧。',
+    'An open-source technical reference for lawful, authorized content workflows. One Python core, thin adapters, strict defaults.',
+  );
+  const legal = t(
+    '仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。',
+    'For lawful, authorized content and technical research only. Based on repository docs and release status checked 2026-12-28.',
+  );
+  return `<footer class="site-footer">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand" href="${ROUTES.home[lang]}" aria-label="litchi-download">
+        <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
+        <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
+      </a>
+      <p>${brandLine}</p>
+    </div>
+    <div class="footer-col">
+      <h4>${t('文档', 'DOCS')}</h4>
+      <a href="${ROUTES.start[lang]}">${escapeHtml(PAGE_LABELS[lang].start)}</a>
+      <a href="${ROUTES.macos[lang]}">${escapeHtml(PAGE_LABELS[lang].macos)}</a>
+      <a href="${ROUTES.mcp[lang]}">${escapeHtml(PAGE_LABELS[lang].mcp)}</a>
+    </div>
+    <div class="footer-col">
+      <h4>${t('参考', 'REFERENCE')}</h4>
+      <a href="${ROUTES.architecture[lang]}">${escapeHtml(PAGE_LABELS[lang].architecture)}</a>
+      <a href="${ROUTES.platforms[lang]}">${escapeHtml(PAGE_LABELS[lang].platforms)}</a>
+      <a href="${REPO_URL}">GitHub</a>
+    </div>
+    <div class="footer-col">
+      <h4>${t('项目', 'PROJECT')}</h4>
+      <a href="${REPO_URL}/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="${REPO_URL}/blob/main/LICENSE">Apache-2.0</a>
+      <a href="${REPO_URL}/blob/main/SECURITY.md">${t('安全策略', 'Security')}</a>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <span>© 2026 litchi-download · Apache-2.0</span>
+    <span class="footer-legal">${legal}</span>
+  </div>
+</footer>`;
+}
+
+const searchIndex = [];
 
 function renderPage(id, lang) {
   const { meta, body } = readPage(id, lang);
   const other = lang === 'zh' ? 'en' : 'zh';
   const canonical = `${BASE_URL}${ROUTES[id][lang]}`;
-  const altZh = `${BASE_URL}${ROUTES[id].zh}`;
-  const altEn = `${BASE_URL}${ROUTES[id].en}`;
+  let main = body;
+  let searchDialog = '';
+  if (id !== 'home') {
+    searchDialog = SEARCH_DIALOG[lang];
+    const { html, items } = enhanceHeadings(body, lang);
+    const tocList = buildTocList(items);
+    const tocMobile = items.length
+      ? `<details class="toc-mobile">
+        <summary>${lang === 'zh' ? '本页目录' : 'On this page'}</summary>
+        ${tocList}
+      </details>`
+      : '';
+    const tocDesktop = items.length
+      ? `<p class="toc-title">${lang === 'zh' ? '本页目录' : 'ON THIS PAGE'}</p>${tocList}`
+      : '';
+    const sidebar = buildSidebar(lang, id);
+    main = `<div class="doc-shell">
+  <aside class="docs-sidebar" id="docs-sidebar" aria-label="${lang === 'zh' ? '文档导航' : 'Docs navigation'}">
+    ${sidebar}
+  </aside>
+  <div class="docs-content">
+    <div class="docs-mobile-bar">
+      <button class="docs-menu-btn" type="button" data-docs-toggle aria-expanded="false" aria-controls="docs-sidebar">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>${lang === 'zh' ? '目录' : 'Contents'}</span>
+      </button>
+      <button class="search-trigger" type="button" data-search-open>
+        <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.2" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="m10.2 10.2 3 3" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>
+        <span>${lang === 'zh' ? '搜索文档' : 'Search docs'}</span>
+      </button>
+    </div>
+    <article class="doc-sheet">
+      ${tocMobile}
+      ${buildBreadcrumbs(lang, id)}
+      ${html}
+      ${buildPrevNext(lang, id)}
+    </article>
+  </div>
+  <aside class="docs-toc" aria-label="${lang === 'zh' ? '本页目录' : 'On this page'}">
+    ${tocDesktop}
+  </aside>
+</div>
+<div class="docs-scrim" data-docs-scrim hidden></div>`;
+
+    const headings = [];
+    for (const item of items) {
+      headings.push({ id: item.id, text: item.text });
+      for (const child of item.children) headings.push({ id: child.id, text: child.text });
+    }
+    searchIndex.push({
+      lang,
+      id,
+      url: `${BASE_URL}${ROUTES[id][lang]}`,
+      title: meta.title,
+      navTitle: PAGE_LABELS[lang][id],
+      description: meta.description,
+      body: stripTags(html).slice(0, 8000),
+      headings,
+    });
+  }
+
   const tokens = {
     html_lang: lang === 'zh' ? 'zh-CN' : 'en',
     og_locale: lang === 'zh' ? 'zh_CN' : 'en_US',
     title: escapeHtml(meta.title),
     description: escapeHtml(meta.description),
     canonical,
-    alt_zh: altZh,
-    alt_en: altEn,
-    alt_default: altZh,
+    alt_zh: `${BASE_URL}${ROUTES[id].zh}`,
+    alt_en: `${BASE_URL}${ROUTES[id].en}`,
+    alt_default: `${BASE_URL}${ROUTES[id].zh}`,
+    body_class: id === 'home' ? 'is-home' : 'is-doc',
     home_url: ROUTES.home[lang],
     nav_label: lang === 'zh' ? '主导航' : 'Main navigation',
-    nav: buildNav(lang, id),
-    switch_url: ROUTES[id][other],
-    switch_hreflang: other === 'zh' ? 'zh-CN' : 'en',
-    switch_html_lang: other === 'zh' ? 'zh-CN' : 'en',
-    switch_label: other === 'zh' ? '简体中文' : 'English',
-    body,
-    footer: FOOTER[lang],
+    nav_links: buildNav(lang, id),
+    lang_url: ROUTES[id][other],
+    lang_hreflang: other === 'zh' ? 'zh-CN' : 'en',
+    lang_html_lang: other === 'zh' ? 'zh-CN' : 'en',
+    lang_label: other === 'zh' ? '简体中文' : 'English',
+    start_url: ROUTES.start[lang],
+    start_label: lang === 'zh' ? '开始使用' : 'Get started',
+    menu_label: lang === 'zh' ? '打开菜单' : 'Open menu',
+    skip_label: lang === 'zh' ? '跳到正文' : 'Skip to content',
+    mobile_links: buildMobileLinks(lang, id),
+    main,
+    footer: buildFooter(lang),
+    search_dialog: searchDialog,
   };
   let html = fs.readFileSync(path.join(SRC, 'layout.html'), 'utf8');
   for (const [key, value] of Object.entries(tokens)) {
@@ -123,6 +399,14 @@ for (const id of Object.keys(ROUTES)) {
   }
 }
 
+searchIndex.sort((a, b) => {
+  const langOrder = a.lang === 'zh' ? 0 : 1;
+  const otherLang = b.lang === 'zh' ? 0 : 1;
+  if (langOrder !== otherLang) return langOrder - otherLang;
+  return DOC_ORDER.indexOf(a.id) - DOC_ORDER.indexOf(b.id);
+});
+write('assets/search-index.json', JSON.stringify(searchIndex));
+
 write('index.html', `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -130,7 +414,7 @@ write('index.html', `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta http-equiv="refresh" content="0; url=/zh/">
-<title>litchi-download 文档</title>
+<title>litchi-download</title>
 <link rel="canonical" href="${BASE_URL}/zh/">
 <link rel="alternate" hreflang="zh-CN" href="${BASE_URL}/zh/">
 <link rel="alternate" hreflang="en" href="${BASE_URL}/en/">
@@ -139,10 +423,12 @@ write('index.html', `<!doctype html>
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
-<main class="wrap">
-<h1>litchi-download 文档</h1>
-<p>正在跳转到 <a href="/zh/">简体中文</a>…</p>
+<main class="container simple-page">
+<div class="doc-sheet">
+<p class="eyebrow">litchi-download</p>
+<h1>正在跳转到简体中文…</h1>
 <p>Redirecting to <a href="/en/">English</a>…</p>
+</div>
 </main>
 </body>
 </html>
@@ -154,14 +440,18 @@ write('404.html', `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>404 — litchi-download 文档 / Docs</title>
+<title>404 — litchi-download</title>
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/assets/style.css">
 </head>
 <body>
-<main class="wrap">
-<h1>404 · 页面不存在 / Page not found</h1>
-<p><a href="/zh/">简体中文首页</a> · <a href="/en/">English home</a></p>
+<main class="container simple-page">
+<div class="doc-sheet">
+<p class="eyebrow">404 · NOT FOUND</p>
+<h1>页面不存在 / Page not found</h1>
+<p>这个地址没有对应页面。可以回到 <a href="/zh/">简体中文首页</a> 或 <a href="/en/">English home</a>。</p>
+<p class="muted">This address has no matching page. Return to the <a href="/zh/">Chinese home</a> or <a href="/en/">English home</a>.</p>
+</div>
 </main>
 </body>
 </html>
@@ -196,4 +486,4 @@ ${sitemapEntries.join('\n')}
 </urlset>
 `);
 
-console.log(`Built ${pageCount} localized pages + / redirect + 404 + sitemap.xml + robots.txt + _headers into ${path.relative(ROOT, OUT)} (base ${BASE_URL})`);
+console.log(`Built ${pageCount} localized pages + / redirect + 404 + search-index.json + sitemap.xml + robots.txt + _headers into ${path.relative(ROOT, OUT)} (base ${BASE_URL})`);
