@@ -780,3 +780,14 @@
 
 - 推送新分支 `Brath1024/macos-dmg-0.5.1` 并开 PR，核对 CI 后报告可合并 SHA；等待总监合并（不自行合并 main、不提前打 tag）。
 - 合并后从准确 main SHA 核验，推唯一 `v0.5.1` tag，让 release workflow 发布 prerelease（DMG + SHA256SUMS），实际公开下载核验 SHA-256；随后将经核验 DMG 内 `.app` 安装到 `/Applications/litchi-download.app`（先检查同名，若存在先询问）并核对 codesign 完整性/文件/SHA；回报路径、Release 链接、公开哈希与未验证项。
+
+## 15. v0.5.2 品牌图标刷新（2026-12-28，PR 待合并/未发布）
+
+- 背景：业主对 128×128 红方底白圆旧图标（近似日本国旗）强烈不满；另经核查，0.5.1 及更早的打包脚本手写 `Info.plist` 未包含 `CFBundleIconFile`、`Resources` 无 `.icns`，安装后的应用实际显示通用图标；`tauri.conf.json` 的 `bundle.icon` 为空，Tauri 默认窗口图标只回退到旧的 `icons/icon.png`。
+- 设计：`desktop/src-tauri/icons/icon.svg` 手工矢量（1024×1024，主体 832×832 圆角 188，留 96px 边距）：黑曜石渐变圆角方块 + 4 片非对称交错荔枝鳞斑弧（珊瑚洋红→暖橙，无中心圆点）+ 2 条由右上斜向左下汇聚的青绿下载流线（暗色刻线分隔）；源码无位图/外链资源。
+- 生成：新增 `desktop/scripts/generate-icons.sh`（Chrome headless 透明光栅化 → Pillow LANCZOS 多尺寸 → `iconutil -c icns`；断言透明四角、不透明中心、尺寸与 RGBA），产出 `icon.icns`、`icon.png`(1024)、16/32/64/128/128@2x/256/512 PNG，替换旧 `icons/icon.png`。
+- 配置/打包：`tauri.conf.json` 升至 0.5.2 并设置 `bundle.icon`（`icons/32x32.png` 为 Tauri 默认窗口图标来源）；`build-macos-installer.sh` 复制 `icon.icns` 到 `Contents/Resources/` 并写 `CFBundleIconFile=icon.icns`；`check-macos-bundle.sh` 增加图标断言；`index.html` 新增 SVG favicon，`build-ui.sh` 将 `icon.svg` 复制为 `favicon.svg`。
+- 版本：0.5.1 → 0.5.2（`core/pyproject.toml`、`core/src/litchi_download/__init__.py`、`contracts/openapi.json`、核心测试、`desktop/Cargo.toml`、`desktop/Cargo.lock` 4 个 workspace crate、`tauri.conf.json`、host/headless 测试期望、脚本默认版本、`PROVENANCE.md` 标题）。
+- 本机离线构建/验证：`UV_OFFLINE=1 CARGO_NET_OFFLINE=true ./desktop/scripts/build-macos-installer.sh --unsigned-prerelease` 产出 `litchi-download-0.5.2-macos-arm64-unsigned-unnotarized.dmg`（34 MB，SHA-256 `283c411ba130c9227219fbc77b69a6c17fefea6c28f9b9a9f0572ac11cf82baa`），`verify-macos-prerelease.sh` 与 `check-macos-bundle.sh` 通过；隐藏 WKWebView `verify-macos-package.mjs` `ok:true` 11/11（健康「核心已连接 · v0.5.2」、合成下载 SHA-256 一致、无残留进程）；Python 60 tests（skipped=8）、Rust model 5 + host 2 + loopback 1、`test-macos-release-gates.sh`、无头 Chrome 冒烟通过；release 二进制确认嵌入新 `32x32.png` 原始 RGBA。
+- 预览：`desktop/dist-macos/icon-previews/` 保存 `icon-1024.png`、`icon-1024-on-light.png`、`icon-sizes-and-dock.png`（16–256 光/暗底 + Dock 模拟）与真实启动 `dock-real-macos.png`；人工查看确认无白底、中心无红点、16/32 可辨、非旗帜相似构图。
+- 本机候选安装（**本地非 Release**）：旧 0.5.1 备份至 `/tmp/litchi-download-backup.8AoDD6/litchi-download-0.5.1.app`，优雅终止遗留旧核心进程 pid 13110；从已校验 DMG 只读挂载 `ditto` 安装到 `/Applications/litchi-download.app`（2320 文件 SHA 清单与 DMG 内应用逐字节一致；版本 0.5.2，`CFBundleIconFile=icon.icns`，无 quarantine 属性）；`lsregister -f -R -trusted` 定向刷新图标缓存后 `open -a` 正常打开，`lsappinfo` 显示 `(in front)`、Version 0.5.2，主进程与捆绑 Python 核心存活，真实 Dock 截图确认新图标。未改 Gatekeeper、未影响其他应用、未打 tag/未发布 Release/未合并 PR。

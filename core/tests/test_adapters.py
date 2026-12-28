@@ -413,7 +413,7 @@ class McpStdioTest(AdapterTestBase):
         result = init["result"]
         self.assertEqual(result["protocolVersion"], "2025-06-18")
         self.assertEqual(result["serverInfo"]["name"], "litchi-download")
-        self.assertEqual(result["serverInfo"]["version"], "0.5.1")
+        self.assertEqual(result["serverInfo"]["version"], "0.5.2")
         self.assertIn("tools", result["capabilities"])
 
         client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
@@ -1027,7 +1027,7 @@ class CliAdapterTest(AdapterTestBase):
         out, err = io.StringIO(), io.StringIO()
         with redirect_stdout(out), redirect_stderr(err):
             self.assertEqual(main(["version"]), 0)
-        self.assertEqual(out.getvalue().strip(), "0.5.1")
+        self.assertEqual(out.getvalue().strip(), "0.5.2")
 
         out = io.StringIO()
         with redirect_stdout(out):

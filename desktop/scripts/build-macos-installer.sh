@@ -115,6 +115,8 @@ fi
 echo "== build UI and desktop release binaries (v$CORE_VERSION, Python $PYTHON_VERSION)"
 rm -rf "$STAGE_DIR"
 mkdir -p "$OUT_DIR" "$APP_DIR/Contents/MacOS" "$RESOURCES/licenses"
+[[ -s "$DESKTOP_DIR/src-tauri/icons/icon.icns" ]] || fail "missing app icon: desktop/src-tauri/icons/icon.icns"
+cp "$DESKTOP_DIR/src-tauri/icons/icon.icns" "$RESOURCES/icon.icns"
 # shellcheck source=/dev/null
 source "$DESKTOP_DIR/scripts/rust-env.sh"
 "$DESKTOP_DIR/scripts/build-ui.sh"
@@ -218,6 +220,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<PLIST
   <string>litchi-download</string>
   <key>CFBundleDisplayName</key>
   <string>litchi-download</string>
+  <key>CFBundleIconFile</key>
+  <string>icon.icns</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>

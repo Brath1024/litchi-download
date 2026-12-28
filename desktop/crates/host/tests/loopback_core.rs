@@ -285,7 +285,7 @@ fn host_bridge_round_trip_with_loopback_core_and_synthetic_media() {
     let health = client.health().expect("health");
     assert_eq!(health.status, "ok");
     assert_eq!(health.name, "litchi-download");
-    assert_eq!(health.version, "0.5.1");
+    assert_eq!(health.version, "0.5.2");
 
     // Wrong bearer token is rejected with a typed error and never echoed.
     let unauthorized = CoreClient::new(

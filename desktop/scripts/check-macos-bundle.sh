@@ -3,7 +3,7 @@
 set -euo pipefail
 
 APP_DIR="${1:?usage: check-macos-bundle.sh <path-to-litchi-download.app> [expected-version]}"
-EXPECTED_VERSION="${2:-0.5.1}"
+EXPECTED_VERSION="${2:-0.5.2}"
 fail() {
   echo "bundle check failed: $*" >&2
   exit 1
@@ -18,6 +18,9 @@ RESOURCES="$APP_DIR/Contents/Resources"
 [[ "$(plutil -extract CFBundleShortVersionString raw -o - "$PLIST")" == "$EXPECTED_VERSION" ]] || fail "version mismatch"
 [[ "$(plutil -extract CFBundleIdentifier raw -o - "$PLIST")" == "com.brath.litchidownload" ]] || fail "bundle identifier mismatch"
 [[ "$(plutil -extract LSMinimumSystemVersion raw -o - "$PLIST")" == "11.0" ]] || fail "LSMinimumSystemVersion must be 11.0"
+[[ "$(plutil -extract CFBundleIconFile raw -o - "$PLIST" 2>/dev/null || true)" == "icon.icns" ]] || fail "CFBundleIconFile must be icon.icns"
+[[ -s "$RESOURCES/icon.icns" ]] || fail "missing or empty: Contents/Resources/icon.icns"
+file "$RESOURCES/icon.icns" | grep -q 'Mac OS X icon' || fail "Contents/Resources/icon.icns is not a valid icns file"
 
 for required in \
   "$RESOURCES/python/bin/python3.12" \
