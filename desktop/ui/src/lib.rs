@@ -1,0 +1,1020 @@
+use litchi_desktop_model::{
+    format_option_label, validate_format, validate_job_id, validate_url, virtual_window,
+    BridgeError, HealthSummary, JobPage, Metadata, QueueCache, Task, TaskStatus, QUEUE_OVERSCAN,
+    QUEUE_PAGE_SIZE, QUEUE_ROW_HEIGHT, QUEUE_VIEWPORT_HEIGHT,
+};
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::rc::Rc;
+use wasm_bindgen::closure::Closure;
+use wasm_bindgen::prelude::*;
+use wasm_bindgen_futures::{spawn_local, JsFuture};
+use web_sys::{Event, HtmlButtonElement, HtmlElement, HtmlInputElement, HtmlSelectElement};
+
+struct Dom {
+    core_pill: HtmlElement,
+    core_detail: HtmlElement,
+    resolve_form: HtmlElement,
+    url_input: HtmlInputElement,
+    resolve_btn: HtmlButtonElement,
+    resolve_error: HtmlElement,
+    resolve_empty: HtmlElement,
+    meta_card: HtmlElement,
+    meta_title: HtmlElement,
+    meta_meta: HtmlElement,
+    format_select: HtmlSelectElement,
+    download_btn: HtmlButtonElement,
+    download_status: HtmlElement,
+    queue_count: HtmlElement,
+    queue_error: HtmlElement,
+    queue_empty: HtmlElement,
+    queue_scroll: HtmlElement,
+    queue_spacer: HtmlElement,
+    queue_rows: HtmlElement,
+}
+
+struct State {
+    health: Option<HealthSummary>,
+    core_error: Option<BridgeError>,
+    metadata: Option<Metadata>,
+    resolving: bool,
+    submitting: bool,
+    resolve_error: Option<BridgeError>,
+    queue_error: Option<BridgeError>,
+    queue: QueueCache,
+    queue_fetching: bool,
+    queue_fetch_pending: bool,
+    scroll_top: f64,
+    canceling: BTreeSet<String>,
+}
+
+struct Ui {
+    dom: Dom,
+    state: RefCell<State>,
+}
+
+fn by_id_el(doc: &web_sys::Document, id: &str) -> Result<HtmlElement, JsValue> {
+    doc.get_element_by_id(id)
+        .ok_or_else(|| JsValue::from_str(&format!("missing element #{id}")))?
+        .dyn_into::<HtmlElement>()
+        .map_err(|_| JsValue::from_str(&format!("element #{id} has wrong type")))
+}
+
+fn by_id_input(doc: &web_sys::Document, id: &str) -> Result<HtmlInputElement, JsValue> {
+    doc.get_element_by_id(id)
+        .ok_or_else(|| JsValue::from_str(&format!("missing element #{id}")))?
+        .dyn_into::<HtmlInputElement>()
+        .map_err(|_| JsValue::from_str(&format!("element #{id} has wrong type")))
+}
+
+fn by_id_select(doc: &web_sys::Document, id: &str) -> Result<HtmlSelectElement, JsValue> {
+    doc.get_element_by_id(id)
+        .ok_or_else(|| JsValue::from_str(&format!("missing element #{id}")))?
+        .dyn_into::<HtmlSelectElement>()
+        .map_err(|_| JsValue::from_str(&format!("element #{id} has wrong type")))
+}
+
+fn by_id_button(doc: &web_sys::Document, id: &str) -> Result<HtmlButtonElement, JsValue> {
+    doc.get_element_by_id(id)
+        .ok_or_else(|| JsValue::from_str(&format!("missing element #{id}")))?
+        .dyn_into::<HtmlButtonElement>()
+        .map_err(|_| JsValue::from_str(&format!("element #{id} has wrong type")))
+}
+
+fn args_obj(pairs: &[(&str, JsValue)]) -> Result<JsValue, BridgeError> {
+    let obj = js_sys::Object::new();
+    for (key, value) in pairs {
+        js_sys::Reflect::set(obj.as_ref(), &JsValue::from_str(key), value)
+            .map_err(|_| BridgeError::new("bridge_error", "could not build bridge arguments"))?;
+    }
+    Ok(obj.into())
+}
+
+fn parse_bridge_error(value: JsValue) -> BridgeError {
+    if let Ok(err) = serde_wasm_bindgen::from_value::<BridgeError>(value.clone()) {
+        if !err.code.is_empty() || !err.message.is_empty() {
+            return err;
+        }
+    }
+    if let Some(text) = value.as_string() {
+        if let Ok(parsed) = serde_json::from_str::<BridgeError>(&text) {
+            if !parsed.code.is_empty() {
+                return parsed;
+            }
+        }
+        return BridgeError::new("bridge_error", text);
+    }
+    if let Ok(message) = js_sys::Reflect::get(&value, &JsValue::from_str("message")) {
+        if let Some(text) = message.as_string() {
+            return BridgeError::new("bridge_error", text);
+        }
+    }
+    BridgeError::new("bridge_error", "bridge call failed")
+}
+
+async fn invoke(cmd: &str, args: JsValue) -> Result<JsValue, BridgeError> {
+    let window = web_sys::window()
+        .ok_or_else(|| BridgeError::new("bridge_unavailable", "no browser window"))?;
+    let tauri = js_sys::Reflect::get(window.as_ref(), &JsValue::from_str("__TAURI__"))
+        .map_err(|_| BridgeError::new("bridge_unavailable", "Tauri global is unavailable"))?;
+    let (this, function): (JsValue, js_sys::Function) = if !tauri.is_undefined() && !tauri.is_null()
+    {
+        let core = js_sys::Reflect::get(&tauri, &JsValue::from_str("core"))
+            .map_err(|_| BridgeError::new("bridge_unavailable", "Tauri core is unavailable"))?;
+        let function = js_sys::Reflect::get(&core, &JsValue::from_str("invoke"))
+            .map_err(|_| BridgeError::new("bridge_unavailable", "Tauri invoke is unavailable"))?
+            .dyn_into::<js_sys::Function>()
+            .map_err(|_| BridgeError::new("bridge_unavailable", "Tauri invoke is unavailable"))?;
+        (core, function)
+    } else {
+        let internals =
+            js_sys::Reflect::get(window.as_ref(), &JsValue::from_str("__TAURI_INTERNALS__"))
+                .map_err(|_| {
+                    BridgeError::new("bridge_unavailable", "Tauri bridge is not injected")
+                })?;
+        let function = js_sys::Reflect::get(&internals, &JsValue::from_str("invoke"))
+            .map_err(|_| BridgeError::new("bridge_unavailable", "Tauri invoke is unavailable"))?
+            .dyn_into::<js_sys::Function>()
+            .map_err(|_| BridgeError::new("bridge_unavailable", "Tauri invoke is unavailable"))?;
+        (internals, function)
+    };
+    let promise = function
+        .call2(&this, &JsValue::from_str(cmd), &args)
+        .map_err(parse_bridge_error)?;
+    let promise: js_sys::Promise = promise
+        .dyn_into::<js_sys::Promise>()
+        .map_err(|_| BridgeError::new("bridge_error", "bridge did not return a promise"))?;
+    JsFuture::from(promise).await.map_err(parse_bridge_error)
+}
+
+fn decode<T: serde::de::DeserializeOwned>(value: JsValue) -> Result<T, BridgeError> {
+    serde_wasm_bindgen::from_value::<T>(value).map_err(|err| {
+        BridgeError::new(
+            "invalid_response",
+            format!("unexpected bridge payload: {err}"),
+        )
+    })
+}
+
+async fn sleep_ms(ms: i32) {
+    let promise = js_sys::Promise::new(&mut |resolve, _reject| {
+        if let Some(window) = web_sys::window() {
+            let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(&resolve, ms);
+        }
+    });
+    let _ = JsFuture::from(promise).await;
+}
+
+fn error_label(code: &str) -> &'static str {
+    match code {
+        "invalid_url" => "链接无效",
+        "invalid_format" => "格式无效",
+        "invalid_job_id" => "任务编号无效",
+        "invalid_page" => "分页参数无效",
+        "core_not_configured" => "核心未配置",
+        "core_unavailable" => "核心不可用",
+        "invalid_core_url" => "核心地址无效",
+        "invalid_response" => "响应异常",
+        "not_found" => "任务不存在",
+        "resolve_failed" => "解析失败",
+        "download_failed" => "解析/下载失败",
+        "invalid_arguments" => "参数无效",
+        "internal_error" => "内部错误",
+        "bridge_unavailable" => "桥接不可用",
+        "bridge_error" => "桥接调用失败",
+        _ => "操作失败",
+    }
+}
+
+fn friendly_error(err: &BridgeError) -> String {
+    let hint = if err.code == "core_not_configured" {
+        " 请用 LITCHI_REST_TOKEN（≥32 字符）启动本机核心 REST，再重启桌面壳。"
+    } else {
+        ""
+    };
+    format!(
+        "{}（{}）：{}{}",
+        error_label(&err.code),
+        err.code,
+        err.message,
+        hint
+    )
+}
+
+fn format_duration(seconds: Option<f64>) -> Option<String> {
+    let seconds = seconds?;
+    if !seconds.is_finite() || seconds < 0.0 {
+        return None;
+    }
+    let total = seconds.round() as u64;
+    let h = total / 3600;
+    let m = (total % 3600) / 60;
+    let s = total % 60;
+    if h > 0 {
+        Some(format!("{h}:{m:02}:{s:02}"))
+    } else {
+        Some(format!("{m}:{s:02}"))
+    }
+}
+
+impl Ui {
+    fn new() -> Result<Self, JsValue> {
+        let window = web_sys::window().ok_or_else(|| JsValue::from_str("no window"))?;
+        let doc = window
+            .document()
+            .ok_or_else(|| JsValue::from_str("no document"))?;
+        let dom = Dom {
+            core_pill: by_id_el(&doc, "core-pill")?,
+            core_detail: by_id_el(&doc, "core-detail")?,
+            resolve_form: by_id_el(&doc, "resolve-form")?,
+            url_input: by_id_input(&doc, "url-input")?,
+            resolve_btn: by_id_button(&doc, "resolve-btn")?,
+            resolve_error: by_id_el(&doc, "resolve-error")?,
+            resolve_empty: by_id_el(&doc, "resolve-empty")?,
+            meta_card: by_id_el(&doc, "meta-card")?,
+            meta_title: by_id_el(&doc, "meta-title")?,
+            meta_meta: by_id_el(&doc, "meta-meta")?,
+            format_select: by_id_select(&doc, "format-select")?,
+            download_btn: by_id_button(&doc, "download-btn")?,
+            download_status: by_id_el(&doc, "download-status")?,
+            queue_count: by_id_el(&doc, "queue-count")?,
+            queue_error: by_id_el(&doc, "queue-error")?,
+            queue_empty: by_id_el(&doc, "queue-empty")?,
+            queue_scroll: by_id_el(&doc, "queue-scroll")?,
+            queue_spacer: by_id_el(&doc, "queue-spacer")?,
+            queue_rows: by_id_el(&doc, "queue-rows")?,
+        };
+        Ok(Self {
+            dom,
+            state: RefCell::new(State {
+                health: None,
+                core_error: None,
+                metadata: None,
+                resolving: false,
+                submitting: false,
+                resolve_error: None,
+                queue_error: None,
+                queue: QueueCache::new(QUEUE_PAGE_SIZE, 16),
+                queue_fetching: false,
+                queue_fetch_pending: false,
+                scroll_top: 0.0,
+                canceling: BTreeSet::new(),
+            }),
+        })
+    }
+
+    fn set_disabled(element: &web_sys::Element, disabled: bool) {
+        if disabled {
+            let _ = element.set_attribute("disabled", "");
+        } else {
+            let _ = element.remove_attribute("disabled");
+        }
+    }
+
+    fn render_health(&self) {
+        let (health, error) = {
+            let state = self.state.borrow();
+            (state.health.clone(), state.core_error.clone())
+        };
+        if let Some(health) = health {
+            self.dom.core_pill.set_class_name("pill ok");
+            self.dom
+                .core_pill
+                .set_text_content(Some(&format!("核心已连接 · v{}", health.version)));
+            self.dom
+                .core_detail
+                .set_text_content(Some(&format!("{} · 回环核心", health.stage)));
+        } else if let Some(error) = error {
+            self.dom.core_pill.set_class_name("pill error");
+            self.dom.core_pill.set_text_content(Some("核心未连接"));
+            self.dom
+                .core_detail
+                .set_text_content(Some(&friendly_error(&error)));
+        } else {
+            self.dom.core_pill.set_class_name("pill checking");
+            self.dom.core_pill.set_text_content(Some("核心检查中…"));
+            self.dom.core_detail.set_text_content(Some(""));
+        }
+    }
+
+    fn render_resolve_error(&self) {
+        let error = self.state.borrow().resolve_error.clone();
+        if let Some(error) = error {
+            self.dom
+                .resolve_error
+                .set_text_content(Some(&friendly_error(&error)));
+            self.dom.resolve_error.set_hidden(false);
+        } else {
+            self.dom.resolve_error.set_text_content(Some(""));
+            self.dom.resolve_error.set_hidden(true);
+        }
+    }
+
+    fn render_resolve_controls(&self) {
+        let (resolving, submitting, has_metadata) = {
+            let state = self.state.borrow();
+            (state.resolving, state.submitting, state.metadata.is_some())
+        };
+        Self::set_disabled(&self.dom.resolve_btn, resolving);
+        self.dom.resolve_btn.set_text_content(Some(if resolving {
+            "解析中…"
+        } else {
+            "解析链接"
+        }));
+        Self::set_disabled(&self.dom.download_btn, submitting || !has_metadata);
+        self.dom.download_btn.set_text_content(Some(if submitting {
+            "提交中…"
+        } else {
+            "下载所选格式"
+        }));
+    }
+
+    fn render_meta_card(&self) {
+        let metadata = self.state.borrow().metadata.clone();
+        if let Some(metadata) = metadata {
+            let title = metadata
+                .title
+                .clone()
+                .filter(|t| !t.trim().is_empty())
+                .unwrap_or_else(|| "（无标题）".to_string());
+            self.dom.meta_title.set_text_content(Some(&title));
+            let mut parts = vec![metadata.platform.clone()];
+            if let Some(extractor) = metadata.extractor.as_deref().filter(|e| !e.is_empty()) {
+                parts.push(extractor.to_string());
+            }
+            if let Some(uploader) = metadata.uploader.as_deref().filter(|u| !u.is_empty()) {
+                parts.push(uploader.to_string());
+            }
+            if let Some(duration) = format_duration(metadata.duration_seconds) {
+                parts.push(duration);
+            }
+            if metadata.is_live {
+                parts.push("直播".to_string());
+            }
+            self.dom
+                .meta_meta
+                .set_text_content(Some(&parts.join(" · ")));
+            self.populate_formats(&metadata);
+            self.dom.meta_card.set_hidden(false);
+            self.dom.resolve_empty.set_hidden(true);
+        } else {
+            self.dom.meta_title.set_text_content(Some(""));
+            self.dom.meta_meta.set_text_content(Some(""));
+            self.dom.format_select.set_inner_html("");
+            self.dom.meta_card.set_hidden(true);
+            let has_error = self.state.borrow().resolve_error.is_some();
+            self.dom.resolve_empty.set_hidden(has_error);
+        }
+    }
+
+    fn populate_formats(&self, metadata: &Metadata) {
+        let doc = match web_sys::window().and_then(|w| w.document()) {
+            Some(doc) => doc,
+            None => return,
+        };
+        self.dom.format_select.set_inner_html("");
+        let default_option = match doc.create_element("option") {
+            Ok(el) => el,
+            Err(_) => return,
+        };
+        let _ = default_option.set_attribute("value", "");
+        default_option.set_text_content(Some("默认最佳（video+audio → mp4）"));
+        let _ = self.dom.format_select.append_child(&default_option);
+        let mut seen = std::collections::BTreeSet::new();
+        for format in &metadata.formats {
+            if format.format_id.is_empty() || !seen.insert(format.format_id.clone()) {
+                continue;
+            }
+            let option = match doc.create_element("option") {
+                Ok(el) => el,
+                Err(_) => continue,
+            };
+            let _ = option.set_attribute("value", &format.format_id);
+            option.set_text_content(Some(&format_option_label(format)));
+            let _ = self.dom.format_select.append_child(&option);
+        }
+        self.dom.format_select.set_value("");
+    }
+
+    fn set_notice(&self, text: Option<&str>) {
+        if let Some(text) = text {
+            self.dom.download_status.set_text_content(Some(text));
+            self.dom.download_status.set_hidden(false);
+        } else {
+            self.dom.download_status.set_text_content(Some(""));
+            self.dom.download_status.set_hidden(true);
+        }
+    }
+
+    fn render_queue_error(&self) {
+        let error = self.state.borrow().queue_error.clone();
+        if let Some(error) = error {
+            self.dom
+                .queue_error
+                .set_text_content(Some(&friendly_error(&error)));
+            self.dom.queue_error.set_hidden(false);
+        } else {
+            self.dom.queue_error.set_text_content(Some(""));
+            self.dom.queue_error.set_hidden(true);
+        }
+    }
+
+    fn viewport_height(&self) -> f64 {
+        let height = self.dom.queue_scroll.client_height() as f64;
+        if height > 0.0 {
+            height
+        } else {
+            QUEUE_VIEWPORT_HEIGHT
+        }
+    }
+
+    fn render_queue(&self) {
+        let (total, total_height, rows, queue_error_present, page_size) = {
+            let state = self.state.borrow();
+            let total = state.queue.total();
+            let page_size = state.queue.page_size();
+            let window = virtual_window(
+                total,
+                QUEUE_ROW_HEIGHT,
+                self.viewport_height(),
+                state.scroll_top,
+                QUEUE_OVERSCAN,
+            );
+            let mut rows = Vec::with_capacity(window.len());
+            for index in window.start..window.end {
+                let task = state.queue.row(index).cloned();
+                let canceling = task
+                    .as_ref()
+                    .map(|t| state.canceling.contains(&t.id))
+                    .unwrap_or(false);
+                rows.push((index, task, canceling));
+            }
+            (
+                total,
+                window.total_height_px,
+                rows,
+                state.queue_error.is_some(),
+                page_size,
+            )
+        };
+        let _ = page_size;
+        self.dom
+            .queue_count
+            .set_text_content(Some(&total.to_string()));
+        self.dom
+            .queue_empty
+            .set_hidden(total != 0 || queue_error_present);
+        self.dom.queue_scroll.set_hidden(total == 0);
+        let _ = self
+            .dom
+            .queue_spacer
+            .style()
+            .set_property("height", &format!("{total_height:.0}px"));
+        self.dom.queue_rows.set_inner_html("");
+        if total == 0 {
+            return;
+        }
+        let doc = match web_sys::window().and_then(|w| w.document()) {
+            Some(doc) => doc,
+            None => return,
+        };
+        for (index, task, canceling) in rows {
+            let row = match doc.create_element("div") {
+                Ok(el) => el,
+                Err(_) => continue,
+            };
+            let _ = row.set_attribute(
+                "style",
+                &format!(
+                    "top:{:.0}px;height:{:.0}px",
+                    index as f64 * QUEUE_ROW_HEIGHT,
+                    QUEUE_ROW_HEIGHT - 8.0
+                ),
+            );
+            let Some(task) = task else {
+                let _ = row.set_class_name("queue-row placeholder");
+                row.set_text_content(Some(&format!("正在加载第 {} 项…", index + 1)));
+                let _ = self.dom.queue_rows.append_child(&row);
+                continue;
+            };
+            let _ = row.set_class_name(&format!("queue-row status-{}", task.status.css_class()));
+            let _ = row.set_attribute("data-index", &index.to_string());
+            let _ = row.set_attribute("role", "listitem");
+            let _ = row.set_attribute("data-job-id", &task.id);
+            let top = doc.create_element("div").ok();
+            if let Some(top) = &top {
+                let _ = top.set_class_name("row-top");
+                let title = doc.create_element("span").ok();
+                if let Some(title) = &title {
+                    let _ = title.set_class_name("row-title");
+                    title.set_text_content(Some(&task.display_title()));
+                    let _ = top.append_child(title);
+                }
+                let badge = doc.create_element("span").ok();
+                if let Some(badge) = &badge {
+                    let _ = badge.set_class_name(&format!("badge {}", task.status.css_class()));
+                    badge.set_text_content(Some(task.status.label_zh()));
+                    let _ = top.append_child(badge);
+                }
+                let _ = row.append_child(top);
+            }
+            let bottom = doc.create_element("div").ok();
+            if let Some(bottom) = &bottom {
+                let _ = bottom.set_class_name("row-bottom");
+                let track = doc.create_element("div").ok();
+                if let Some(track) = &track {
+                    let _ = track.set_class_name("progress-track");
+                    let fill = doc.create_element("div").ok();
+                    if let Some(fill) = &fill {
+                        let _ = fill.set_class_name("progress-fill");
+                        let percent = (task.progress.clamp(0.0, 1.0) * 100.0).round() as i64;
+                        let _ = fill.set_attribute("style", &format!("width:{percent}%"));
+                        let _ = track.append_child(fill);
+                    }
+                    let _ = bottom.append_child(track);
+                }
+                let pct = doc.create_element("span").ok();
+                if let Some(pct) = &pct {
+                    let _ = pct.set_class_name("row-percent");
+                    let percent = (task.progress.clamp(0.0, 1.0) * 100.0).round() as i64;
+                    pct.set_text_content(Some(&format!("{percent}%")));
+                    let _ = bottom.append_child(pct);
+                }
+                let sub = doc.create_element("span").ok();
+                if let Some(sub) = &sub {
+                    let (text, extra_class) = match task.status {
+                        TaskStatus::Failed => (
+                            task.error.clone().unwrap_or_else(|| "下载失败".to_string()),
+                            " error-text",
+                        ),
+                        TaskStatus::Canceled => ("已取消".to_string(), ""),
+                        TaskStatus::Succeeded => {
+                            if let Some(manifest) = &task.payload.manifest {
+                                let dir = if manifest.output_dir.is_empty() {
+                                    task.payload.output_dir.clone()
+                                } else {
+                                    manifest.output_dir.clone()
+                                };
+                                (
+                                    format!("已保存 {} 个文件 · {}", manifest.files.len(), dir),
+                                    "",
+                                )
+                            } else {
+                                (task.payload.output_dir.clone(), "")
+                            }
+                        }
+                        _ => {
+                            let format = if task.payload.format_selector.is_empty() {
+                                String::new()
+                            } else {
+                                format!("{} · ", task.payload.format_selector)
+                            };
+                            (format!("{format}{}", task.payload.url), "")
+                        }
+                    };
+                    let _ = sub.set_class_name(&format!("row-sub{extra_class}"));
+                    sub.set_text_content(Some(&text));
+                    let _ = sub.set_attribute("title", &text);
+                    let _ = bottom.append_child(sub);
+                }
+                if task.is_active() {
+                    let button = doc.create_element("button").ok();
+                    if let Some(button) = &button {
+                        let _ = button.set_class_name("cancel-btn");
+                        let _ = button.set_attribute("type", "button");
+                        let _ = button.set_attribute("data-action", "cancel");
+                        let _ = button.set_attribute("data-job-id", &task.id);
+                        if canceling {
+                            button.set_text_content(Some("取消中…"));
+                            let _ = button.set_attribute("disabled", "");
+                        } else {
+                            button.set_text_content(Some("取消"));
+                        }
+                        let _ = bottom.append_child(button);
+                    }
+                }
+                let _ = row.append_child(bottom);
+            }
+            let _ = self.dom.queue_rows.append_child(&row);
+        }
+    }
+
+    fn clear_resolve_for_new_request(&self) {
+        let mut state = self.state.borrow_mut();
+        state.metadata = None;
+        state.resolve_error = None;
+        state.resolving = true;
+    }
+
+    fn start_resolve(self: &Rc<Self>) {
+        if self.state.borrow().resolving {
+            return;
+        }
+        let raw = self.dom.url_input.value();
+        let url = match validate_url(&raw) {
+            Ok(url) => url,
+            Err(error) => {
+                {
+                    let mut state = self.state.borrow_mut();
+                    state.metadata = None;
+                    state.resolve_error = Some(error);
+                }
+                self.render_meta_card();
+                self.render_resolve_error();
+                self.render_resolve_controls();
+                return;
+            }
+        };
+        self.clear_resolve_for_new_request();
+        self.set_notice(None);
+        self.render_meta_card();
+        self.render_resolve_error();
+        self.render_resolve_controls();
+        let ui = Rc::clone(self);
+        spawn_local(async move {
+            let result = match args_obj(&[("url", JsValue::from_str(&url))]) {
+                Ok(args) => invoke("resolve_link", args)
+                    .await
+                    .and_then(decode::<Metadata>),
+                Err(err) => Err(err),
+            };
+            match result {
+                Ok(metadata) => {
+                    {
+                        let mut state = ui.state.borrow_mut();
+                        state.resolving = false;
+                        state.metadata = Some(metadata);
+                        state.resolve_error = None;
+                    }
+                    ui.render_meta_card();
+                    ui.render_resolve_error();
+                    ui.render_resolve_controls();
+                }
+                Err(error) => {
+                    {
+                        let mut state = ui.state.borrow_mut();
+                        state.resolving = false;
+                        state.metadata = None;
+                        state.resolve_error = Some(error);
+                    }
+                    ui.render_meta_card();
+                    ui.render_resolve_error();
+                    ui.render_resolve_controls();
+                }
+            }
+        });
+    }
+
+    fn start_download(self: &Rc<Self>) {
+        if self.state.borrow().submitting {
+            return;
+        }
+        let metadata = self.state.borrow().metadata.clone();
+        let Some(metadata) = metadata else {
+            return;
+        };
+        let selected = self.dom.format_select.value();
+        let format = if selected.trim().is_empty() {
+            None
+        } else {
+            Some(selected.trim().to_string())
+        };
+        if let Err(error) = validate_format(format.as_deref()) {
+            {
+                let mut state = self.state.borrow_mut();
+                state.resolve_error = Some(error);
+            }
+            self.render_resolve_error();
+            self.render_resolve_controls();
+            return;
+        }
+        let url = metadata.original_url.clone();
+        {
+            let mut state = self.state.borrow_mut();
+            state.submitting = true;
+            state.resolve_error = None;
+        }
+        self.set_notice(None);
+        self.render_resolve_error();
+        self.render_resolve_controls();
+        let ui = Rc::clone(self);
+        spawn_local(async move {
+            let format_value = match &format {
+                Some(value) => JsValue::from_str(value),
+                None => JsValue::NULL,
+            };
+            let result =
+                match args_obj(&[("url", JsValue::from_str(&url)), ("format", format_value)]) {
+                    Ok(args) => invoke("submit_download", args)
+                        .await
+                        .and_then(decode::<Task>),
+                    Err(err) => Err(err),
+                };
+            match result {
+                Ok(task) => {
+                    {
+                        let mut state = ui.state.borrow_mut();
+                        state.submitting = false;
+                        state.resolve_error = None;
+                    }
+                    ui.set_notice(Some(&format!("已加入下载队列：{}", task.id)));
+                    ui.render_resolve_error();
+                    ui.render_resolve_controls();
+                    ui.poll_queue().await;
+                }
+                Err(error) => {
+                    {
+                        let mut state = ui.state.borrow_mut();
+                        state.submitting = false;
+                        state.resolve_error = Some(error);
+                    }
+                    ui.render_resolve_error();
+                    ui.render_resolve_controls();
+                }
+            }
+        });
+    }
+
+    fn start_cancel(self: &Rc<Self>, raw_job_id: String) {
+        let job_id = match validate_job_id(&raw_job_id) {
+            Ok(id) => id,
+            Err(error) => {
+                self.state.borrow_mut().queue_error = Some(error);
+                self.render_queue_error();
+                return;
+            }
+        };
+        {
+            let mut state = self.state.borrow_mut();
+            if state.canceling.contains(&job_id) {
+                return;
+            }
+            state.canceling.insert(job_id.clone());
+        }
+        self.render_queue();
+        let ui = Rc::clone(self);
+        spawn_local(async move {
+            let result = match args_obj(&[("jobId", JsValue::from_str(&job_id))]) {
+                Ok(args) => invoke("cancel_job", args).await.and_then(decode::<Task>),
+                Err(err) => Err(err),
+            };
+            match result {
+                Ok(task) => {
+                    {
+                        let mut state = ui.state.borrow_mut();
+                        if task.status.is_terminal() {
+                            state.canceling.remove(&task.id);
+                        }
+                    }
+                    ui.render_queue_error();
+                    ui.poll_queue().await;
+                }
+                Err(error) => {
+                    {
+                        let mut state = ui.state.borrow_mut();
+                        state.canceling.remove(&job_id);
+                        state.queue_error = Some(error);
+                    }
+                    ui.render_queue();
+                    ui.render_queue_error();
+                }
+            }
+        });
+    }
+
+    async fn poll_queue(self: &Rc<Self>) {
+        if self.state.borrow().queue_fetching {
+            self.state.borrow_mut().queue_fetch_pending = true;
+            return;
+        }
+        loop {
+            self.state.borrow_mut().queue_fetching = true;
+            let (page_size, total, scroll_top, viewport) = {
+                let state = self.state.borrow();
+                (
+                    state.queue.page_size(),
+                    state.queue.total(),
+                    state.scroll_top,
+                    self.viewport_height(),
+                )
+            };
+            let window = virtual_window(
+                total,
+                QUEUE_ROW_HEIGHT,
+                viewport,
+                scroll_top,
+                QUEUE_OVERSCAN,
+            );
+            let (first_page, last_page) = if total == 0 {
+                (0, 0)
+            } else {
+                (
+                    window.start / page_size,
+                    window.end.saturating_sub(1) / page_size,
+                )
+            };
+            let mut last_error: Option<BridgeError> = None;
+            for page_index in first_page..=last_page {
+                let offset = page_index * page_size;
+                let args = match args_obj(&[
+                    ("offset", JsValue::from_f64(offset as f64)),
+                    ("limit", JsValue::from_f64(page_size as f64)),
+                ]) {
+                    Ok(args) => args,
+                    Err(err) => {
+                        last_error = Some(err);
+                        break;
+                    }
+                };
+                match invoke("queue_page", args).await.and_then(decode::<JobPage>) {
+                    Ok(page) => {
+                        {
+                            let mut state = self.state.borrow_mut();
+                            state.queue.insert_page(&page, page_index);
+                            let terminal: Vec<String> = page
+                                .items
+                                .iter()
+                                .filter(|task| task.status.is_terminal())
+                                .map(|task| task.id.clone())
+                                .collect();
+                            for id in terminal {
+                                state.canceling.remove(&id);
+                            }
+                            state.queue_error = None;
+                        }
+                        self.render_queue_error();
+                        self.render_queue();
+                    }
+                    Err(error) => {
+                        last_error = Some(error);
+                        break;
+                    }
+                }
+            }
+            let pending = {
+                let mut state = self.state.borrow_mut();
+                state.queue_fetching = false;
+                if let Some(error) = last_error {
+                    state.queue_error = Some(error);
+                }
+                let pending = state.queue_fetch_pending;
+                state.queue_fetch_pending = false;
+                pending
+            };
+            self.render_queue_error();
+            self.render_queue();
+            if !pending {
+                break;
+            }
+        }
+    }
+
+    async fn check_health(self: &Rc<Self>) {
+        let result = match args_obj(&[]) {
+            Ok(args) => invoke("core_health", args)
+                .await
+                .and_then(decode::<HealthSummary>),
+            Err(err) => Err(err),
+        };
+        match result {
+            Ok(health) => {
+                let mut state = self.state.borrow_mut();
+                state.health = Some(health);
+                state.core_error = None;
+            }
+            Err(error) => {
+                let mut state = self.state.borrow_mut();
+                state.health = None;
+                state.core_error = Some(error);
+            }
+        }
+        self.render_health();
+    }
+
+    fn has_active_or_canceling(&self) -> bool {
+        let state = self.state.borrow();
+        if !state.canceling.is_empty() {
+            return true;
+        }
+        let total = state.queue.total();
+        let window = virtual_window(
+            total,
+            QUEUE_ROW_HEIGHT,
+            self.viewport_height(),
+            state.scroll_top,
+            QUEUE_OVERSCAN,
+        );
+        for index in window.start..window.end {
+            if state
+                .queue
+                .row(index)
+                .map(|t| t.is_active())
+                .unwrap_or(false)
+            {
+                return true;
+            }
+        }
+        false
+    }
+
+    fn attach(self: &Rc<Self>) -> Result<(), JsValue> {
+        let submit_ui = Rc::clone(self);
+        let submit_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |event: Event| {
+            event.prevent_default();
+            submit_ui.start_resolve();
+        }));
+        self.dom
+            .resolve_form
+            .add_event_listener_with_callback("submit", submit_handler.as_ref().unchecked_ref())?;
+        submit_handler.forget();
+
+        let download_ui = Rc::clone(self);
+        let download_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |_event: Event| {
+            download_ui.start_download();
+        }));
+        self.dom
+            .download_btn
+            .add_event_listener_with_callback("click", download_handler.as_ref().unchecked_ref())?;
+        download_handler.forget();
+
+        let scroll_ui = Rc::clone(self);
+        let scroll_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |_event: Event| {
+            let top = scroll_ui.dom.queue_scroll.scroll_top() as f64;
+            scroll_ui.state.borrow_mut().scroll_top = top;
+            scroll_ui.render_queue();
+            let ui = Rc::clone(&scroll_ui);
+            spawn_local(async move {
+                ui.poll_queue().await;
+            });
+        }));
+        self.dom
+            .queue_scroll
+            .add_event_listener_with_callback("scroll", scroll_handler.as_ref().unchecked_ref())?;
+        scroll_handler.forget();
+
+        let cancel_ui = Rc::clone(self);
+        let cancel_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |event: Event| {
+            let Some(target) = event.target() else {
+                return;
+            };
+            let Ok(mut element) = target.dyn_into::<web_sys::Element>() else {
+                return;
+            };
+            loop {
+                if let Some(action) = element.get_attribute("data-action") {
+                    if action == "cancel" {
+                        if let Some(job_id) = element.get_attribute("data-job-id") {
+                            cancel_ui.start_cancel(job_id);
+                        }
+                        return;
+                    }
+                }
+                if element.id() == "queue-rows" {
+                    return;
+                }
+                match element.parent_element() {
+                    Some(parent) => element = parent,
+                    None => return,
+                }
+            }
+        }));
+        self.dom
+            .queue_rows
+            .add_event_listener_with_callback("click", cancel_handler.as_ref().unchecked_ref())?;
+        cancel_handler.forget();
+        Ok(())
+    }
+
+    fn spawn_poll(self: Rc<Self>) {
+        spawn_local(async move {
+            let mut ticks: u32 = 0;
+            loop {
+                let active = self.has_active_or_canceling();
+                sleep_ms(if active { 120 } else { 400 }).await;
+                ticks = ticks.wrapping_add(1);
+                self.poll_queue().await;
+                if ticks % 12 == 0 && self.state.borrow().core_error.is_some() {
+                    self.check_health().await;
+                }
+            }
+        });
+    }
+}
+
+#[wasm_bindgen(start)]
+pub fn main() -> Result<(), JsValue> {
+    console_error_panic_hook::set_once();
+    let ui = Rc::new(Ui::new()?);
+    ui.attach()?;
+    ui.render_resolve_controls();
+    let checker = Rc::clone(&ui);
+    spawn_local(async move {
+        checker.check_health().await;
+    });
+    let poller = Rc::clone(&ui);
+    poller.spawn_poll();
+    spawn_local(async move {
+        ui.poll_queue().await;
+    });
+    Ok(())
+}

@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Brath1024/litchi-download/contracts/metadata.schema.json",
+  "title": "litchi-download unified media metadata",
+  "description": "Normalized metadata returned by the resolver (yt-dlp wrapper). P1.",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "platform",
+    "extractor",
+    "id",
+    "title",
+    "url",
+    "originalUrl",
+    "uploader",
+    "durationSeconds",
+    "uploadDate",
+    "thumbnailUrl",
+    "isLive",
+    "formats",
+    "subtitles",
+    "fetchedAt",
+    "engine"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+    "platform": { "type": "string", "minLength": 1 },
+    "extractor": { "type": ["string", "null"] },
+    "id": { "type": ["string", "null"] },
+    "title": { "type": ["string", "null"] },
+    "url": { "type": "string", "minLength": 1 },
+    "originalUrl": { "type": "string", "minLength": 1 },
+    "uploader": { "type": ["string", "null"] },
+    "durationSeconds": { "type": ["number", "null"], "minimum": 0 },
+    "uploadDate": { "type": ["string", "null"] },
+    "thumbnailUrl": { "type": ["string", "null"] },
+    "isLive": { "type": "boolean" },
+    "formats": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "formatId",
+          "ext",
+          "width",
+          "height",
+          "fps",
+          "videoCodec",
+          "audioCodec",
+          "hasVideo",
+          "hasAudio",
+          "filesizeBytes",
+          "bitrateKbps",
+          "protocol"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "formatId": { "type": "string" },
+          "ext": { "type": ["string", "null"] },
+          "width": { "type": ["integer", "null"], "minimum": 0 },
+          "height": { "type": ["integer", "null"], "minimum": 0 },
+          "fps": { "type": ["number", "null"], "minimum": 0 },
+          "videoCodec": { "type": ["string", "null"] },
+          "audioCodec": { "type": ["string", "null"] },
+          "hasVideo": { "type": "boolean" },
+          "hasAudio": { "type": "boolean" },
+          "filesizeBytes": { "type": ["integer", "null"], "minimum": 0 },
+          "bitrateKbps": { "type": ["number", "null"], "minimum": 0 },
+          "protocol": { "type": ["string", "null"] }
+        }
+      }
+    },
+    "subtitles": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["language", "ext"],
+        "additionalProperties": false,
+        "properties": {
+          "language": { "type": "string" },
+          "ext": { "type": "string" }
+        }
+      }
+    },
+    "fetchedAt": { "type": "string", "format": "date-time" },
+    "engine": {
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "const": "yt-dlp" },
+        "version": { "type": "string" }
+      }
+    }
+  }
+}

@@ -1,0 +1,172 @@
+# desktop/ — Tauri 2 壳 + Rust/WASM 页面
+
+状态：**已实现桌面前端；无头构建/回归/Chrome 冒烟通过，并已用隐藏窗口原生 WKWebView 测试宿主验证真实 Tauri IPC 与 Rust/WASM 页面加载/解析/格式/下载/取消/错误路径**（2026-12-28）。**item 164 取消响应已修复**：核心读缓冲固定为 8KB 后，隐藏短程 10 轮点击→DOM「已取消」为 101–247ms（p50 119 / p95 247，≤300ms 目标）。**从未显示或聚焦可见窗口**；真实前台可见窗口、真实 rAF 帧时间与长时稳定性（4 小时等）未测。未打包安装包、未签名、未发布、未提交/推送/打 tag。
+
+- 技术栈：Tauri 2.13.1 壳 + 页面用 Rust 编译为 WASM（`wasm-bindgen 0.2.131` + `web-sys` 直接操作 DOM），**不使用 TypeScript / React**。
+- 假设：架构文档首选 Leptos CSR；本次为保持依赖链最小、构建可复现，改用 `wasm-bindgen` + `web-sys` 直接构建 DOM，仍满足「页面用 Rust/WASM、不用 TS」。
+- 页面只做展示与交互；解析、格式、下载、取消、任务状态全部经宿主调用 Python 统一核心 REST（`127.0.0.1` 回环），不复制业务逻辑。
+
+## 目录
+
+```text
+desktop/
+  Cargo.toml                         workspace（model / host / ui / src-tauri）
+  crates/model/                      共享类型、输入校验、VirtualWindow、QueueCache、分页模型
+  crates/host/                       受限回环核心客户端、QueueStore、100ms 轮询合批、错误脱敏
+  crates/host/tests/loopback_core.rs 真实 Python 核心 REST + 合成媒体 fixture 端到端测试
+  ui/                                Rust/WASM 页面（ui/src/lib.rs）+ 静态 HTML/CSS/boot.js
+  src-tauri/                         Tauri 2 壳、5 个类型化命令、最小 capability 与 CSP
+  src-tauri/src/bin/webview-headless.rs
+                                     隐藏窗口原生 WKWebView 测试宿主（不 show/focus；仅测试宿主多 seed 命令，并包装 shared cancel_job_impl 记录 IPC 时刻）
+  scripts/rust-env.sh                项目隔离工具链环境
+  scripts/build-ui.sh                编译 wasm32 + wasm-bindgen，产出 ui/dist
+  scripts/headless-smoke.mjs         无头 Chrome + mock `__TAURI_INTERNALS__.invoke` 冒烟与 10k 虚拟列表验证
+  scripts/webview-headless-verify.mjs
+                                     真实 Python 核心 + 合成媒体 fixture + 隐藏 WKWebView 端到端与短程性能采样
+  .toolchain/                        项目隔离的 rustup/cargo、wasm-bindgen、rustfmt（gitignored）
+```
+
+## 桥接与最小权限
+
+- 生产宿主命令（唯一给页面的接口，Tauri IPC，**仅 5 个**）：
+  - `core_health() -> HealthSummary`
+  - `resolve_link(url) -> Metadata`（调用核心 `POST /v1/resolve`，返回含 `formats` 的 metadata）
+  - `submit_download(url, format?) -> Task`（`POST /v1/downloads`）
+  - `cancel_job(job_id) -> Task`（`POST /v1/jobs/{id}/cancel`）
+  - `queue_page(offset, limit) -> JobPage`（宿主视图缓存分页，`1..=200`，100ms 轮询核心 `GET /v1/jobs/{id}` 合批）
+  - 仅测试宿主 `webview-headless.rs` 额外注册 `headless_seed_queue`（给 10k 队列性能测试写入合成任务），并用同名测试包装命令调用与生产完全相同的 `commands::cancel_job_impl` 以记录 IPC 时刻；生产 `litchi-desktop` 不注册 seed 命令且直接注册 `cancel_job`。
+- 核心 URL 网络入口默认禁用：桌面是受信本机合法流程，需由人工启动核心时显式加 `--allow-network`（见下方手动运行），否则 `resolve_link` / `submit_download` 会收到 `network_disabled`；采集与 AIHOT 边界不受影响。
+- 核心地址与令牌只来自宿主进程环境：`LITCHI_DESKTOP_CORE_URL`（默认 `http://127.0.0.1:8765`，仅允许 `http://127.0.0.1:<显式端口>`，拒绝路径/查询/凭据/非回环）与 `LITCHI_REST_TOKEN`（≥32 非空白字符）；令牌不进页面、不进日志、不进错误消息、不进队列，`Debug` 脱敏。
+- 不安装/不启用 Tauri shell、fs、http、opener 等插件；capability 仅 `core:default` 且只绑定 `main` 窗口；`withGlobalTauri=false`，页面通过 `__TAURI_INTERNALS__.invoke` 调用上述固定命令；CSP 禁止远端资源（`default-src 'self'`，仅额外允许 `wasm-unsafe-eval`、样式内联属性、Tauri IPC）。
+- 宿主核心客户端只访问固定回环 origin，禁用重定向（`redirects(0)`）；不接受任意命令、任意文件路径、任意本机目标或远端 UI；下载输出目录仍由核心服务启动参数固定。
+- 取消仅针对非终态任务，终态重复取消幂等；输入在页面与宿主两侧按核心相同规则校验（URL ≤2048 且仅 http/https 无凭据/控制字符、format 白名单、job ID `[A-Za-z0-9_-]{1,64}`）。
+- 窗口配置 `visible:false`、`focus:false`；生产 `run()` 在 setup 中调用 `show()`/`set_focus()` 正常显示窗口（**该可见窗口行为未在本轮验证**，避免弹窗）；隐藏测试宿主从不调用 show/focus，并在事件循环前设置 macOS `ActivationPolicy::Accessory`，无 Dock 图标/焦点抢占。
+
+## 已实现界面行为
+
+- 链接解析：空输入 / 非法协议 / 核心错误均显示明确错误态；成功显示标题、平台、extractor、作者、时长与格式下拉框。
+- 格式选择：默认「默认最佳（video+audio → mp4）」+ metadata 中每个唯一 `formatId`，标签含分辨率/扩展名/编码/大小；所选格式随 `submit_download` 传给核心。
+- 下载进度与队列：任务加入后显示队列计数、状态徽章（排队中/下载中/已完成/失败/已取消）、进度条与百分比；宿主 100ms 轮询活动作业，页面活动时 120ms / 空闲时 400ms 分页刷新；若滚动/轮询期间有抓取在途，`queue_fetch_pending` 会在完成后立即补取最新可见页。
+- 取消：活动行显示「取消」按钮；点击后调用 `cancel_job`，显示「取消中…」，终态后更新为「已取消」；错误显示在队列错误条。
+- 空态 / 错误态：解析区空态与队列空态；解析错误、下载提交错误、队列刷新错误、核心未配置/不可用与任务失败原因均有独立可见状态。真实核心把解析 404 映射为 `download_failed`，页面标签中性显示为「解析/下载失败（download_failed）」（不改核心行为）。
+- 长队列：宿主分页（每页 100，最大 200）；页面 `QueueCache` 最多缓存 16 页；`VirtualWindow` 按 64px 行高、420px 视口、4 行 overscan 只渲染可见行；滚动只请求可见页，不整表渲染。
+
+## 构建与验证（无头，可复现）
+
+项目隔离工具链安装（不改全局、不用 sudo；`.toolchain/` 已忽略）：
+
+```bash
+cd desktop
+mkdir -p .toolchain/downloads .toolchain/rustup .toolchain/cargo
+cd .toolchain/downloads
+curl -fsSL -O https://static.rust-lang.org/rustup/dist/aarch64-apple-darwin/rustup-init
+curl -fsSL -O https://static.rust-lang.org/rustup/dist/aarch64-apple-darwin/rustup-init.sha256
+shasum -a 256 -c rustup-init.sha256 && chmod +x rustup-init
+RUSTUP_HOME=../rustup CARGO_HOME=../cargo ./rustup-init -y --no-modify-path --profile minimal --default-toolchain stable --target wasm32-unknown-unknown
+# wasm-bindgen CLI 与 Cargo.lock 中 wasm-bindgen 版本一致（0.2.131，官方 GitHub Release）
+curl -fsSL -O https://github.com/rustwasm/wasm-bindgen/releases/download/0.2.131/wasm-bindgen-0.2.131-aarch64-apple-darwin.tar.gz
+tar -xzf wasm-bindgen-0.2.131-aarch64-apple-darwin.tar.gz
+cp wasm-bindgen-0.2.131-aarch64-apple-darwin/wasm-bindgen ../cargo/bin/wasm-bindgen
+# rustfmt 组件（隔离工具链内）
+RUSTUP_HOME=../rustup CARGO_HOME=../cargo ../cargo/bin/rustup component add rustfmt
+```
+
+构建与回归（在 `desktop/` 下执行）：
+
+```bash
+source scripts/rust-env.sh
+cargo fmt --all -- --check
+cargo test -p litchi-desktop-model -p litchi-desktop-host
+PATH="$HOME/.local/bin:$PATH" cargo test -p litchi-desktop-host --test loopback_core -- --nocapture
+cargo test -p litchi-desktop-model --release perf_ -- --nocapture
+./scripts/build-ui.sh
+cargo build -p litchi-desktop-shell              # 含 litchi-desktop 与 webview-headless
+cargo build --release --bin litchi-desktop       # release 可执行文件（无 bundle/签名）
+node scripts/headless-smoke.mjs                  # 无头 Chrome + mock IPC（辅助回归，不替代原生 WebView）
+node scripts/webview-headless-verify.mjs         # 隐藏原生 WKWebView + 真实核心 + 合成媒体 + 短程采样
+LITCHI_WEBVIEW_FULL_RUNS=10 node scripts/webview-headless-verify.mjs  # 取消/下载等重复采样（样本数由脚本输出）
+```
+
+### 基础验证证据（2026-12-28，Apple Silicon macOS，rustc/cargo 1.101.0）
+
+| 检查 | 结果 |
+|---|---|
+| 工具链 | 从 `static.rust-lang.org` 下载官方 `rustup-init` 并经 SHA-256 校验；安装到 `desktop/.toolchain/`（rustc/cargo 1.101.0，target `aarch64-apple-darwin` + `wasm32-unknown-unknown`，rustfmt 1.12.0，无全局修改） |
+| model/host 单测与集成 | model `5` + host 单测 `2` + 真实核心 `loopback_core` `1` 通过（真实 `python -m litchi_download serve --enable --allow-network --port 0` + ffmpeg 合成 `clip.mp4` 回环 fixture：错误令牌 `unauthorized`、解析、格式选择、下载 manifest 文件字节一致、慢源进度/取消/幂等/`not_found`、分页） |
+| 格式 | `cargo fmt --all -- --check` 通过 |
+| WASM 构建 | `ui/dist/app_bg.wasm` 283 KB、`app.js` 33 KB 及静态 HTML/CSS/boot.js |
+| Tauri 壳构建 | debug 二进制 `desktop/target/debug/litchi-desktop`（31 MB）、测试宿主 `webview-headless`（32 MB）；release `desktop/target/release/litchi-desktop`（6.0 MB，arm64 Mach-O）；均未打开可见窗口 |
+| 无头 Chrome 冒烟 | 真实 `ui/dist` + 严格 CSP + mock `__TAURI_INTERNALS__.invoke`：空态/错误态、解析/格式、提交/进度/取消/终态、10k 队列（顶部 11 行、滚动 15 行、约 11ms）通过 |
+| 10k 队列模型基准（release） | `virtual_window` p50 0ns / p95 42ns / p99 42ns（20,000 次采样）；10k 任务 JSON 序列化 4.26ms / 反序列化 5.12ms（3,107,781 字节）；100 页填充 3.51ms |
+
+### 隐藏原生 WKWebView 真实验证（2026-12-28）
+
+方法：`src-tauri/src/bin/webview-headless.rs` 使用与生产相同的 Tauri 2 context/capability/CSP/5 个生产命令（仅测试宿主多 1 个 seed 命令并用同名包装调用 shared `cancel_job_impl` 记录 IPC 时刻），窗口 `visible:false`、`focus:false`，事件循环前设置 `ActivationPolicy::Accessory`，**从未调用 show/focus**；`scripts/webview-headless-verify.mjs` 启动真实 Python 核心 REST（随机令牌、端口 0）与 ffmpeg 合成 `clip.mp4`/`slow.mp4` 本机回环 fixture，通过 `WebviewWindow::eval_with_callback` 驱动真实打包的 Rust/WASM 页面，真实 WKWebView → 真实 Tauri IPC → Rust 宿主 → 真实 Python 核心。最终运行 `startup` 3 次 + `full` 10 次（`LITCHI_WEBVIEW_FULL_RUNS=10`），全部 `ok:true`。
+
+真实路径覆盖（3/3 轮通过）：
+
+- 页面加载：`href=tauri://localhost/`、`readyState=complete`、`hasTauri=true`；WASM 页面经真实 IPC 调 `core_health` 后显示「核心已连接 · v0.5.0」。
+- 错误路径：空输入 → `链接无效（invalid_url）`；`ftp://` → `invalid_url`；真实核心解析 404 → 页面显示「解析/下载失败（download_failed）：…HTTP Error 404…」且 meta 卡片保持隐藏。
+- 解析/格式：真实解析 `clip.mp4` 得标题 `clip`、格式下拉 `[""(默认), "mp4"]`；选择 `mp4` 提交。
+- 下载：真实核心 + yt-dlp + ffmpeg 合成媒体成功，行状态「已完成」、显示「已保存 1 个文件 · …/downloads/<jobId>」，无取消按钮。
+- 进度/取消：真实解析并下载 `slow.mp4`，观察到多个进度刷新；点击取消后行终态「已取消」、取消按钮消失、已有成功行仍为「已完成」。
+- 10k 队列：测试 seed 10k 后队列 `10002`；顶部仅 11 个 `.queue-row`、spacer `640128px`；5 个滚动目标均仅 15 行且首尾索引正确（如 4996–5010）、0 占位。
+
+短程性能采样（item 164 修复后：10 次 `full` + 3 次 `startup`，本机隐藏 WKWebView；原始样本见脚本输出）：
+
+| 指标 | 采样结果（n / min / p50 / p95 / max） | 说明 |
+|---|---|---|
+| 启动到健康可交互（startup-only，3 次） | 481.8 / 491.5 / 527.7 / 527.7 ms；进程 wall 505–547 ms | 冷启动有波动（多轮样本约 0.49–1.78s），受 WebKit 冷启动影响 |
+| 启动到健康可交互（full 轮内，10 次） | 434.3 / 462.1 / 777.0 / 777.0 ms | 同进程内测量 |
+| 下载完成（合成 clip，10 次） | 159 / 196 / 306 / 306 ms | 点击下载到 DOM「已完成」，含真实核心下载 |
+| 页面 IPC `core_health` 往返（200 次） | 2 / 3 / 5 / 13 ms | 真实 WKWebView invoke → Tauri → Python 核心 HTTP → 返回 |
+| 进度刷新 DOM 间隔（slow，30 个间隔） | 124 / 128 / 345 / 350 ms | MutationObserver 记录百分比变化时刻；受核心进度回调/宿主 100ms 轮询/页面 120ms 刷新影响 |
+| 取消点击→DOM「已取消」（10 次） | **101 / 119 / 247 / 247 ms** | **≤300ms 目标达成**（隐藏短程；样本 [119,125,123,126,118,116,109,247,102,101]；不代表前台/停滞服务器） |
+| 分页加载（5 目标×10 轮，50 次） | 7 / 9 / 14 / 15 ms | scroll 到可见页加载完成（MutationObserver） |
+| 已加载页同步滚动处理+DOM 重建（100 次） | 0 / 1 / 1 / 2 ms | 仅同步 JS 处理器与虚拟列表重建耗时，**不是**帧时间 |
+| 真实 rAF 帧时间 | **未测**：10 轮 rAF 回调均为 0 帧 | 隐藏/未显示 WKWebView 被 WebKit 挂起 rAF；无法无头测帧时间，不用 Chrome 或其它值替代 |
+| 主进程 RSS（`ps rss`，10 次） | ready 98304–105904 KB；10k 后 112320–127440 KB；结束 99776–126960 KB | **仅 Tauri 应用主进程**，不含 macOS WebKit WebContent XPC 进程内存；差值受回收/分配波动影响 |
+| 隐藏视图 `setTimeout(0)` 探针（20 次） | 0–2 ms | 改用 MutationObserver 后测量期间定时器未明显钳制；仍不能代表前台渲染 |
+| 其它隐藏平台事实 | `paging_raf` 0 帧；隐藏视图无 Dock/焦点 | 真实前台可见窗口的合成、输入法、无障碍、真实帧率未测 |
+
+### item 164 取消响应优化（2026-12-28 续）
+
+- **修复前基线拆分**（隐藏原生 WKWebView，`slow.mp4`，3 轮）：点击→`cancel_job` IPC 返回仅 **1.2–1.4ms** 且结果仍是 `running`（请求已接受、**不是终态**）；点击→**核心真实 `canceled` 终态 690–701ms**；核心终态→宿主缓存更新 48–84ms；宿主缓存→DOM「已取消」71–105ms；点击→DOM **845–852ms**。
+- **根因**：核心协作取消只在 yt-dlp `progress_hook` 检查取消标志；yt-dlp HTTP 下载器默认 `buffersize=1024` 且启用 `best_block_size` 自适应放大读缓冲（突发/受限流下可涨到很大），进度回调要等下一个大块填满，核心取消终态因此延迟约 0.7s。桌面侧轮询只占 ~0.12–0.19s，不是主因。
+- **最小修复**：`core/src/litchi_download/downloader.py` 的 yt-dlp 选项固定 `"buffersize": 8192`、`"noresizebuffer": True`（小固定读块提高协作取消检查频率；不改取消语义、不把请求已接受当终态）。
+- **修复后 10 轮结果**：点击→DOM **101–247ms**（p50 119 / p95 247）；`cancel_job` IPC 返回 0.59–1.38ms 且 10/10 仍为 `running`；核心真实终态 17.2–72.6ms（p50 43.5 / p95 72.6）；核心终态→宿主缓存 0.0–102.7ms（p50 22.3）；宿主缓存→DOM 42.8–92.8ms（p50 58.1）；最慢样本 247ms = 核心 51.5 + 宿主缓存 102.7 + DOM 92.8ms 尾部叠加，仍 ≤300ms。每轮 DOM 均未早于核心终态出现「已取消」；重复取消（终态再调 `cancel_job`）10/10 返回 `canceled`；解析/格式/真实下载/404 失败路径 10/10 通过。
+- **剩余边界**：若服务端完全停止发送数据，协作取消仍要等下一次读返回或 `socket_timeout`（15s）触发，该停顿场景未测、不保证 ≤300ms；隐藏短程样本不代表前台可见窗口/长时稳定性，也未验证 ≥100KB/s 以外网络条件与吞吐影响。
+
+### 打包配置与产物检查（未签名/未发布）
+
+- `src-tauri/tauri.conf.json`：`bundle.active=false`、`targets="all"`、`icon=[]`；`productName=litchi-download`、`version=0.5.0`、`identifier=com.brath.litchidownload`、`frontendDist=../ui/dist`（存在）、CSP 严格本地。
+- 图标：仅有运行时 `src-tauri/icons/icon.png`（460B，本地生成 128×128）；**无** `.icns`/`.ico`/多尺寸图标，`bundle.icon` 为空，打包前需补齐。
+- 产物：`desktop/target/release/litchi-desktop`（6.0 MB）为可执行文件；`find target` 无 `.app` / `.dmg` / `.pkg` / `.msi` / `.deb` 安装包；Tauri bundle 未启用。
+- 签名/公证/更新：无 `signingIdentity` / `notarize` / entitlements / 证书 / 更新配置；本轮未做签名、公证、打包发布或 Release。
+- 依赖边界：`src-tauri/Cargo.toml` 无 `tauri-plugin-*`（shell/fs/http/opener 等）；capability 仅 `core:default` + `main`；无远端 URL。
+
+## 未验证 / 限制
+
+- **可见/前台窗口未验证**：本轮只运行隐藏原生 WKWebView（无窗口显示）；生产 `run()` 中 setup 的 `window.show()/set_focus()` 未真实目视验证，前台渲染、输入法、无障碍、真实 rAF 帧时间、Dock/菜单行为未测。
+- **隐藏视图平台限制**：隐藏 WKWebView 的 `requestAnimationFrame` 被挂起（10 轮 0 帧），因此**真实帧时间未测**；隐藏窗口的定时器/渲染可能与前台不同；取消 101–247ms 与进度刷新 124–350ms 是隐藏短程结果，需前台复测。
+- **长时运行边界未测**：4 小时/50,000 次事件内存增长、空闲 5 分钟内存/CPU（≤2%）、长时间隐藏后 WebKit 挂起/恢复、多任务长时间稳定性、真实 10k 队列加载内存增量验收（≤50MB）均未测。
+- **RSS 范围**：只采样主进程 RSS，不含 WebKit WebContent XPC 内存；总内存占用未测。
+- **真实第三方平台**：只使用合成 `clip.mp4` / `slow.mp4` 本机回环 fixture；未运行第三方 extractor / 下载第三方媒体、未连接账号或 Cookie。
+- **打包/平台**：未生成 `.app`/`.dmg`/安装包、未签名/公证、图标不完整；CI 已新增 Linux 桌面 job（`cargo fmt --check`、model/host 单测与 loopback_core 集成、WASM 构建、生产壳与隐藏测试宿主编译检查 `--all-targets`），但尚未在 GitHub Actions 首跑验证，macOS 隐藏 WKWebView 与打包未纳入 CI；Windows/Linux 运行未验证。
+- **取消剩余边界**：自有合成慢源（每 100ms 8KB）10 轮 101–247ms 已 ≤300ms；但服务端完全停滞无新数据时协作取消依赖下一次读/socket_timeout（15s），该场景未测；前台可见窗口下的取消反馈与长时稳定性仍待验证。
+
+## 手动运行（需先启动核心，注意会打开应用窗口）
+
+`tauri.conf.json` 中窗口初始隐藏，生产 `run()` 在 setup 中调用 `show()`/`set_focus()` 显示；隐藏测试宿主不调用 show。
+
+```bash
+cd core
+PYTHONPATH=src LITCHI_REST_TOKEN='<至少32字符的随机令牌>' \
+  .venv/bin/python -m litchi_download serve --enable --allow-network --port 8765 --output-dir "$PWD/../downloads"
+# 另开终端
+cd desktop
+LITCHI_REST_TOKEN='<同一令牌>' \
+  ./target/release/litchi-desktop
+```
+
+未设置 `LITCHI_REST_TOKEN` 时应用仍可启动，页面会显示「核心未配置」错误态，不会发起网络请求。

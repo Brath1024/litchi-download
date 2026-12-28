@@ -1,0 +1,147 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: capture/go.mod
+          cache: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Ensure ffmpeg/ffprobe for synthetic fixtures
+        run: |
+          set -euo pipefail
+          command -v ffmpeg >/dev/null && command -v ffprobe >/dev/null || {
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          }
+
+      - name: Go format, vet, test and build
+        working-directory: capture
+        run: |
+          set -euo pipefail
+          test -z "$(gofmt -l .)"
+          go vet ./...
+          go test -count=1 ./...
+          go build -o bin/litchi-capture ./cmd/litchi-capture
+
+      - name: Install pinned Python tooling
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check 'yt-dlp==2026.12.12' 'ruff==0.17.8'
+
+      - name: Python lint and format check
+        run: |
+          set -euo pipefail
+          ruff check core/src core/tests core/plugins
+          ruff format --check core/src core/tests core/plugins
+
+      - name: Validate JSON contracts and data
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          files = sorted(Path("contracts").glob("*.json")) + sorted(Path("core/src/litchi_download/data").glob("*.json"))
+          for path in files:
+              json.loads(path.read_text(encoding="utf-8"))
+          print(f"validated {len(files)} JSON files")
+          PY
+
+      - name: Python regression tests (loopback fixtures only)
+        working-directory: core
+        env:
+          PYTHONPATH: src
+          LITCHI_CAPTURE_BIN: ${{ github.workspace }}/capture/bin/litchi-capture
+        run: |
+          set -euo pipefail
+          python -m litchi_download version
+          python -m unittest discover -s tests -v
+
+  desktop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Linux Tauri build dependencies and ffmpeg
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential libssl-dev libwebkit2gtk-4.1-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf ffmpeg
+
+      - name: Install pinned Python dependency
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check 'yt-dlp==2026.12.12'
+
+      - name: Install Rust toolchain
+        run: |
+          set -euo pipefail
+          rustup toolchain install stable --profile minimal \
+            --component rustfmt --target wasm32-unknown-unknown
+          rustup default stable
+          rustc --version
+          cargo --version
+
+      - name: Desktop format check
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          cargo fmt --all -- --check
+
+      - name: Resolve Python interpreter path for host test
+        run: echo "LITCHI_CORE_PYTHON=$(command -v python)" >> "$GITHUB_ENV"
+
+      - name: Desktop model/host tests and loopback core integration
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          cargo test -p litchi-desktop-model -p litchi-desktop-host
+
+      - name: Desktop WASM page build check
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          cargo build -p litchi-desktop-ui --target wasm32-unknown-unknown --release
+
+      - name: Desktop shell compile check (production + hidden test host)
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          mkdir -p ui/dist
+          printf '<!doctype html><title>ci-placeholder</title>\n' > ui/dist/index.html
+          cargo check -p litchi-desktop-shell --all-targets
