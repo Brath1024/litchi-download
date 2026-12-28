@@ -39,7 +39,7 @@ class CliTest(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(main(["version"]), 0)
-        self.assertEqual(out.getvalue().strip(), "0.5.2")
+        self.assertEqual(out.getvalue().strip(), "0.5.3")
 
     def test_capabilities_p5(self):
         out = io.StringIO()

@@ -87,6 +87,8 @@ const MOCK_BRIDGE = String.raw`
     revision: 0,
     failQueue: false,
     failResolve: false,
+    resolveError: null,
+    pickCookieFile: "/tmp/cookies.txt",
     nextId: 1,
     calls: [],
   };
@@ -184,14 +186,20 @@ const MOCK_BRIDGE = String.raw`
     invoke: async (cmd, args = {}) => {
         state.calls.push({ cmd, args: clone(args) });
         if (cmd === "core_health") {
-          return { status: "ok", name: "litchi-download", version: "0.5.2", stage: "P5-aihot-push" };
+          return { status: "ok", name: "litchi-download", version: "0.5.3", stage: "P5-aihot-push" };
         }
         if (cmd === "resolve_link") {
           await new Promise((r) => setTimeout(r, 5));
+          if (state.resolveError) {
+            throw state.resolveError;
+          }
           if (state.failResolve || String(args.url).includes("fail")) {
             throw { code: "resolve_failed", message: "fixture resolve failure" };
           }
           return mock.resolveFixture(args.url);
+        }
+        if (cmd === "pick_cookie_file") {
+          return state.pickCookieFile;
         }
         if (cmd === "submit_download") {
           const job = makeTask(state.nextId, "queued", 0, {
@@ -369,7 +377,7 @@ async function main() {
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/index.html` });
     await waitFor(`document.readyState === "complete" && !!window.__TAURI_INTERNALS__`, "page load");
     await waitFor(
-      `document.getElementById("core-pill").textContent.includes("核心已连接 · v0.5.2")`,
+      `document.getElementById("core-pill").textContent.includes("核心已连接 · v0.5.3")`,
       "health pill"
     );
     results.initial = await evaluate(`({
@@ -378,12 +386,22 @@ async function main() {
       queueEmptyVisible: !document.getElementById("queue-empty").hidden,
       queueScrollHidden: document.getElementById("queue-scroll").hidden,
       resolveEmptyVisible: !document.getElementById("resolve-empty").hidden,
-      metaHidden: document.getElementById("meta-card").hidden
+      metaHidden: document.getElementById("meta-card").hidden,
+      cookieDefault: document.getElementById("cookie-browser-select").value,
+      cookieOptions: Array.from(document.getElementById("cookie-browser-select").options).map(o => o.value),
+      cookieFileLabel: document.getElementById("cookie-file-label").textContent,
+      cookieClearHidden: document.getElementById("cookie-file-clear-btn").hidden
     })`);
     assert(results.initial.queueEmptyVisible, "queue empty state not visible");
     assert(results.initial.queueScrollHidden, "queue scroll should be hidden when empty");
     assert(results.initial.resolveEmptyVisible, "resolve empty state not visible");
     assert(results.initial.metaHidden, "meta card should start hidden");
+    assert(results.initial.cookieDefault === "", "cookie source must default to anonymous");
+    for (const browser of ["chrome", "safari", "edge", "firefox"]) {
+      assert(results.initial.cookieOptions.includes(browser), `missing cookie browser option: ${browser}`);
+    }
+    assert(results.initial.cookieFileLabel === "未选择文件", "cookie file label should start empty");
+    assert(results.initial.cookieClearHidden, "cookie clear button should start hidden");
 
     // Empty input error state.
     await evaluate(`(() => {
@@ -422,6 +440,96 @@ async function main() {
     );
     assert(await evaluate(`document.getElementById("meta-card").hidden`), "meta card must stay hidden on resolve error");
 
+    // Cookie-required error maps to actionable Chinese prompt, not generic download_failed.
+    await evaluate(`window.__mock.state.resolveError = {
+      code: "cookies_required",
+      message: "该链接需要本机浏览器的新鲜 Cookie 才能解析或下载。请在「Cookie 来源」中显式选择本机浏览器或 cookie 文件后重试。"
+    }; true`);
+    await evaluate(`(() => {
+      document.getElementById("url-input").value = "http://127.0.0.1:8000/clip.mp4?cookie-required";
+      document.getElementById("resolve-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await waitFor(
+      `!document.getElementById("resolve-error").hidden && document.getElementById("resolve-error").textContent.includes("需要本机浏览器 Cookie（cookies_required）")`,
+      "cookie required error"
+    );
+    results.cookieError = await evaluate(`document.getElementById("resolve-error").textContent`);
+    assert(results.cookieError.includes("显式选择"), "cookie required error must include actionable guidance");
+    assert(await evaluate(`document.getElementById("meta-card").hidden`), "meta card must stay hidden on cookie error");
+    await evaluate(`window.__mock.state.resolveError = null; true`);
+
+    // Explicit browser source is only forwarded on user resolve requests.
+    const callsBeforeBrowser = await evaluate(`window.__mock.state.calls.filter(c => c.cmd === "resolve_link").length`);
+    await evaluate(`(() => {
+      const browser = document.getElementById("cookie-browser-select");
+      browser.value = "chrome";
+      browser.dispatchEvent(new Event("change", { bubbles: true }));
+      document.getElementById("url-input").value = "http://127.0.0.1:8000/clip.mp4?browser-source";
+      document.getElementById("resolve-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await waitFor(`!document.getElementById("meta-card").hidden`, "browser cookie resolve");
+    const browserCall = await evaluate(`window.__mock.state.calls.filter(c => c.cmd === "resolve_link")[${callsBeforeBrowser}]?.args || null`);
+    assert(browserCall && browserCall.cookiesFromBrowser === "chrome", "browser cookie source not forwarded");
+    assert(!("cookiesFile" in browserCall), "unexpected cookie file arg");
+    const anonymousCalls = await evaluate(`window.__mock.state.calls.filter(c => c.cmd === "resolve_link").slice(0, ${callsBeforeBrowser})`);
+    assert(
+      anonymousCalls.every((call) => !("cookiesFromBrowser" in call.args) && !("cookiesFile" in call.args)),
+      "anonymous calls leaked cookie args before selection"
+    );
+    await evaluate(`(() => {
+      const browser = document.getElementById("cookie-browser-select");
+      browser.value = "";
+      browser.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    })()`);
+
+    // User-selected cookie file is shown by basename only and never printed in full.
+    await evaluate(`document.getElementById("cookie-file-btn").click(); true`);
+    await waitFor(
+      `document.getElementById("cookie-file-label").textContent.includes("已选文件：cookies.txt") && !document.getElementById("cookie-file-clear-btn").hidden`,
+      "cookie file picker label"
+    );
+    results.cookieFileLabel = await evaluate(`document.getElementById("cookie-file-label").textContent`);
+    const callsBeforeFile = await evaluate(`window.__mock.state.calls.filter(c => c.cmd === "resolve_link").length`);
+    await evaluate(`(() => {
+      document.getElementById("url-input").value = "http://127.0.0.1:8000/clip.mp4?file-source";
+      document.getElementById("resolve-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await waitFor(`!document.getElementById("meta-card").hidden`, "file cookie resolve");
+    const fileCall = await evaluate(`window.__mock.state.calls.filter(c => c.cmd === "resolve_link")[${callsBeforeFile}]?.args || null`);
+    assert(fileCall && fileCall.cookiesFile === "/tmp/cookies.txt", "cookie file source not forwarded");
+    assert(!("cookiesFromBrowser" in fileCall), "unexpected browser arg");
+    assert(!(await evaluate(`document.body.innerText.includes("/tmp/cookies.txt")`)), "full cookie path must not be rendered");
+    await evaluate(`document.getElementById("cookie-file-clear-btn").click(); true`);
+    await waitFor(
+      `document.getElementById("cookie-file-label").textContent === "未选择文件" && document.getElementById("cookie-file-clear-btn").hidden`,
+      "cookie file clear"
+    );
+    await evaluate(`document.getElementById("cookie-file-btn").click(); true`);
+    await waitFor(
+      `document.getElementById("cookie-file-label").textContent.includes("已选文件：cookies.txt")`,
+      "cookie file re-picked"
+    );
+    await evaluate(`(() => {
+      const browser = document.getElementById("cookie-browser-select");
+      browser.value = "safari";
+      browser.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    })()`);
+    await waitFor(
+      `document.getElementById("cookie-file-label").textContent === "未选择文件" && document.getElementById("cookie-file-clear-btn").hidden`,
+      "browser selection clears cookie file"
+    );
+    await evaluate(`(() => {
+      const browser = document.getElementById("cookie-browser-select");
+      browser.value = "";
+      browser.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    })()`);
+
     // Successful resolve + format selection + submit.
     await evaluate(`(() => {
       document.getElementById("url-input").value = "http://127.0.0.1:8000/clip.mp4";
@@ -443,6 +551,9 @@ async function main() {
     await evaluate(`(() => {
       const select = document.getElementById("format-select");
       select.value = "140";
+      const browser = document.getElementById("cookie-browser-select");
+      browser.value = "chrome";
+      browser.dispatchEvent(new Event("change", { bubbles: true }));
       document.getElementById("download-btn").click();
       return true;
     })()`);
@@ -457,8 +568,16 @@ async function main() {
       return { args: call.args, badge: document.querySelector(".badge").textContent, statusText: document.getElementById("download-status").textContent };
     })()`);
     assert(results.submit.args.format === "140", "selected format was not forwarded");
+    assert(results.submit.args.cookiesFromBrowser === "chrome", "browser cookie source not forwarded on download");
+    assert(!("cookiesFile" in results.submit.args), "unexpected cookie file arg on download");
     assert(results.submit.badge === "排队中", "expected queued badge");
     assert(!results.submit.args.url.includes("fail"), "unexpected url");
+    await evaluate(`(() => {
+      const browser = document.getElementById("cookie-browser-select");
+      browser.value = "";
+      browser.dispatchEvent(new Event("change", { bubbles: true }));
+      return true;
+    })()`);
 
     // Progress refresh + cancel.
     await evaluate(`window.__mock.updateJob("job-00001", { status: "running", progress: 0.42 }); true`);

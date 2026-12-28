@@ -4,16 +4,17 @@
 
 **一个面向合法、获授权内容工作流的开源技术参考实现**：用 Python 统一核心封装 yt-dlp（外部依赖，不复制源码），通过 CLI、stdio MCP 与仅回环 REST + OpenAPI 薄适配器对外提供能力，配套 Tauri 2 壳 + Rust/WASM 桌面前端、仅面向**本机显式授权回环 HTTP 测试源**的 Go 采集服务，以及默认 dry-run 的 AIHOT 推送客户端。
 
-> **技术预览（0.5.1）**：`v0.5.0` 已发布为 GitHub prerelease（unsigned/unnotarized macOS arm64 `.pkg`：https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0 ，保留不覆盖）。当前 PR 分支 `Brath1024/macos-dmg-0.5.1`（待总监合并）按业主最新要求改为 **DMG** 并准备 `v0.5.1`：本机已验证明确标注 unsigned/unnotarized 的 `litchi-download-0.5.1-macos-arm64-unsigned-unnotarized.dmg`（37,330,306 bytes，SHA-256 `d26984f1070f445152502f91c17a49374eef72b34a76dc0059f93dad553bca01`；仅临时只读挂载解包 + 隐藏原生 WKWebView 验收，未发布，系统可能阻止运行，不提供绕过 Gatekeeper 指引；待 PR 合并后由唯一 `v0.5.1` tag 触发 prerelease；见 [`desktop/README.md`](desktop/README.md)）。真实第三方平台 extractor / 下载尚未实测；桌面仅完成无头构建/测试与隐藏窗口原生 WKWebView 真实 IPC 验证，**可见前台窗口、真实帧时间与长时稳定性未测**；平台覆盖与性能请以下方验证矩阵为准。
+> **技术预览（0.5.3，本地候选，未发布）**：在 0.5.2 图标 PR #4 基础上新增显式本机 Cookie 支持（抖音 Fresh cookies 可操作中文提示/显式浏览器或 cookie 文件/不自动读取/不保存打印）。本机已构建并验收 `litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg`（37,348,915 bytes，SHA-256 `6b0b4f2914eb7e7edde80aa30c4ac5cfa059e5e00bd82de2c993c69af113f1f8`；隐藏原生 WKWebView 验收通过，**未打 tag、未发布**，系统可能阻止运行，不提供绕过 Gatekeeper 指引）；本机 `/Applications/litchi-download.app` 已替换为 0.5.3 本地候选并保留 0.5.2 旧版备份；真实第三方平台 extractor / 下载尚未以账号登录态实测；桌面无头/隐藏验证通过，**可见前台窗口、真实帧时间与长时稳定性未测**。
 
 > ⚠️ 仅用于合法、获授权的内容与技术研究。请遵守目标平台服务条款、robots 协议与著作权法律；**不绕过 DRM、付费墙、验证码、风控或访问控制**；不内置账号、Cookie 或任何密钥。自动化验证只使用本机回环合成媒体与 fixtures，不下载第三方媒体。
 
 ## 为什么值得看 / 能力概览
 
 - **一套核心，薄适配器**：CLI、stdio MCP（11 个固定工具）、仅回环 REST + OpenAPI（11 条路由）调用同一套 Python 核心操作与共享 JSON 契约。
-- **默认收紧**：REST 默认关闭且只监听 `127.0.0.1`；MCP/REST 的 URL 解析、格式与下载入口默认禁用（`network_disabled`），需操作者显式 `--allow-network` 才为受信本机/桌面流程开启；MCP `push_to_aihot` 强制仅 dry-run。
+- **默认收紧**：REST 默认关闭且只监听 `127.0.0.1`；MCP/REST 的 URL 解析、格式与下载入口默认禁用（`network_disabled`），需操作者显式 `--allow-network` 才为受信本机/桌面流程开启；MCP `push_to_aihot` 强制仅 dry-run；MCP 不暴露任何 Cookie 参数。
+- **显式本机 Cookie（仅用户主动授权）**：桌面「Cookie 来源」可显式选择本机浏览器（Chrome/Safari/Edge/Firefox 等 yt-dlp 支持项）或由用户主动选择 cookie 文件，仅在用户点击解析/下载时于本机交给 yt-dlp；不自动读取默认浏览器，不读取/打印/保存/上传/写入 Cookie，不写入任务 payload/manifest/日志。CLI/API 使用显式 `--cookies-from-browser` / `--cookies-file` 或 `cookiesFromBrowser` / `cookiesFile` 字段；权限/Keychain 失败与 Fresh cookies 均返回可操作中文错误（如 `cookies_required` / `cookies_permission_denied`），不伪装成功。
 - **本机采集受控且有边界**：Go 采集服务默认禁用，只在用户显式 `--enable` + 显式回环 `http://` 上游 + 会话令牌时启动；数据面是固定上游受限反向代理并要求令牌与 Host/Origin 校验。**不安装 CA、不做 TLS 拦截/解密、不修改系统代理、不采集第三方流量**。
-- **桌面端同栈**：Tauri 2 壳 + 用 Rust 编译为 WASM 的页面（不用 TypeScript / React），仅通过 5 个类型化 IPC 命令调用固定回环核心。
+- **桌面端同栈**：Tauri 2 壳 + 用 Rust 编译为 WASM 的页面（不用 TypeScript / React），仅通过 6 个类型化 IPC 命令调用固定回环核心。
 - **如实标注边界**：不提供也不承诺“全平台覆盖”“原画 / 无损”“无水印 / 去水印”或任何受保护内容绕过。
 
 ## 快速开始
@@ -103,14 +104,14 @@ LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin
 
 - **CLI**：`PYTHONPATH=core/src core/.venv/bin/python -m litchi_download <command>`；命令与示例见 [`docs/agent-integration.md`](docs/agent-integration.md)。
 - **stdio MCP**：`python -m litchi_download mcp --output-dir <绝对路径>`；由 MCP 客户端显式拉起，不监听网络，固定 11 个工具且输入 schema 均为 `additionalProperties: false`；URL 网络工具默认禁用（仅显式 `--allow-network` 开启），`push_to_aihot` 仅 dry-run，`sniff_start` 无参数且只使用操作者配置的 `LITCHI_CAPTURE_UPSTREAM`。Claude Code / Codex / Cursor 配置见 [`docs/agent-integration.md`](docs/agent-integration.md)，Agent 技能说明见 [`skills/litchi-download/SKILL.md`](skills/litchi-download/SKILL.md)。
-- **仅回环 REST + OpenAPI**：默认关闭；需 `LITCHI_REST_TOKEN`（≥32 个非空白字符）+ `serve --enable --port <PORT> --output-dir <绝对路径>`；只绑定 `127.0.0.1`，校验 `Host` / `Origin`，全部路由 Bearer 鉴权；`/v1/resolve`、`/v1/formats`、`/v1/downloads` 默认 `403 network_disabled`，仅受信本机/桌面流程显式加 `--allow-network`。OpenAPI 3.1 契约见 [`contracts/openapi.json`](contracts/openapi.json) 与 `GET /openapi.json`。
+- **仅回环 REST + OpenAPI**：默认关闭；需 `LITCHI_REST_TOKEN`（≥32 个非空白字符）+ `serve --enable --port <PORT> --output-dir <绝对路径>`；只绑定 `127.0.0.1`，校验 `Host` / `Origin`，全部路由 Bearer 鉴权；`/v1/resolve`、`/v1/formats`、`/v1/downloads` 默认 `403 network_disabled`，仅受信本机/桌面流程显式加 `--allow-network`。可选显式 `cookiesFromBrowser` / `cookiesFile`（不默认、不自动探测、不进入 payload/manifest/日志）。OpenAPI 3.1 契约见 [`contracts/openapi.json`](contracts/openapi.json) 与 `GET /openapi.json`。
 - **AIHOT 推送**：`aihot push --dry-run --json < items.json` 默认只预览；`--send` 才实推，且目的地与令牌只来自本机环境变量 `LITCHI_AIHOT_BASE_URL` / `LITCHI_AIHOT_INGEST_TOKEN`；MCP `push_to_aihot` 强制 dry-run。详见 [`docs/aihot-push.md`](docs/aihot-push.md)。
 
 ### 桌面端（`desktop/`）
 
-- Tauri 2 壳 + Rust/WASM 页面，生产宿主仅暴露 5 个类型化命令：`core_health` / `resolve_link` / `submit_download` / `cancel_job` / `queue_page`；不启用 shell / fs / http / opener 插件，严格 CSP，`LITCHI_REST_TOKEN` 只在宿主进程内使用。
+- Tauri 2 壳 + Rust/WASM 页面，生产宿主仅暴露 6 个类型化命令：`core_health` / `resolve_link` / `submit_download` / `cancel_job` / `queue_page` / `pick_cookie_file`；不启用 shell / fs / http / opener 插件，严格 CSP，`LITCHI_REST_TOKEN` 只在宿主进程内使用。
 - 只调用固定回环核心（`LITCHI_DESKTOP_CORE_URL`，默认 `http://127.0.0.1:8765`，仅允许 `http://127.0.0.1:<端口>`）；人工启动核心时显式加 `--allow-network` 才可解析/下载 URL。
-- 已实现链接解析、格式选择、下载进度与队列取消、空态/错误态、宿主分页 + 虚拟列表；无头构建/测试与隐藏窗口原生 WKWebView 真实 IPC 验证通过（**不显示可见窗口**）。构建、隔离工具链、手动运行（会显示应用窗口）与未测项见 [`desktop/README.md`](desktop/README.md)。
+- 已实现链接解析、显式 Cookie 来源选择（本机浏览器或原生文件选择器，默认匿名）、格式选择、下载进度与队列取消、空态/错误态、宿主分页 + 虚拟列表；无头构建/测试与隐藏窗口原生 WKWebView 真实 IPC 验证通过（**不显示可见窗口**）。构建、隔离工具链、手动运行（会显示应用窗口）与未测项见 [`desktop/README.md`](desktop/README.md)。
 
 ## 已验证 / 未验证矩阵
 
@@ -125,7 +126,7 @@ LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin
 
 ## 安全限制
 
-- 不网关化：不安装 CA、不做 TLS 拦截/解密、不修改系统代理、不采集第三方流量；不内置账号/Cookie/密钥。
+- 不网关化：不安装 CA、不做 TLS 拦截/解密、不修改系统代理、不采集第三方流量；不内置账号/Cookie/密钥；不自动读取默认浏览器 Cookie，仅在用户显式选择本机浏览器或 cookie 文件并主动解析/下载时交给本机 yt-dlp，Cookie 内容不读取/打印/保存/上传/入 manifest/日志。
 - 仅回环：MCP 不监听网络；REST 默认关闭且只绑定 `127.0.0.1`；状态目录按用户隔离（`0700`/`0600`），拒绝符号链接、非本人目录与相对路径，原子写入；AIHOT 队列使用独占文件锁拒并发写。
 - 最小暴露面：下载输出根目录由服务启动参数/环境变量固定；接口不接受任意命令、任意文件路径或任意采集上游；日志不记录令牌、查询参数、请求头或请求体。
 - 边界提醒：显式开启 `--allow-network` 后，yt-dlp 仍可访问任意 `http`/`https` 目标，该开关面向受信本机/桌面流程而非沙箱；同账号已被入侵的本地进程不在令牌保护模型内。

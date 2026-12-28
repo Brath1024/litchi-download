@@ -13,7 +13,8 @@ English | [简体中文](README.md)
 - **One core, thin adapters**: CLI, stdio MCP (11 fixed tools), and loopback-only REST + OpenAPI (11 routes) call the same Python core operations and share one set of JSON contracts.
 - **Strict by default**: REST is off by default and binds `127.0.0.1` only; URL resolve, formats, and download entry points are disabled by default in MCP/REST (`network_disabled`) and require the operator to pass `--allow-network` explicitly for trusted local/desktop flows; MCP `push_to_aihot` is forced to dry-run only.
 - **Bounded local capture**: the Go capture service is disabled by default and starts only with explicit `--enable` + an explicit loopback `http://` upstream + a session token; its data plane is a fixed-upstream restricted reverse proxy that requires the session token and validates Host/Origin. **No CA installation, no TLS interception/decryption, no system proxy modification, and no third-party traffic capture.**
-- **Same-stack desktop**: a Tauri 2 shell + a page written in Rust and compiled to WASM (no TypeScript / React), calling only the fixed loopback core through five typed IPC commands.
+- **Same-stack desktop**: a Tauri 2 shell + a page written in Rust and compiled to WASM (no TypeScript / React), calling only the fixed loopback core through six typed IPC commands.
+- **Explicit local cookies only**: the desktop UI lets the user explicitly select a local browser (Chrome/Safari/Edge/Firefox and other yt-dlp-supported browsers) or actively pick a cookie file; it is passed locally to yt-dlp only when the user starts resolve/download. No default-browser auto-detection, and cookie contents are never read/printed/saved/uploaded/written to manifests, payloads, or logs. CLI/API use explicit `--cookies-from-browser` / `--cookies-file` or `cookiesFromBrowser` / `cookiesFile`; MCP exposes no cookie arguments. Permission/Keychain failures and fresh-cookie errors map to actionable Chinese errors (`cookies_required` / `cookies_permission_denied`).
 - **Honest boundaries**: this project does **not** offer or promise "full platform coverage", "original quality / lossless", "watermark-free / watermark removal", or any protected-content bypass.
 
 ## Quick Start
@@ -108,7 +109,7 @@ Data-flow rules: every entry point reuses the same core operations without dupli
 
 ### Desktop (`desktop/`)
 
-- Tauri 2 shell + Rust/WASM page; the production host exposes only five typed commands: `core_health` / `resolve_link` / `submit_download` / `cancel_job` / `queue_page`; no shell / fs / http / opener plugins, strict CSP, and `LITCHI_REST_TOKEN` stays in the host process.
+- Tauri 2 shell + Rust/WASM page; the production host exposes only six typed commands: `core_health` / `resolve_link` / `submit_download` / `cancel_job` / `queue_page` / `pick_cookie_file`; no shell / fs / http / opener plugins, strict CSP, and `LITCHI_REST_TOKEN` stays in the host process.
 - Calls only the fixed loopback core (`LITCHI_DESKTOP_CORE_URL`, default `http://127.0.0.1:8765`, only `http://127.0.0.1:<port>` allowed); the manually started core must explicitly add `--allow-network` before it can resolve/download URLs.
 - Implements link resolution, format selection, download progress with queue cancellation, empty/error states, and host pagination + virtual list; headless build/tests and hidden-window native WKWebView real-IPC verification pass (**no visible window is shown**). Build steps, isolated toolchain, manual run (which does show an app window), and untested items are in [`desktop/README.md`](desktop/README.md).
 
@@ -125,7 +126,7 @@ Data-flow rules: every entry point reuses the same core operations without dupli
 
 ## Security limitations
 
-- No interception: no CA installation, no TLS interception/decryption, no system proxy modification, no third-party traffic capture; no bundled accounts/Cookies/secrets.
+- No interception: no CA installation, no TLS interception/decryption, no system proxy modification, no third-party traffic capture; no bundled accounts/Cookies/secrets; no automatic default-browser cookie reading — only a user-selected local browser or cookie file is passed to local yt-dlp on an explicit resolve/download, and cookie contents are never read/printed/saved/uploaded/manifested/logged.
 - Loopback only: MCP has no listener; REST is off by default and binds `127.0.0.1` only; the state directory is per-user (`0700`/`0600`), rejects symlinks, non-owned directories, and relative paths, and uses atomic writes; the AIHOT queue holds an exclusive file lock to reject concurrent writers.
 - Minimal exposure: download output root is fixed by server startup parameters/env; APIs accept no arbitrary commands, file paths, or capture upstreams; logs record no tokens, query strings, request headers, or bodies.
 - Boundary reminder: once `--allow-network` is enabled explicitly, yt-dlp can still reach arbitrary `http`/`https` targets; this switch is for trusted local/desktop flows, not a sandbox; a compromised process under the same local account is outside the token protection model.

@@ -7,6 +7,10 @@ use std::fmt;
 pub const MAX_URL_LENGTH: usize = 2048;
 pub const MAX_FORMAT_LENGTH: usize = 120;
 pub const DEFAULT_FORMAT: &str = "bestvideo*+bestaudio/best";
+pub const SUPPORTED_COOKIE_BROWSERS: [&str; 9] = [
+    "chrome", "safari", "edge", "firefox", "chromium", "brave", "opera", "vivaldi", "whale",
+];
+pub const MAX_COOKIE_FILE_PATH: usize = 1024;
 pub const QUEUE_PAGE_SIZE: usize = 100;
 pub const MAX_QUEUE_PAGE: usize = 200;
 pub const QUEUE_ROW_HEIGHT: f64 = 64.0;
@@ -144,6 +148,43 @@ pub fn validate_format(selector: Option<&str>) -> Result<String, BridgeError> {
         ));
     }
     Ok(selector.to_string())
+}
+
+pub fn validate_cookie_source(
+    browser: Option<&str>,
+    file: Option<&str>,
+) -> Result<(Option<String>, Option<String>), BridgeError> {
+    let browser = browser
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_ascii_lowercase);
+    if let Some(value) = browser.as_deref() {
+        if !SUPPORTED_COOKIE_BROWSERS.contains(&value) {
+            return Err(BridgeError::new(
+                "invalid_cookie_source",
+                "不支持的本机浏览器选项；支持 chrome/safari/edge/firefox/chromium/brave/opera/vivaldi/whale。",
+            ));
+        }
+    }
+    let file = file
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(str::to_string);
+    if let Some(value) = file.as_deref() {
+        if value.len() > MAX_COOKIE_FILE_PATH || value.chars().any(|c| c.is_control()) {
+            return Err(BridgeError::new(
+                "invalid_cookie_source",
+                "所选 cookie 文件路径无效：不能包含控制字符且长度不能超过 1024。",
+            ));
+        }
+    }
+    if browser.is_some() && file.is_some() {
+        return Err(BridgeError::new(
+            "invalid_cookie_source",
+            "Cookie 来源只能选择一种：本机浏览器或 cookie 文件，不能同时指定。",
+        ));
+    }
+    Ok((browser, file))
 }
 
 pub fn validate_job_id(job_id: &str) -> Result<String, BridgeError> {
@@ -627,6 +668,39 @@ mod tests {
             assert!(validate_url(bad).is_err(), "expected reject: {bad:?}");
         }
         assert!(validate_url(&format!("http://a.com/{}", "x".repeat(MAX_URL_LENGTH))).is_err());
+    }
+
+    #[test]
+    fn validates_explicit_cookie_sources() {
+        assert_eq!(validate_cookie_source(None, None).unwrap(), (None, None));
+        for browser in SUPPORTED_COOKIE_BROWSERS {
+            assert_eq!(
+                validate_cookie_source(Some(browser), None).unwrap(),
+                (Some(browser.to_string()), None)
+            );
+        }
+        assert_eq!(
+            validate_cookie_source(Some(" Chrome "), None).unwrap(),
+            (Some("chrome".to_string()), None)
+        );
+        assert_eq!(
+            validate_cookie_source(None, Some("/tmp/cookies.txt")).unwrap(),
+            (None, Some("/tmp/cookies.txt".to_string()))
+        );
+        assert_eq!(
+            validate_cookie_source(Some(""), Some("  ")).unwrap(),
+            (None, None)
+        );
+        for bad_browser in ["firefox-private", "default", "chrome; rm -rf /"] {
+            let error = validate_cookie_source(Some(bad_browser), None).unwrap_err();
+            assert_eq!(error.code, "invalid_cookie_source");
+        }
+        for bad_file in ["/tmp/a\nb", &format!("/{}", "x".repeat(1025))] {
+            let error = validate_cookie_source(None, Some(bad_file)).unwrap_err();
+            assert_eq!(error.code, "invalid_cookie_source");
+        }
+        let both = validate_cookie_source(Some("chrome"), Some("/tmp/cookies.txt")).unwrap_err();
+        assert_eq!(both.code, "invalid_cookie_source");
     }
 
     #[test]

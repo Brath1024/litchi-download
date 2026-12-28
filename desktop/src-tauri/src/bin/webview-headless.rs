@@ -987,7 +987,7 @@ async fn run_verification(
             Ok(value)
                 if value["pill"]
                     .as_str()
-                    .map(|pill| pill.contains("核心已连接 · v0.5.2"))
+                    .map(|pill| pill.contains("核心已连接 · v0.5.3"))
                     .unwrap_or(false) =>
             {
                 ready = Some((started.elapsed().as_secs_f64() * 1000.0, rss_kb(), value));
@@ -1088,6 +1088,7 @@ fn main() {
             litchi_desktop_shell::commands::core_health,
             litchi_desktop_shell::commands::resolve_link,
             litchi_desktop_shell::commands::submit_download,
+            litchi_desktop_shell::commands::pick_cookie_file,
             cancel_job,
             litchi_desktop_shell::commands::queue_page,
             headless_seed_queue

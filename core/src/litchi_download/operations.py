@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import __version__, aihot
+from . import cookies as cookie_support
 from . import sniff as sniff_client
 from .downloader import download as download_sync
 from .platforms import platforms_payload
@@ -56,6 +57,8 @@ def sanitize_message(exc: Exception) -> str:
 def error_payload(exc: Exception) -> tuple[str, str]:
     if isinstance(exc, OperationError):
         return exc.code, str(exc)
+    if isinstance(exc, (cookie_support.CookieError, cookie_support.CookieSourceError)):
+        return exc.code, sanitize_message(exc)
     if isinstance(exc, sniff_client.SniffError):
         return "sniff_failed", sanitize_message(exc)
     if isinstance(exc, aihot.AihotError):
@@ -160,6 +163,13 @@ def capabilities() -> dict:
         },
         "dependencies": {"yt-dlp": ytdlp_version()},
         "normalizers": {"douyin_share": "available"},
+        "cookies": {
+            "source": "explicit-only",
+            "default": "none",
+            "browsers": list(cookie_support.SUPPORTED_BROWSERS),
+            "mcp": "unsupported",
+            "storage": "never-read-printed-saved-uploaded",
+        },
         "network": "public-api-only+loopback-test-source",
         "media_download": "available",
         "aihot_push": {
@@ -181,12 +191,30 @@ def health() -> dict:
     return {"status": "ok", **capabilities()}
 
 
-def resolve_url(url: str) -> dict:
-    return resolve(validate_url(url))
+def resolve_url(
+    url: str,
+    *,
+    cookies_from_browser: str | None = None,
+    cookies_file: str | None = None,
+) -> dict:
+    return resolve(
+        validate_url(url),
+        cookies_from_browser=cookies_from_browser,
+        cookies_file=cookies_file,
+    )
 
 
-def list_formats(url: str) -> dict:
-    metadata = resolve_url(url)
+def list_formats(
+    url: str,
+    *,
+    cookies_from_browser: str | None = None,
+    cookies_file: str | None = None,
+) -> dict:
+    metadata = resolve_url(
+        url,
+        cookies_from_browser=cookies_from_browser,
+        cookies_file=cookies_file,
+    )
     return {
         "schemaVersion": metadata["schemaVersion"],
         "platform": metadata["platform"],
@@ -254,11 +282,19 @@ class JobManager:
             job.update(changes)
             job["updatedAt"] = _now()
 
-    def submit_download(self, url: str, format_selector: str | None = None) -> dict:
+    def submit_download(
+        self,
+        url: str,
+        format_selector: str | None = None,
+        *,
+        cookies_from_browser: str | None = None,
+        cookies_file: str | None = None,
+    ) -> dict:
         if not self.allow_network:
             raise OperationError("network_disabled", NETWORK_DISABLED_MESSAGE)
         url = validate_url(url)
         selector = validate_format(format_selector)
+        cookie_support.normalize_cookie_source(cookies_from_browser, cookies_file)
         job_id = str(uuid.uuid4())
         now = _now()
         out_dir = self.output_root / job_id
@@ -280,7 +316,17 @@ class JobManager:
         with self._lock:
             self._jobs[job_id] = {"job": job, "cancel": cancel}
         thread = threading.Thread(
-            target=self._run, args=(job_id, out_dir, url, selector, cancel), daemon=True
+            target=self._run,
+            args=(
+                job_id,
+                out_dir,
+                url,
+                selector,
+                cancel,
+                cookies_from_browser,
+                cookies_file,
+            ),
+            daemon=True,
         )
         thread.start()
         return self.job_status(job_id)
@@ -292,6 +338,8 @@ class JobManager:
         url: str,
         selector: str,
         cancel: threading.Event,
+        cookies_from_browser: str | None = None,
+        cookies_file: str | None = None,
     ) -> None:
         if cancel.is_set():
             self._update(job_id, status="canceled")
@@ -316,7 +364,12 @@ class JobManager:
 
         try:
             manifest, _ = download_sync(
-                url, out_dir, format_selector=selector, progress_hook=progress_hook
+                url,
+                out_dir,
+                format_selector=selector,
+                progress_hook=progress_hook,
+                cookies_from_browser=cookies_from_browser,
+                cookies_file=cookies_file,
             )
         except _JobCanceled:
             self._update(job_id, status="canceled")
@@ -324,6 +377,18 @@ class JobManager:
         except Exception as exc:  # noqa: BLE001 - job boundary records sanitized error
             if cancel.is_set():
                 self._update(job_id, status="canceled")
+            elif isinstance(
+                exc,
+                (
+                    cookie_support.CookieError,
+                    cookie_support.CookieSourceError,
+                ),
+            ):
+                self._update(
+                    job_id,
+                    status="failed",
+                    error=f"{exc.code}: {sanitize_message(exc)}",
+                )
             else:
                 self._update(job_id, status="failed", error=sanitize_message(exc))
             return

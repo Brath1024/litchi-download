@@ -37,7 +37,8 @@ All adapters reuse the same core operations: `resolve_url`, `list_formats`, `dow
 - `url`：仅 `http`/`https`，不得包含用户名/密码或控制字符，最长 2048 字符。
 - `format`：仅 `[A-Za-z0-9_.+-/*[]=<>:,~ ]{1,120}`（yt-dlp 格式选择器，不接受任意命令）。
 - `jobId`：`[A-Za-z0-9_-]{1,64}`，不接受路径。
-- 下载输出根目录由服务启动参数/环境变量 `LITCHI_DOWNLOAD_OUTPUT_DIR` 决定，接口不接受任意文件路径；采集二进制路径不在接口参数中。
+- 下载输出根目录由服务启动参数/环境变量 `LITCHI_DOWNLOAD_OUTPUT_DIR` 决定，接口不接受任意输出/采集文件路径；Cookie 仅支持人类显式授权的本机来源：CLI `--cookies-from-browser` / `--cookies-file` 或 REST/Python API 的 `cookiesFromBrowser` / `cookiesFile`（互斥、不默认、不自动探测、只读、不进入日志/payload/manifest）。**MCP 不暴露任何 Cookie 参数/路径/默认读取**，Agent 不应尝试索取或传递本机凭据；遇到 `cookies_required` / `cookies_permission_denied` 应提示人类在桌面端显式选择本机浏览器或 cookie 文件并完成钥匙串授权。
+- 采集二进制路径不在接口参数中。
 - AIHOT items 只接受 `title`、`url`（必填）与 `publishedAt`、`author`；目的地与令牌只能来自本机环境变量，队列固定在按用户隔离的 `LITCHI_DOWNLOAD_STATE_DIR` 下的 `aihot-queue.json`（`0600`，原子写入，独占锁拒绝并发写 `queue_busy`）。
 - 状态目录（默认临时目录 `litchi-download-<uid>`）拒绝符号链接/非本人/相对路径；会话状态文件 `0600` 原子写入，读取时校验所有者与回环控制地址。
 - 采集下载文件名不得与 `manifest.json` 冲突；`build_manifest` 拒绝输出名为 `manifest.json`。

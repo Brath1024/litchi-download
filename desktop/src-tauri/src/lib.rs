@@ -3,7 +3,9 @@
 mod core_runtime;
 
 use litchi_desktop_host::{CoreClient, CoreConfig, QueueStore};
-use litchi_desktop_model::{BridgeError, HealthSummary, JobPage, Metadata, Task};
+use litchi_desktop_model::{
+    validate_cookie_source, BridgeError, HealthSummary, JobPage, Metadata, Task,
+};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{Manager, State};
@@ -84,9 +86,18 @@ pub mod commands {
     pub async fn resolve_link(
         state: State<'_, AppState>,
         url: String,
+        cookies_from_browser: Option<String>,
+        cookies_file: Option<String>,
     ) -> Result<Metadata, BridgeError> {
         let client = state.client()?;
-        blocking(move || client.resolve(&url)).await
+        blocking(move || {
+            client.resolve_with_cookies(
+                &url,
+                cookies_from_browser.as_deref(),
+                cookies_file.as_deref(),
+            )
+        })
+        .await
     }
 
     #[tauri::command]
@@ -94,15 +105,27 @@ pub mod commands {
         state: State<'_, AppState>,
         url: String,
         format: Option<String>,
+        cookies_from_browser: Option<String>,
+        cookies_file: Option<String>,
     ) -> Result<Task, BridgeError> {
         let client = state.client()?;
         let queue = Arc::clone(&state.queue);
         blocking(move || {
-            let task = client.submit_download(&url, format.as_deref())?;
+            let task = client.submit_download_with_cookies(
+                &url,
+                format.as_deref(),
+                cookies_from_browser.as_deref(),
+                cookies_file.as_deref(),
+            )?;
             queue.upsert(task.clone());
             Ok(task)
         })
         .await
+    }
+
+    #[tauri::command]
+    pub async fn pick_cookie_file() -> Result<Option<String>, BridgeError> {
+        blocking(pick_cookie_file_impl).await
     }
 
     pub async fn cancel_job_impl(state: &AppState, job_id: String) -> Result<Task, BridgeError> {
@@ -132,6 +155,48 @@ pub mod commands {
     ) -> Result<JobPage, BridgeError> {
         state.queue.page(offset, limit)
     }
+}
+
+#[cfg(target_os = "macos")]
+fn pick_cookie_file_impl() -> Result<Option<String>, BridgeError> {
+    use std::process::Command;
+
+    let output = Command::new("/usr/bin/osascript")
+        .args([
+            "-e",
+            r#"POSIX path of (choose file with prompt "选择 Netscape cookies.txt 文件")"#,
+        ])
+        .output()
+        .map_err(|_| {
+            BridgeError::new(
+                "file_picker_unavailable",
+                "无法打开系统文件选择器，请稍后重试。",
+            )
+        })?;
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if stderr.contains("User canceled") || stderr.contains("-128") {
+            return Ok(None);
+        }
+        return Err(BridgeError::new(
+            "file_picker_unavailable",
+            "系统文件选择器未返回文件；请重试或检查当前会话是否允许显示窗口。",
+        ));
+    }
+    let raw = String::from_utf8_lossy(&output.stdout).trim().to_string();
+    if raw.is_empty() {
+        return Ok(None);
+    }
+    let (_, file) = validate_cookie_source(None, Some(&raw))?;
+    Ok(file)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn pick_cookie_file_impl() -> Result<Option<String>, BridgeError> {
+    Err(BridgeError::new(
+        "file_picker_unavailable",
+        "当前平台暂不支持系统 cookie 文件选择器，请在 CLI 中使用 --cookies-file 显式指定。",
+    ))
 }
 
 pub fn spawn_poller<R: tauri::Runtime>(app: &tauri::App<R>) {
@@ -171,7 +236,8 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             commands::resolve_link,
             commands::submit_download,
             commands::cancel_job,
-            commands::queue_page
+            commands::queue_page,
+            commands::pick_cookie_file
         ])
         .run(context);
     supervisor.shutdown();

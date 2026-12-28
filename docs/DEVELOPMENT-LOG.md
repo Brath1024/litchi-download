@@ -791,3 +791,45 @@
 - 本机离线构建/验证：`UV_OFFLINE=1 CARGO_NET_OFFLINE=true ./desktop/scripts/build-macos-installer.sh --unsigned-prerelease` 产出 `litchi-download-0.5.2-macos-arm64-unsigned-unnotarized.dmg`（34 MB，SHA-256 `283c411ba130c9227219fbc77b69a6c17fefea6c28f9b9a9f0572ac11cf82baa`），`verify-macos-prerelease.sh` 与 `check-macos-bundle.sh` 通过；隐藏 WKWebView `verify-macos-package.mjs` `ok:true` 11/11（健康「核心已连接 · v0.5.2」、合成下载 SHA-256 一致、无残留进程）；Python 60 tests（skipped=8）、Rust model 5 + host 2 + loopback 1、`test-macos-release-gates.sh`、无头 Chrome 冒烟通过；release 二进制确认嵌入新 `32x32.png` 原始 RGBA。
 - 预览：`desktop/dist-macos/icon-previews/` 保存 `icon-1024.png`、`icon-1024-on-light.png`、`icon-sizes-and-dock.png`（16–256 光/暗底 + Dock 模拟）与真实启动 `dock-real-macos.png`；人工查看确认无白底、中心无红点、16/32 可辨、非旗帜相似构图。
 - 本机候选安装（**本地非 Release**）：旧 0.5.1 备份至 `/tmp/litchi-download-backup.8AoDD6/litchi-download-0.5.1.app`，优雅终止遗留旧核心进程 pid 13110；从已校验 DMG 只读挂载 `ditto` 安装到 `/Applications/litchi-download.app`（2320 文件 SHA 清单与 DMG 内应用逐字节一致；版本 0.5.2，`CFBundleIconFile=icon.icns`，无 quarantine 属性）；`lsregister -f -R -trusted` 定向刷新图标缓存后 `open -a` 正常打开，`lsappinfo` 显示 `(in front)`、Version 0.5.2，主进程与捆绑 Python 核心存活，真实 Dock 截图确认新图标。未改 Gatekeeper、未影响其他应用、未打 tag/未发布 Release/未合并 PR。
+
+## 16. v0.5.3 显式本机 Cookie 支持与抖音 Fresh cookies 诊断（2026-12-28，PR 待合并/未发布）
+
+### 1. 背景与基础
+
+- 业主实际本机 0.5.2 对 `https://v.douyin.com/huYyB1zSRL8/` 仍报 yt-dlp `Fresh cookies (not necessarily logged in) are needed`。
+- 本分支基于新图标 PR #4 提交 `0c740b7` 堆叠，保留 0.5.2 黑曜石荔枝图标（`CFBundleIconFile=icon.icns`、`Resources/icon.icns` SHA-256 `d6c04297af9ce59a2ddb8ddd91bcd998b8d15ed638b2e1606b168419f44f89d3` 与旧版一致）。
+- 仅在本目标仓独立工作区操作；未改 AIHOT、未绕 Gatekeeper、未合并/打 tag/发布。
+
+### 2. 实现
+
+- 新增 `core/src/litchi_download/cookies.py`：显式来源白名单（`chrome/safari/edge/firefox/chromium/brave/opera/vivaldi/whale`）与 cookie 文件校验（绝对路径、普通可读文件、无控制字符、≤1024；仅 `stat`/`os.access`，不 `open`/不读内容）；浏览器与文件互斥；默认匿名、绝不自动读取默认浏览器。
+- `resolver.py` / `downloader.py`：仅显式传入时把 `cookiesfrombrowser=("chrome",)` 或 `cookiefile=<path>` 交给 yt-dlp；显式文件时禁用 `save_cookies` 防回写；`ytdlp_backend.py` 新增 `DiagnosticLogger`（只保留非敏感布尔权限/不可用信号）与 `suppress_cookie_console_output()` 抑制 yt-dlp Cookie 解析告警原始行回显；Cookie 内容不进入日志/输出/manifest/payload/上传。
+- 错误映射：优先 Keychain/权限拒绝 → `cookies_permission_denied`（中文说明解锁/允许/钥匙串访问控制授权）；浏览器数据库/文件错误 → `cookies_unavailable`；Fresh cookies → `cookies_required`（中文可操作提示）；非法/双来源 → `invalid_cookie_source`。CLI `resolve`/`formats`/`download` 增加显式 `--cookies-from-browser` / `--cookies-file` 并保留 Cookie 错误码（不泛化 `download_failed`/`resolve_failed`）。
+- REST/OpenAPI：`/v1/resolve`、`/v1/formats`、`/v1/downloads` 增加显式 `cookiesFromBrowser` / `cookiesFile` 字段（不默认、不记录 body/path；任务 payload 不含 Cookie 来源/路径）；网络仍显式 `--allow-network`。MCP 工具 schema 不暴露任何 Cookie 字段/路径/默认读取，传入即 `invalid_arguments`。
+- 桌面：新增生产命令 `pick_cookie_file`（仅 macOS 用户点击时调用系统文件选择器返回路径，取消返回 `null`；非 macOS 返回中文错误），`resolve_link` / `submit_download` 增加可选显式 Cookie 参数；UI 新增默认匿名「Cookie 来源」下拉（9 个 yt-dlp 支持浏览器）+「选择 cookie 文件…」+ basename 显示/清除；浏览器与文件互斥，仅在点击解析/下载时传核心；中文错误标签覆盖 `cookies_required` / `cookies_permission_denied` / `cookies_unavailable` / `invalid_cookie_source`。
+- 版本 0.5.2 → 0.5.3（core pyproject/`__init__`、OpenAPI、核心测试、desktop workspace/Cargo.lock/tauri.conf、Rust/JS 测试期望、脚本默认版本、PROVENANCE 标题）；README/README.en/SECURITY/desktop/README/agent-integration/SKILL/CHANGELOG/诊断报告同步。
+
+### 3. 真实短链诊断（仅结构化结果；不含任何 Cookie 内容/路径）
+
+详见 `docs/cookie-diagnosis-2026-12-28.md`：
+- 匿名：`resolve 'https://v.douyin.com/huYyB1zSRL8/'` → 退出码 1，`cookies_required` 中文可操作提示。
+- 显式 Safari：`--cookies-from-browser safari` → 40s 内退出码 1，`cookies_required`（无可用新鲜 Cookie；未输出 Cookie）。
+- 显式 Chrome：`--cookies-from-browser chrome` → 触发 macOS Keychain `SecurityAgent` 授权交互，未点击/未授权情况下 80s 被终止（exit 142，stdout/stderr 0 字节）；未绕过/未读取/未打印凭据内容。拒绝/锁定/交互失败在应用内映射为 `cookies_permission_denied` 中文授权指引。
+
+### 4. 离线回归与验证
+
+- Python：`unittest discover` **78 tests OK（skipped=8，capture 二进制未构建）**，新增显式校验/错误映射/默认匿名/不写回/脱敏/告警不回显/REST 转发与网络闸门/MCP 拒绝/CLI 错误码/真实 yt-dlp 只读 cookie 文件；`ruff==0.17.8 check` 与 `ruff format --check` 通过（28 files）。
+- Rust：`cargo fmt --all -- --check`；model 6（含 Cookie 校验）+ host 2 + `loopback_core` 1（含真实核心显式 cookie 文件 resolve 且文件字节不变）通过；WASM UI 构建通过；生产壳与隐藏宿主 `cargo check --all-targets` 通过。
+- 前端：无头 Chrome 冒烟通过（默认匿名、9 个浏览器选项、`cookies_required` 中文错误、仅用户点击后传 `cookiesFromBrowser`/`cookiesFile`、文件显示 basename 不渲染完整路径、浏览器选择清空文件、下载转发 Cookie 来源）；`node --check`、全部 `desktop/scripts/*.sh bash -n`、`test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`。
+
+### 5. 本机构建与替换安装（本地候选，非 Release）
+
+- 离线构建 `UV_OFFLINE=1 CARGO_NET_OFFLINE=true ./desktop/scripts/build-macos-installer.sh --unsigned-prerelease` → `desktop/dist-macos/litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg`（**37,348,915 bytes**，SHA-256 `6b0b4f2914eb7e7edde80aa30c4ac5cfa059e5e00bd82de2c993c69af113f1f8`）；`bundle_check_ok macho=4 arch=arm64 minos<=11.0 deps=system-only`；`verify-macos-prerelease.sh` → `prerelease_verification_ok ... sha256_verified=true signed=false notarized=false stapled=false unsigned_unnotarized_label=true bundle_checked=true license_manifest_checked=true`。
+- `LITCHI_EXPECTED_VERSION=0.5.3 node desktop/scripts/verify-macos-package.mjs <dmg>` → `ok:true`，11 项 checks 全 true（隐藏原生 WKWebView 首启/健康「核心已连接 · v0.5.3」/解析/合成下载 manifest SHA-256/取消/错误/无残留进程；startup_ms=1498.6、download_ms=317、cancel_dom_ms=246；无窗口、无 `/Applications` 安装）。
+- 旧 0.5.2 备份：`/Users/apple/Library/Application Support/litchi-download/backups/0.5.2/litchi-download.app`（59M，Version 0.5.2，icon.icns 哈希与现版一致）；优雅终止旧主进程 71424 / 核心 71426。
+- 从已校验 DMG 只读挂载 `ditto` 替换 `/Applications/litchi-download.app`：**2322 文件 + 2 符号链接 SHA 清单与 DMG 内应用完全一致**；Version 0.5.3、`CFBundleIconFile=icon.icns`、arm64、无 quarantine；`lsregister -f -R -trusted` 后 `open -a` 正常打开，`lsappinfo` 显示 `(in front)`、Version 0.5.3、pid 49342，捆绑 Python 核心 pid 49376 存活；图标文件哈希与旧版一致，保留 0.5.2 已安装图标。
+
+### 6. 待办
+
+- 推送本分支并创建独立 PR 交总监；**未自行合并、未打 tag、未发布 Release**。
+- 待业主在应用内显式选择浏览器/授权 macOS 钥匙串，或主动选择自己的 Netscape cookie 文件后继续试用抖音下载；本机未读取/保存/上传任何 Cookie。

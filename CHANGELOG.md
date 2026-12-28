@@ -1,5 +1,16 @@
 # 变更日志
 
+## [0.5.3] - 2026-12-28
+
+### 显式本机 Cookie 支持（抖音 Fresh cookies）
+
+- 桌面端「Cookie 来源」可显式选择本机浏览器（Chrome/Safari/Edge/Firefox/Chromium/Brave/Opera/Vivaldi/Whale）或通过原生文件选择器选择用户自己的 cookie 文件；默认匿名，绝不自动读取默认浏览器，仅在用户主动解析/下载时随请求传给本机 yt-dlp。
+- 核心新增 `cookies.py` 白名单校验与只读传递：Cookie 内容不读取/打印/保存/上传/入 manifest/任务 payload/日志；显式 cookie 文件禁用 yt-dlp 回写并抑制其原始解析告警；MCP 不暴露任何 Cookie 参数/路径/默认读取；CLI `--cookies-from-browser` / `--cookies-file` 与 REST `cookiesFromBrowser` / `cookiesFile` 仅显式传入。
+- 错误映射：Fresh cookies → `cookies_required`（可操作中文提示）；Keychain 需交互/权限被拒 → `cookies_permission_denied`（含钥匙串授权指引）；浏览器数据库/文件无效 → `cookies_unavailable`；非法来源/同时指定 → `invalid_cookie_source`；不再泛化为 `download_failed` / `resolve_failed`。
+- 桌面生产宿主命令 5 → 6（新增 `pick_cookie_file`），`resolve_link` / `submit_download` 增加可选显式 Cookie 参数；核心/桌面/UI 离线回归与脱敏测试补齐（Python 78 tests，Rust model/host，Chrome 无头冒烟）。
+- 版本 0.5.2 → 0.5.3（在图标 PR #4 提交 `0c740b7` 基础上堆叠，保留新图标）；OpenAPI 契约与告警/安全文档同步；本机候选 DMG（`litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg`，37,348,915 bytes，SHA-256 `6b0b4f2914eb7e7edde80aa30c4ac5cfa059e5e00bd82de2c993c69af113f1f8`）隐藏 WKWebView 验收通过并替换本机 `/Applications/litchi-download.app`（旧 0.5.2 已备份），详见 `docs/DEVELOPMENT-LOG.md` §16 与 `docs/cookie-diagnosis-2026-12-28.md`。
+- 真实短链诊断（2026-12-28）：匿名 → `cookies_required`；显式 Safari → `cookies_required`（无可用新鲜 Cookie）；显式 Chrome → 触发 macOS Keychain SecurityAgent 授权弹窗，未交互情况下等待 80s 被终止，未读取任何凭据内容；应用对拒绝/锁钥串错误返回 `cookies_permission_denied` 中文授权指引。
+
 ## [0.5.2] - 2026-12-28
 
 ### 品牌图标
