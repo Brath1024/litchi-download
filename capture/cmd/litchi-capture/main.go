@@ -449,17 +449,19 @@ func (s *service) snapshot() ([]resource, stats, limits) {
 	if list == nil {
 		list = []resource{}
 	}
-	return list, stats{
+	st := stats{
 		Captured:   len(s.resources),
 		Ignored:    s.ignored.Load(),
 		Rejected:   s.rejected.Load(),
 		TotalBytes: s.totalBytes,
-	}, limits{
+	}
+	lim := limits{
 		MaxResourceBytes: s.maxResource,
 		MaxTotalBytes:    s.maxTotal,
 		MaxResources:     s.maxResources,
 		MaxConcurrent:    s.maxConcurrent,
 	}
+	return list, st, lim
 }
 
 func (s *service) lookup(id string) (resource, bool) {
