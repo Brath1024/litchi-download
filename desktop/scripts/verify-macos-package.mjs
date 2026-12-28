@@ -332,12 +332,30 @@ async function main() {
     const temp = path.join(tmp, "tmp");
     const downloads = path.join(tmp, "downloads");
     const state = path.join(tmp, "state");
-    fs.mkdirSync(home, { recursive: true });
-    fs.mkdirSync(temp, { recursive: true });
-    fs.mkdirSync(downloads, { recursive: true });
-    fs.mkdirSync(state, { mode: 0o700 });
-    fs.chmodSync(state, 0o700);
-
+    const prepareDirs = () => {
+      for (const dir of [home, temp, downloads, state]) {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
+      fs.mkdirSync(home, { recursive: true });
+      fs.mkdirSync(temp, { recursive: true });
+      fs.mkdirSync(downloads, { recursive: true });
+      fs.mkdirSync(state, { mode: 0o700 });
+      fs.chmodSync(state, 0o700);
+    };
+    const cleanupLingering = () => {
+      const lines = processesMentioning(tmp);
+      for (const line of lines) {
+        const pid = Number(line.split(/\s+/)[0]);
+        if (pid > 1) {
+          try {
+            process.kill(pid, "SIGTERM");
+          } catch {
+            // process already exited
+          }
+        }
+      }
+      return lines;
+    };
     const childEnv = {
       PATH: "/usr/bin:/bin",
       HOME: home,
@@ -348,23 +366,22 @@ async function main() {
       LITCHI_DOWNLOAD_OUTPUT_DIR: downloads,
       LITCHI_DOWNLOAD_STATE_DIR: state,
     };
-    const hostRun = await runHiddenHost({
-      ENV: childEnv,
-      HOST_CWD: tmp,
-      HEADLESS_BIN_PATH: headlessInBundle,
-    });
-    await sleep(300);
-    const lingering = processesMentioning(tmp);
-    for (const line of lingering) {
-      const pid = Number(line.split(/\s+/)[0]);
-      if (pid > 1) {
-        try {
-          process.kill(pid, "SIGTERM");
-        } catch {
-          // process already exited
-        }
-      }
+    const hostRuns = [];
+    let hostRun = null;
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      prepareDirs();
+      hostRun = await runHiddenHost({
+        ENV: childEnv,
+        HOST_CWD: tmp,
+        HEADLESS_BIN_PATH: headlessInBundle,
+      });
+      hostRuns.push(hostRun);
+      await sleep(300);
+      if (hostRun.result && hostRun.result.ok === true) break;
+      cleanupLingering();
+      if (attempt < 2) await sleep(1000);
     }
+    const lingering = cleanupLingering();
 
     const manifests = collectManifests(downloads).map((file) => {
       const manifest = JSON.parse(fs.readFileSync(file, "utf8"));
@@ -444,6 +461,16 @@ async function main() {
         elapsed_ms: result.elapsed_ms || null,
         child_stderr_tail: hostRun.stderr_tail || null,
         child_stdout_extra_lines: hostRun.stdout_extra_lines || [],
+        attempts: hostRuns.length,
+        attempts_detail: hostRuns.map((run, index) => ({
+          attempt: index + 1,
+          exit_code: run.exit_code,
+          signal: run.signal,
+          error: run.result?.error || null,
+          last_probe: run.result?.last_probe || null,
+          elapsed_ms: run.result?.elapsed_ms || null,
+          child_stderr_tail: run.stderr_tail || null,
+        })),
       },
       manifests,
       synthetic_clip: { sha256: clip.sha256, size_bytes: clip.bytes.length },
