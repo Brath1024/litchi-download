@@ -30,9 +30,32 @@ for required in \
   "$RESOURCES/licenses/yt-dlp-2026.12.12-UNLICENSE.txt" \
   "$RESOURCES/licenses/CPython-3.12.16-LICENSE.txt" \
   "$RESOURCES/licenses/Rust-dependencies.txt" \
-  "$RESOURCES/licenses/Rust-Cargo.lock.txt"; do
+  "$RESOURCES/licenses/Rust-Cargo.lock.txt" \
+  "$RESOURCES/licenses/PROVENANCE.md" \
+  "$RESOURCES/licenses/SOURCE-OFFERS.md" \
+  "$RESOURCES/licenses/python-build-standalone-20261026/python-licenses.rst" \
+  "$RESOURCES/licenses/python-build-standalone-20261026/LICENSE.openssl-3.txt" \
+  "$RESOURCES/licenses/python-build-standalone-20261026/LICENSE.cpython.txt" \
+  "$RESOURCES/licenses/python-build-standalone-20261026/LICENSE.sqlite.txt" \
+  "$RESOURCES/licenses/rust-dependencies/selectors-0.41.0/LICENSE-MPL-2.0.txt"; do
   [[ -s "$required" ]] || fail "missing or empty: ${required#"$APP_DIR"/}"
 done
+while IFS='|' read -r package_version license; do
+  name="${package_version%% *}"
+  rest="${package_version#* }"
+  version="${rest%% *}"
+  version="${version#v}"
+  case "$name" in
+    litchi-desktop-shell|litchi-desktop-host|litchi-desktop-model) continue ;;
+  esac
+  license_dir="$RESOURCES/licenses/rust-dependencies/${name}-${version}"
+  if ! find "$license_dir" -maxdepth 1 -type f -size +0c -print -quit 2>/dev/null | grep -q .; then
+    fail "missing bundled license text for Rust dependency ${name} ${version} (${license})"
+  fi
+done < "$RESOURCES/licenses/Rust-dependencies.txt"
+if grep -Eqi '\b(GPL|AGPL|LGPL)-' "$RESOURCES/licenses/Rust-dependencies.txt"; then
+  fail "unexpected GPL/AGPL/LGPL identifier in Rust dependency license manifest"
+fi
 [[ -f "$RESOURCES/python/lib/python3.12/LICENSE.txt" ]] || fail "missing bundled Python LICENSE.txt"
 if [[ -f "$RESOURCES/python/lib/libpython3.12.dylib" || -d "$RESOURCES/python/lib/tk9.0" || -f "$RESOURCES/python/lib/libtcl9.0.dylib" ]]; then
   fail "unexpected unpruned Tk/libpython runtime files"

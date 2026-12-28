@@ -317,3 +317,43 @@
 2. 待总监审核合并到 `main` 后，从合并后的准确 `main` SHA 复核版本/CI/构建（arm64 runner、`--unsigned-prerelease`、`verify-macos-prerelease.sh`、隐藏 `verify-macos-package.mjs`）与哈希。
 3. 按仓库版本方案推送唯一匹配 `v0.5.0` tag，触发 `Release` workflow：构建 unsigned/unnotarized `.pkg`、无头验收、独立 verify job、draft prerelease 附件校验后公开为 GitHub **prerelease**，上传 `litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg` + `SHA256SUMS.txt`。
 4. 发布后核验公开下载的 `.pkg` 与 `SHA256SUMS.txt` 的 SHA-256 与 CI/本机一致，并确认 Release 标注 unsigned/unnotarized、macOS arm64、系统可能阻止、无 Gatekeeper 绕过指引；保持不打重复 tag/Release、不改其他仓库/设置/AIHOT。
+
+## 13. 未公证预览再分发许可补齐与重打包（2026-12-28，未合并/未打 tag/未发布）
+
+- 承接协调消息：继续 unsigned/unnotarized 技术预览方案，不要求 signing secrets；在合并前从可信上游补齐 13 个 crate 缺失许可文件（含 MPL-2.0 `selectors`）及对应源码获取指引，确认 CPython/yt-dlp 等再分发义务；不能确认的列为实际阻塞；报告可合并 SHA 与 CI 后停在合并门槛。
+- 本轮仅补齐许可/声明/来源指引与重打包验证，未改 `LICENSE`、契约、AIHOT、仓库设置/Secrets/系统；未打 tag、未发 Release、未上传、未合并 PR #2。
+
+### 13.1 变更
+
+| 文件 | 变更 |
+|---|---|
+| `desktop/packaging/licenses/rust/`（新增 13 个 crate 目录） | 从固定上游 commit 补齐：`alloc-stdlib 0.3.0`（BSD-3-Clause，dropbox/rust-alloc-no-stdlib@0a81fd6… LICENSE）；`block2 0.6.2`、`dispatch2 0.3.1`、`objc2 0.6.5`、`objc2-app-kit/-core-foundation/-encode/-exception-helper/-foundation/-quartz-core/-web-kit`（madsmtm/objc2 各 crate `.cargo_vcs_info.json` 记录 commit 的 LICENSE.md，MIT / Zlib OR Apache-2.0 OR MIT）；`selectors 0.41.0`（MPL-2.0，Servo/stylo 固定 commit 树无独立 LICENSE 文件，取 Mozilla 官方 MPL-2.0 原文）；`plist 1.11.0`（归档实际有英式 `LICENCE`，同时保留上游同文件补充副本，SHA-256 与归档一致）。 |
+| `desktop/packaging/licenses/cpython-3.12.16-python-build-standalone-20261026/`（新增 22 文件） | 从 python-build-standalone release `20261026`（tag commit `fa506e0858ac9f2cc5b289c137b888a2aa24d1ee`）取上游 `LICENSE*` 21 文件 + `python-licenses.rst`，覆盖 CPython/OpenSSL 3/SQLite/expat/libffi/lzma/bzip2/zlib/zstd/mpdecimal 等；对应 release 资产 `cpython-3.12.16+20261026-aarch64-apple-darwin-install_only.tar.gz`（25,172,086 bytes，sha256 `fbf4afef53c2a6b72bb741bc06d5671a9dfaf87bd84e5aa73ac9b3d0d589f14e`）。 |
+| `desktop/packaging/licenses/PROVENANCE.md`、`SOURCE-OFFERS.md`（新增） | 记录每个补充文件的固定上游 URL、commit、SHA-256（含 yt-dlp Unlicense 文件 hash、CPython 资产 digest）；`SOURCE-OFFERS.md` 列出 5 个 MPL-2.0 crate（cssparser/cssparser-macros/dtoa-short/option-ext/selectors）的 crates.io `.crate` 源码归档 URL、上游固定 commit、Cargo.lock SHA-256 校验和及未修改源码说明。 |
+| `desktop/scripts/build-macos-installer.sh` | 许可匹配改为 `LICEN[CS]E*`（捕获 plist `LICENCE`）；复制 `desktop/packaging/licenses/rust/` 补充文本到 `rust-dependencies/<name>-<version>/`、复制 python-build-standalone 20261026 许可目录及两份清单到 `Resources/licenses/`；新增逐外部 crate 非空许可文本断言（缺失即构建失败）。 |
+| `desktop/scripts/check-macos-bundle.sh` | 新增要求 `PROVENANCE.md`、`SOURCE-OFFERS.md`、selectors MPL 原文、python-build-standalone 许可目录及 `python-licenses.rst`；逐外部 crate 校验许可文本覆盖；拒绝许可清单出现 GPL/AGPL/LGPL 标识。 |
+| `NOTICE`、`desktop/README.md`、`README.md`、`README.en.md`、`docs/macos-release-signing.md` | 更新再分发许可说明：218/218 外部 Rust crate 均有随包许可文本、CPython 22 个上游许可文件、yt-dlp Unlicense/无额外依赖、MPL-2.0 源码获取指引、上游 objc2 LICENSE.md 的 Apple SDK 衍生提示原文保留；更新最终预览包哈希/大小；未改 `LICENSE`。 |
+
+### 13.2 再分发义务确认结论
+
+- **Rust 依赖**：`Rust-dependencies.txt` 221 行含 3 个本地 crate → 218 个外部 macOS crate；均无 GPL/AGPL/LGPL（MPL-2.0 5 个：cssparser/cssparser-macros/dtoa-short/option-ext/selectors）。**218/218 个外部 crate 在 `Resources/licenses/rust-dependencies/<name>-<version>/` 下有非空许可文本**（385 个文件；此前 12 个纯归档缺失已由上游 pinned 文本补齐，`plist` 归档的 `LICENCE` 通过修正大小写匹配纳入并另有补充副本）。MPL-2.0 源码获取指引随包（`SOURCE-OFFERS.md`）。
+- **CPython 运行时**：PSF-2.0 原文双份保留；python-build-standalone `20261026` 的 21 个上游许可文件 + `python-licenses.rst` 随包，覆盖静态链接 OpenSSL 3.5.9/SQLite 3.53.1/expat/libffi/lzma/bzip2/mpdecimal 等；来源 release/commit/asset sha256 记录在 `PROVENANCE.md`。
+- **yt-dlp 2026.12.12**：`--no-deps` 安装，仅 `yt_dlp` + `.dist-info` 在 `Resources/site-packages`；metadata 声明 `License-Expression: Unlicense` / `License-File: LICENSE`；UNLICENSE 原文随包；metadata 列出的可选 extras（curl-cffi/certifi/mutagen/requests 等）均未安装、未捆绑。
+- **其他**：项目 Apache-2.0（LICENSE/NOTICE 随包）；res-downloader 仅只读参考无代码复用；ffmpeg/ffprobe 未捆绑；Go 采集未打入 macOS app 且无第三方模块。
+- **保留的上游提示**：objc2 系列上游 `LICENSE.md` 明文声明 MIT / Zlib OR Apache-2.0 OR MIT，并包含其 crate 源自 Apple SDK 的许可不确定性说明；原文原样随包保留（非缺失许可文本，建议法务知悉）。
+
+### 13.3 重新构建与无凭据验收证据（Apple Silicon / macOS 27.3，2026-12-28）
+
+| 检查 | 结果 |
+|---|---|
+| 重新构建 `./desktop/scripts/build-macos-installer.sh --unsigned-prerelease` | 最终预览包 `desktop/dist-macos/litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg`，**18,229,609 bytes**，SHA-256 `4dec1e7e1cd78314aa802873c18d24500647f6bd2f8b350d793d87cbcb7212ac`；`SHA256SUMS.txt` 一致（§12 中旧哈希 `2ccd9b08…` 已被本次最终构建取代，未发布/未上传任何旧包） |
+| 预览包静态校验 | `./desktop/scripts/verify-macos-prerelease.sh <pkg> SHA256SUMS.txt 0.5.0` → `prerelease_verification_ok ... sha256_verified=true signed=false notarized=false stapled=false unsigned_unnotarized_label=true bundle_checked=true license_manifest_checked=true`；`bundle_check_ok macho=4 arch=arm64 minos<=11.0 deps=system-only`（含逐 crate 许可文本覆盖 218/218、无 GPL/AGPL/LGPL） |
+| 隐藏原生 WKWebView 无头验收 | `node desktop/scripts/verify-macos-package.mjs <pkg>` → `ok:true` 11/11：解包成功、核心首启健康「核心已连接 · v0.5.0」、解析 `clip.mp4` options `["", "mp4"]`、合成媒体下载成功、manifest SHA-256 与 4,184 B 合成 clip 一致（`d88c185d140fc490ec0c96998be1357634dfc0bed06d8f787919ae496efeef30`）、`ffmpeg.available=false`、取消→DOM 120ms、启动就绪 1273.4ms、下载 196ms、无残留进程；无窗口、无 `/Applications` 安装；仅临时合成媒体 |
+| 随包许可覆盖核验 | staged app `rust-dependencies/`：218 个 crate 目录、385 个非空文件、缺失 0；补充 13 个 Rust 文件逐字节与 `desktop/packaging/licenses/rust/` 一致；`LICENSES` 顶层含 `PROVENANCE.md`、`SOURCE-OFFERS.md`、`python-build-standalone-20261026/`（22 文件）及项目/CPython/yt-dlp 文本；`pkgutil` 展开后同样通过 `check-macos-bundle.sh` |
+| 闸门/静态测试 | `./desktop/scripts/test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`（签名 fail-closed 用例 0 `.pkg`、签名/unsigned verifier 拒绝 dummy、bundle checker 拒绝不完整 app、工作流无 Secrets/`--unsigned-prerelease`/`--prerelease`/唯一 `gh release create` 等断言）；`bash -n`、`node --check`、`git diff --check` 通过 |
+| 未执行/阻塞 | 未合并 PR #2、未打 tag、未创建/上传 Release、未改仓库设置/Secrets/AIHOT；实际签名/公证路径仍 NOT RUN（本次按指示不作为门槛）；无许可缺失阻塞，保留 objc2 上游 Apple SDK 提示供法务知悉 |
+
+### 13.4 合并门槛与后续
+
+1. 提交并推送 PR #2 分支，核对 GitHub Actions CI，报告可合并 PR SHA（本 worker 不合并 main）。
+2. 总监合并到 `main` 后，从合并后准确 `main` SHA 复核 CI/版本/构建/无头验收与哈希（预期重构建哈希与 `4dec1e7e…` 一致；如因构建环境差异需以实际 CI 产物为准），再按仓库版本方案打唯一 `v0.5.0` tag 触发 GitHub prerelease 流程、上传 `.pkg` + `SHA256SUMS.txt` 并核验公开下载 SHA-256。

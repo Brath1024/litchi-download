@@ -47,12 +47,21 @@ node desktop/scripts/verify-macos-package.mjs \
 
 | 项目 | 结果 |
 |---|---|
-| 产物 | `desktop/dist-macos/litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg`，18,146,049 bytes（17M），SHA-256 `2ccd9b08d60b44793d184bb0874783ab099941a38c1bdaef65577dbe9a80bf05`；`SHA256SUMS.txt` 一致 |
+| 产物 | `desktop/dist-macos/litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg`，18,229,609 bytes（17M），SHA-256 `4dec1e7e1cd78314aa802873c18d24500647f6bd2f8b350d793d87cbcb7212ac`；`SHA256SUMS.txt` 一致（再分发许可补齐后的最终预览构建） |
 | 标签/签名状态 | `pkgutil --check-signature` → `Status: no signature`；app `Signature=adhoc`、`TeamIdentifier=not set`、`Info.plist=not bound`；未公证、未 staple；Gatekeeper 评估退出 1（预期，不绕过）；`verify-macos-prerelease.sh` → `prerelease_verification_ok ... signed=false notarized=false stapled=false unsigned_unnotarized_label=true bundle_checked=true license_manifest_checked=true` |
 | 干净 macOS 兼容/裁剪 | `bundle_check_ok ... macho=4 arch=arm64 minos<=11.0 deps=system-only`；4 个 Mach-O = `litchi-desktop`、`python3.12`、`_crypt`、`_dbm`；无 Tk/libpython 残留/绝对 install name；裁剪后运行时 `env -i PATH=/usr/bin:/bin` 可导入 CPython 3.12.16、OpenSSL 3.5.9、sqlite3、ctypes、yt-dlp 2026.12.12 |
-| 隐藏原生 WKWebView 验收 | `node verify-macos-package.mjs <pkg>` → `ok:true` 11/11：首启健康「核心已连接 · v0.5.0」、解析 `clip.mp4` options `["", "mp4"]`、合成媒体下载成功、manifest SHA-256 与 4,184 B 合成 clip 一致（`d88c185d140fc490ec0c96998be1357634dfc0bed06d8f787919ae496efeef30`）、`ffmpeg.available=false`（未捆绑、单文件下载不需要）、取消→DOM 124ms、启动就绪 1544.5ms、下载 356ms、无残留进程；无窗口/无 `/Applications` 安装；仅临时合成媒体 |
+| 隐藏原生 WKWebView 验收 | `node verify-macos-package.mjs <pkg>` → `ok:true` 11/11：首启健康「核心已连接 · v0.5.0」、解析 `clip.mp4` options `["", "mp4"]`、合成媒体下载成功、manifest SHA-256 与 4,184 B 合成 clip 一致（`d88c185d140fc490ec0c96998be1357634dfc0bed06d8f787919ae496efeef30`）、`ffmpeg.available=false`（未捆绑、单文件下载不需要）、取消→DOM 120ms、启动就绪 1273.4ms、下载 196ms、无残留进程；无窗口/无 `/Applications` 安装；仅临时合成媒体 |
 | 负向/闸门测试 | `./desktop/scripts/test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`：无配置/错误身份类型/缺公证/key 文件缺失/身份不在 Keychain 的签名路径均 exit 1 且 0 个 `.pkg`；签名 verifier 与 unsigned 预览 verifier 均拒绝 dummy 包；bundle checker 拒绝不完整 app；工作流静态断言（5 job、权限、needs、无 Secrets、唯一 `gh release create` 在 release job、draft→下载校验→undraft、`--prerelease`、无 `pull_request_target`/`write-all`、gate main 祖先/版本/tag 检查）通过；`bash -n` 所有脚本、`node --check`、全部 `run` 块语法检查通过 |
-| 许可 | 项目 Apache-2.0、CPython PSF-2.0、yt-dlp Unlicense 随包；Rust macOS 218 个外部 crate 无 GPL/AGPL/LGPL（MPL-2.0 5 个）；205 个 crate 随包许可证文件，13 个归档无许可证文件（`alloc-stdlib`、`block2`、`dispatch2`、`objc2*`、`plist`、`selectors`）为公开前复核项；ffmpeg/ffprobe 未捆绑；Go 无第三方；`verify-macos-prerelease.sh` 检查许可证清单存在且无 GPL/AGPL/LGPL 标识 |
+| 许可 | 项目 Apache-2.0、CPython PSF-2.0、yt-dlp Unlicense 随包；Rust macOS 218 个外部 crate 无 GPL/AGPL/LGPL（MPL-2.0 5 个）；**218/218 个外部 crate 均带非空许可文本**（385 个许可文件：205 个归档自带 + plist 归档 `LICENCE` + 13 个固定上游补充 crate 文本，其中 plist 补充副本与归档一致）；CPython python-build-standalone `20261026` 的 22 个上游许可文件（含 OpenSSL 3/SQLite/expat/libffi 等 + `python-licenses.rst`）随包；`PROVENANCE.md` 记录固定上游 URL 与 SHA-256，`SOURCE-OFFERS.md` 记录 MPL-2.0 源码归档 URL/commit/Cargo.lock 校验和；`check-macos-bundle.sh` 强制逐 crate 许可文本覆盖与无 GPL/AGPL/LGPL；ffmpeg/ffprobe 未捆绑；Go 无第三方 |
+
+### 4.1 再分发许可补齐与义务确认（2026-12-28）
+
+- **13 个归档缺许可文本的 crate 已全部补齐**：`alloc-stdlib`（BSD-3-Clause）取上游 `dropbox/rust-alloc-no-stdlib@0a81fd6…` 的 `LICENSE`；`block2`、`dispatch2`、`objc2`、`objc2-app-kit`、`objc2-core-foundation`、`objc2-encode`、`objc2-exception-helper`、`objc2-foundation`、`objc2-quartz-core`、`objc2-web-kit` 取 `madsmtm/objc2` 各 crate 打包记录 commit 的根 `LICENSE.md`（MIT / Zlib OR Apache-2.0 OR MIT）；`selectors`（MPL-2.0，固定 Servo/stylo commit 树中无独立 LICENSE 文件）取 Mozilla 官方 MPL-2.0 原文 `https://www.mozilla.org/media/MPL/2.0/index.txt`；`plist` 归档实际含英式拼写 `LICENCE`（MIT），构建已改为 `LICEN[CS]E*` 匹配并同时保留上游同文件补充副本。全部固定上游 URL/commit 与文件 SHA-256 见随包 `Resources/licenses/PROVENANCE.md`。
+- **源码获取指引**：5 个 MPL-2.0 crate（`cssparser 0.38.0`、`cssparser-macros 0.7.1`、`dtoa-short 0.3.5`、`option-ext 0.2.0`、`selectors 0.41.0`）的 crates.io `.crate` 源码归档 URL、上游仓库固定 commit 与 `Cargo.lock` SHA-256 校验和见随包 `Resources/licenses/SOURCE-OFFERS.md`；应用仅使用未修改源码。其它补充 crate 的上游 pinned URL 同样在 `PROVENANCE.md`。
+- **CPython 运行时**：uv 管理的 CPython 3.12.16 arm64（`BUILD=20261026`）对应 python-build-standalone release `20261026`（tag commit `fa506e0858ac9f2cc5b289c137b888a2aa24d1ee`）资产 `cpython-3.12.16+20261026-aarch64-apple-darwin-install_only.tar.gz`（25,172,086 bytes，SHA-256 `fbf4afef53c2a6b72bb741bc06d5671a9dfaf87bd84e5aa73ac9b3d0d589f14e`）；PSF-2.0 `LICENSE.txt` 保留双份，并补齐上游 `LICENSE*` 21 个文件 + `python-licenses.rst`，覆盖静态链接的 OpenSSL 3.5.9（Apache-2.0）、SQLite 3.53.1、expat、libffi、lzma、bzip2、mpdecimal 等组件；系统动态库（CoreFoundation/libSystem 等）属 macOS 本身。
+- **yt-dlp 2026.12.12**：以 `--no-deps` 安装，`Resources/site-packages` 仅 `yt_dlp` 与 `.dist-info`；`METADATA` 确认 `License-Expression: Unlicense`、`License-File: LICENSE`；UNLICENSE 原文随包（SHA-256 `7e12e5df4bae12cb21581ba157ced20e1986a0508dd10d0e8a4ab9a4cf94e85c`）；metadata 中的 `curl-cffi`/`certifi`/`requests` 等均为未安装的 extras，无额外再分发依赖。
+- **上游提示（保留原文）**：objc2 系列上游 `LICENSE.md` 明确声明 MIT / Zlib OR Apache-2.0 OR MIT，同时包含其 crate 源自 Apple SDK 的许可不确定性提示；原文已随包保留，未删改，建议法务知悉（不属于缺失许可文本）。
+- **验证**：重新构建预览包后 `check-macos-bundle.sh` 通过（逐 crate 许可覆盖检查 218/218、无 GPL/AGPL/LGPL）；`verify-macos-prerelease.sh` 通过；隐藏原生 WKWebView 11/11 通过；`test-macos-release-gates.sh` 通过。`NOTICE` 已同步更新。
 
 ## 5. 评估与已知限制
 
@@ -65,4 +74,4 @@ node desktop/scripts/verify-macos-package.mjs \
 1. 总监审核并合并 PR #2（`Brath1024/release-installers` → `main`）；本 worker 不合并 main、不提前打 tag。
 2. 从合并后的准确 `main` SHA 核对 CI/构建/哈希与 unsigned 包（`build-macos-installer.sh --unsigned-prerelease` + `verify-macos-prerelease.sh` + `verify-macos-package.mjs`）。
 3. 由发布负责人推送唯一匹配 `v0.5.0` tag，触发 `release.yml` 构建/校验/创建 **GitHub prerelease** 并上传 `litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg` + `SHA256SUMS.txt`。
-4. 发布后核验公开下载的 `.pkg` 与 `SHA256SUMS.txt` 的 SHA-256 与本地/CI 一致，并复核 Release 标注（unsigned/unnotarized、macOS arm64、系统可能阻止）；如有需要再补齐 13 个 crate 许可证文本复核。
+4. 发布后核验公开下载的 `.pkg` 与 `SHA256SUMS.txt` 的 SHA-256 与本地/CI 一致，并复核 Release 标注（unsigned/unnotarized、macOS arm64、系统可能阻止）；再分发许可文本/来源指引已补齐并随包，无需再补 13 个 crate 许可文件。

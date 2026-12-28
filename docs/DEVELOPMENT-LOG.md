@@ -730,3 +730,28 @@
 
 - 提交并推送 PR #2 分支、核对 GitHub Actions CI、报告准确 PR SHA；**未合并 PR #2、未打 tag、未创建 Release/prerelease、未上传安装包**。
 - 待总监合并到 `main` 后，从准确合并 `main` SHA 核验版本/CI/构建与哈希，再推送唯一匹配 `v0.5.0` tag 触发 unsigned 预发布流程；发布后核验公开下载 `.pkg` 与 `SHA256SUMS.txt` 的 SHA-256，并确认 Release/README 明确标注 unsigned/unnotarized、macOS arm64、系统可能阻止、无 Gatekeeper 绕过指引。
+
+## 2026-12-28 · 未公证预览再分发许可补齐与重打包（PR #2，停在合并门槛）
+
+### 1. 范围
+
+- 按协调消息继续 unsigned/unnotarized 技术预览方案，不要求 signing secrets；合并前从可信上游补齐 13 个 crate 缺失许可文件（含 MPL-2.0 `selectors`）及源码获取指引，确认 CPython/yt-dlp 再分发义务；不能确认项列阻塞；报告可合并 SHA/CI 后停在合并门槛。未打 tag、未发 Release、未上传、未合并/改 main、未改仓库设置/Secrets/AIHOT/系统。
+
+### 2. 许可补齐
+
+- 新增 `desktop/packaging/licenses/rust/`（13 个 crate）：从各 crate `.cargo_vcs_info.json` 记录的固定上游 commit 取 `alloc-stdlib 0.3.0`（BSD-3-Clause）、`block2 0.6.2`/`dispatch2 0.3.1`/`objc2 0.6.5`/`objc2-app-kit`/`objc2-core-foundation`/`objc2-encode`/`objc2-exception-helper`/`objc2-foundation`/`objc2-quartz-core`/`objc2-web-kit` 的 `LICENSE.md`（MIT / Zlib OR Apache-2.0 OR MIT）、Mozilla 官方 MPL-2.0 原文给 `selectors 0.41.0`（Servo/stylo 固定 commit 树无独立 LICENSE 文件）、`plist 1.11.0` 归档英式 `LICENCE`（MIT，构建已改为 `LICEN[CS]E*` 匹配并保留上游同文件副本）。
+- 新增 `desktop/packaging/licenses/cpython-3.12.16-python-build-standalone-20261026/`（22 文件）：python-build-standalone release `20261026`（commit `fa506e…`）上游 `LICENSE*` 21 文件 + `python-licenses.rst`；对应资产 `cpython-3.12.16+20261026-aarch64-apple-darwin-install_only.tar.gz` 25,172,086 bytes，sha256 `fbf4afef…`；CPython PSF-2.0 原文件保留。
+- 新增 `desktop/packaging/licenses/PROVENANCE.md`（全部固定上游 URL/commit/SHA-256、CPython asset digest、yt-dlp Unlicense metadata 确认）与 `SOURCE-OFFERS.md`（5 个 MPL-2.0 crate 的 crates.io `.crate` 源码归档 URL、固定上游 commit、Cargo.lock SHA-256 校验和、未修改源码说明）。
+- 确认 yt-dlp 2026.12.12：`--no-deps` 安装 only `yt_dlp`+dist-info，METADATA `License-Expression: Unlicense`/`License-File: LICENSE`，UNLICENSE 原文随包，extras 均未安装/捆绑。
+- `desktop/scripts/build-macos-installer.sh` 复制补充许可/清单并强制每个外部 crate 有非空许可文本；`desktop/scripts/check-macos-bundle.sh` 新增清单/CPython 许可/逐 crate 覆盖/无 GPL 检查；`NOTICE`、双语 README、`desktop/README.md`、`docs/macos-release-signing.md`、`docs/RELEASE-CHECKLIST.md` §13 同步。
+
+### 3. 重打包与无凭据验收
+
+- `./desktop/scripts/build-macos-installer.sh --unsigned-prerelease` → `litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg`，**18,229,609 bytes**，SHA-256 `4dec1e7e1cd78314aa802873c18d24500647f6bd2f8b350d793d87cbcb7212ac`（取代 §12 的 2ccd9b08…，未上传旧包）。
+- `verify-macos-prerelease.sh` 通过（SHA-256、unsigned/unnotarized 标签、无票券/无证书、bundle 检查）；`bundle_check_ok macho=4 arch=arm64 minos<=11.0 deps=system-only`；license coverage 218/218 crate、385 文件、缺失 0；补充 13 个 Rust 文件与仓库字节一致；PBS 22 文件随包。
+- 隐藏原生 WKWebView `verify-macos-package.mjs <pkg>` → `ok:true` 11/11：首启健康、解析、合成下载 manifest SHA-256 与 4,184 B clip 一致、取消→DOM 120ms、启动 1273.4ms、下载 196ms、无残留进程；仅临时合成媒体、无窗口、无 `/Applications` 安装；`test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`。
+
+### 4. 结论与剩余
+
+- 218/218 外部 Rust crate 许可文本、CPython 22 个上游许可文件、yt-dlp Unlicense、MPL-2.0 源码获取指引均已随包；无许可缺失阻塞。objc2 上游 `LICENSE.md` 原文含 Apple SDK 衍生作品许可不确定性提示，原样保留并建议法务知悉。
+- 待提交/推送 PR #2 并核对 CI，报告可合并 SHA；**未合并、未打 tag、未创建/上传 Release、未改 main/设置/Secrets/AIHOT**；待总监合并后从准确 main SHA 核验构建与哈希，再打唯一 `v0.5.0` tag 发 GitHub prerelease、上传 pkg+SHA-256 并核验公开下载。

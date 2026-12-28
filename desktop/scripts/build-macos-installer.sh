@@ -174,10 +174,32 @@ while IFS='|' read -r package_version license; do
   crate_dir="$(find "$CARGO_HOME_EFFECTIVE/registry/src" -maxdepth 2 -type d -name "${name}-${version}" -print -quit 2>/dev/null || true)"
   if [[ -n "$crate_dir" ]]; then
     dest="$RUST_LICENSE_DIR/${name}-${version}"
-    if find "$crate_dir" -maxdepth 1 -type f \( -iname 'LICENSE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' -o -iname 'UNLICENSE*' \) -print -quit | grep -q .; then
+    if find "$crate_dir" -maxdepth 1 -type f \( -iname 'LICEN[CS]E*' -o -iname 'COPYING*' -o -iname 'NOTICE*' -o -iname 'UNLICENSE*' \) -print -quit | grep -q .; then
       mkdir -p "$dest"
-      find "$crate_dir" -maxdepth 1 -type f \( -iname 'LICENSE*' -o -iname 'COPYING*' -o -iname 'NOTICE*' -o -iname 'UNLICENSE*' \) -exec cp {} "$dest/" \;
+      find "$crate_dir" -maxdepth 1 -type f \( -iname 'LICEN[CS]E*' -o -iname 'COPYING*' -o -iname 'NOTICE*' -o -iname 'UNLICENSE*' \) -exec cp {} "$dest/" \;
     fi
+  fi
+done < "$RESOURCES/licenses/Rust-dependencies.txt"
+
+SUPPLEMENTAL_LICENSES="$DESKTOP_DIR/packaging/licenses"
+[[ -d "$SUPPLEMENTAL_LICENSES/rust" ]] || fail "missing supplemental Rust license directory: desktop/packaging/licenses/rust"
+[[ -s "$SUPPLEMENTAL_LICENSES/PROVENANCE.md" && -s "$SUPPLEMENTAL_LICENSES/SOURCE-OFFERS.md" ]] || fail "missing supplemental license provenance/source-offer documents"
+cp -R "$SUPPLEMENTAL_LICENSES/rust/." "$RUST_LICENSE_DIR/"
+mkdir -p "$RESOURCES/licenses/python-build-standalone-20261026"
+cp "$SUPPLEMENTAL_LICENSES"/cpython-3.12.16-python-build-standalone-20261026/* "$RESOURCES/licenses/python-build-standalone-20261026/"
+cp "$SUPPLEMENTAL_LICENSES/PROVENANCE.md" "$SUPPLEMENTAL_LICENSES/SOURCE-OFFERS.md" "$RESOURCES/licenses/"
+
+while IFS='|' read -r package_version license; do
+  name="${package_version%% *}"
+  rest="${package_version#* }"
+  version="${rest%% *}"
+  version="${version#v}"
+  case "$name" in
+    litchi-desktop-shell|litchi-desktop-host|litchi-desktop-model) continue ;;
+  esac
+  license_dir="$RUST_LICENSE_DIR/${name}-${version}"
+  if ! find "$license_dir" -maxdepth 1 -type f -size +0c -print -quit 2>/dev/null | grep -q .; then
+    fail "missing license text for Rust dependency ${name} ${version} (${license})"
   fi
 done < "$RESOURCES/licenses/Rust-dependencies.txt"
 
