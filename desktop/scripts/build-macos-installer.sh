@@ -14,12 +14,19 @@ APP_DIR="$STAGE_DIR/Applications/litchi-download.app"
 RESOURCES="$APP_DIR/Contents/Resources"
 
 STAGE_ONLY=0
-if [[ "${1:-}" == "--stage-only" ]]; then
-  STAGE_ONLY=1
-  shift
-fi
+UNSIGNED_PRERELEASE=0
+case "${1:-}" in
+  --stage-only)
+    STAGE_ONLY=1
+    shift
+    ;;
+  --unsigned-prerelease)
+    UNSIGNED_PRERELEASE=1
+    shift
+    ;;
+esac
 if [[ $# -ne 0 ]]; then
-  echo "usage: build-macos-installer.sh [--stage-only]" >&2
+  echo "usage: build-macos-installer.sh [--stage-only|--unsigned-prerelease]" >&2
   exit 2
 fi
 
@@ -79,8 +86,11 @@ require_release_prerequisites() {
   echo "== release signing/notarization prerequisites present (values not printed)"
 }
 
-if [[ "$STAGE_ONLY" != "1" ]]; then
+if [[ "$STAGE_ONLY" != "1" && "$UNSIGNED_PRERELEASE" != "1" ]]; then
   require_release_prerequisites
+fi
+if [[ "$UNSIGNED_PRERELEASE" == "1" ]]; then
+  echo "== unsigned technical preview mode: package will be UNSIGNED/UNNOTARIZED; macOS may block it; no Gatekeeper bypass is provided"
 fi
 
 UV_BIN="${UV_BIN:-$(command -v uv || true)}"
@@ -218,6 +228,31 @@ cleanup_work() {
   rm -rf "$WORK_DIR"
 }
 trap cleanup_work EXIT
+
+if [[ "$UNSIGNED_PRERELEASE" == "1" ]]; then
+  UNSIGNED_NAME="litchi-download-${CORE_VERSION}-macos-arm64-unsigned-unnotarized.pkg"
+  UNSIGNED_TMP="$WORK_DIR/$UNSIGNED_NAME"
+  echo "== build unsigned/unnotarized technical preview package (no signing, no notarization)"
+  pkgbuild \
+    --root "$STAGE_DIR" \
+    --identifier "com.brath.litchidownload.pkg" \
+    --version "$CORE_VERSION" \
+    --install-location "/" \
+    --ownership recommended \
+    "$UNSIGNED_TMP"
+  FINAL_PATH="$OUT_DIR/$UNSIGNED_NAME"
+  rm -f "$FINAL_PATH" "$OUT_DIR/SHA256SUMS.txt"
+  cp "$UNSIGNED_TMP" "$FINAL_PATH"
+  (cd "$OUT_DIR" && shasum -a 256 "$UNSIGNED_NAME" > SHA256SUMS.txt)
+  if ! "$DESKTOP_DIR/scripts/verify-macos-prerelease.sh" "$FINAL_PATH" "$OUT_DIR/SHA256SUMS.txt" "$CORE_VERSION"; then
+    rm -f "$FINAL_PATH" "$OUT_DIR/SHA256SUMS.txt"
+    exit 1
+  fi
+  echo "== artifact (UNSIGNED / UNNOTARIZED technical preview; macOS may block it; no Gatekeeper bypass instructions)"
+  ls -lh "$FINAL_PATH"
+  cat "$OUT_DIR/SHA256SUMS.txt"
+  exit 0
+fi
 
 echo "== sign nested Mach-O files and app (hardened runtime + trusted timestamp)"
 SIGN_FLAGS=(--force --options runtime --timestamp --sign "$APP_IDENTITY")

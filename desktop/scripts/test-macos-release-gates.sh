@@ -81,6 +81,14 @@ if [[ "$rc" -eq 0 ]]; then
 fi
 echo "ok: signed-package verifier rejects dummy/unsigned package (exit=$rc)"
 
+rc=0
+"$DESKTOP_DIR/scripts/verify-macos-prerelease.sh" "$dummy_pkg" "$TMP_DIR/SHA256SUMS.txt" 0.5.0 >"$TMP_DIR/dummy-prerelease.log" 2>&1 || rc=$?
+if [[ "$rc" -eq 0 ]]; then
+  echo "prerelease verifier unexpectedly accepted a dummy package" >&2
+  exit 1
+fi
+echo "ok: unsigned-preview verifier rejects dummy package (exit=$rc)"
+
 # Bundle compatibility checker must reject an incomplete app bundle.
 mkdir -p "$TMP_DIR/fake.app/Contents/MacOS"
 rc=0
@@ -107,6 +115,18 @@ if [[ -f "$workflow" ]]; then
   fi
   if grep -q '^  publish:' "$workflow"; then
     echo "unexpected early publish job" >&2
+    exit 1
+  fi
+  if grep -q 'secrets\.' "$workflow"; then
+    echo "unsigned prerelease workflow must not require repository secrets" >&2
+    exit 1
+  fi
+  if ! grep -q -- '--unsigned-prerelease' "$workflow" || ! grep -q -- '--prerelease' "$workflow"; then
+    echo "unsigned prerelease workflow flags missing" >&2
+    exit 1
+  fi
+  if [ "$(grep -c 'gh release create' "$workflow")" -ne 1 ]; then
+    echo "release workflow must contain exactly one gh release create" >&2
     exit 1
   fi
 fi

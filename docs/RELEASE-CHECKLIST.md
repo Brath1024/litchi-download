@@ -282,3 +282,38 @@
 2. 需业主/管理员按 `docs/macos-release-signing.md` §3 在 GitHub UI 配置 7 个 Secrets（`MACOS_APP_CERT_P12_BASE64`、`MACOS_APP_CERT_PASSWORD`、`MACOS_INSTALLER_CERT_P12_BASE64`、`MACOS_INSTALLER_CERT_PASSWORD`、`MACOS_NOTARY_KEY_P8_BASE64`、`MACOS_NOTARY_KEY_ID`、`MACOS_NOTARY_ISSUER_ID`）与可选 `MACOS_ARM64_RUNNER`（默认 `macos-14`，必须 arm64）；本 worker 未改仓库 Secrets/设置。
 3. PR #2 需总监审核合并到 `main`；之后由发布负责人在真实凭据/干净 macOS 验收到位后按唯一匹配 `v0.5.0` tag 触发，并核验公开下载 SHA-256。
 4. 公开前处理 13 个 crate 缺失许可证文本复核；可选 `.icns`、干净 macOS 可见安装/首次启动验收。未满足前**不打 tag、不发 Release、不上传未签名包**。
+
+## 12. 按业主最新指令改为 unsigned/unnotarized macOS arm64 技术预览预发布（2026-12-28，未合并/未打 tag/未发布）
+
+- 业主最新指令（覆盖 §11 将 Developer ID/公证作为门槛的设定）：**无需公证，直接打包发布**；停止将 Developer ID/公证作为本次门槛；明确标注 unsigned/unnotarized、macOS arm64、系统可能阻止运行，不提供绕过 Gatekeeper 指引；优先最小调整现有 PR #2、双语说明和预发布流程，防止源码 Release 抢发或重复发布。仅指定仓库，不提前打标签、不弹窗、不写 AIHOT。
+- 本机预发布构建与无头验收已完成（见 12.2）；**尚未打 tag、未创建 GitHub prerelease、未上传安装包、未合并 PR #2、未改仓库设置/Secrets 或系统**；需待总监合并后从准确 `main` SHA 核对构建/哈希再打 `v0.5.0`、发布 prerelease、上传 pkg+SHA-256 并核验公开下载。
+- 精确配置/流程/评估见 [`docs/macos-release-signing.md`](macos-release-signing.md) 与 `desktop/README.md`。
+
+### 12.1 最小调整清单
+
+| 文件 | 调整 |
+|---|---|
+| `desktop/scripts/build-macos-installer.sh` | 新增 `--unsigned-prerelease` 模式（无需凭据/Secrets）：构建并输出 `litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg` + `SHA256SUMS.txt`，自动运行 `verify-macos-prerelease.sh`，打印 unsigned/unnotarized、系统可能阻止、无 Gatekeeper 绕过指引的警告；保留默认 fail-closed 签名路径作为未来可选方案与 `--stage-only` 无凭据兼容测试。 |
+| `desktop/scripts/verify-macos-prerelease.sh`（新增） | 校验 unsigned 预览包：SHA-256 匹配与 `shasum -c`；`pkgutil --check-signature` 必须 `Status: no signature` 且不得出现 Developer ID Installer；`stapler validate` 必须无票券；展开 `.pkg` 后 app 不得有证书 Authority、须 `Signature=adhoc` 且无 notarization ticket；`check-macos-bundle.sh`（版本/ID/minos 11.0/许可证/4 Mach-O arm64/系统依赖）；`Rust-dependencies.txt` 存在且无 GPL/AGPL/LGPL 标识；任一项不符退出 1。 |
+| `.github/workflows/release.yml` | 改为无 Secrets 的 unsigned 预发布流程：`gate`（版本/tag、tag 提交已合并 `origin/main`、已发布 Release 幂等跳过、遗留 draft 失败）→ `ci` → `build-macos`（arm64 runner；安装隔离依赖 + ffmpeg 合成夹具；`--unsigned-prerelease` 构建 → `verify-macos-prerelease.sh` → `node verify-macos-package.mjs <pkg>` 隐藏原生 WKWebView 首启/解析/合成下载/取消验收；上传 `.pkg` + `SHA256SUMS.txt`）→ `verify-macos-artifact`（macOS 独立复核下载 artifact 的 SHA-256、unsigned/unnotarized 标签、解包 bundle 兼容/许可）→ `release`（仅此 job `contents: write`；再次校验 SHA-256 → `gh release create --draft --prerelease --verify-tag` 附 pkg+SHA256SUMS → `gh release download` 校验 draft 附件 SHA-256 与逐字节一致 → `gh release edit --draft=false` 公开为 prerelease；失败删除 draft；已发布则跳过）。不再由 tag 先发源码版；不需任何 GitHub Secrets；保留可选 `MACOS_ARM64_RUNNER`（默认 `macos-14` 必须 arm64）。 |
+| `desktop/scripts/test-macos-release-gates.sh` | 增加 unsigned 预览 verifier 拒绝 dummy 包的负向测试，及工作流无 Secrets/`--unsigned-prerelease`/`--prerelease`/唯一 `gh release create` 静态断言。 |
+| `desktop/README.md`、`README.md`、`README.en.md`、`docs/macos-release-signing.md`、`docs/DEVELOPMENT-LOG.md` | 双语明确标注 unsigned/unnotarized、macOS arm64、系统可能阻止、无 Gatekeeper 绕过指引；记录产物名/哈希、预览流程与未发布状态；删除已由新 pruned 包取代的本地旧未签名候选文件。未改 `LICENSE`/契约/AIHOT/仓库设置/Secrets。 |
+
+### 12.2 本机无凭据验收证据（2026-12-28，Apple Silicon / macOS 27.3）
+
+| 检查 | 结果 |
+|---|---|
+| 构建 `./desktop/scripts/build-macos-installer.sh --unsigned-prerelease` | 输出 `desktop/dist-macos/litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg`，**18,146,049 bytes（17M）**，SHA-256 `2ccd9b08d60b44793d184bb0874783ab099941a38c1bdaef65577dbe9a80bf05`；`SHA256SUMS.txt` 一致；`bundle_check_ok macho=4 arch=arm64 minos<=11.0 deps=system-only` |
+| 标签/签名校验 | `./desktop/scripts/verify-macos-prerelease.sh <pkg> SHA256SUMS.txt 0.5.0` → `prerelease_verification_ok ... sha256_verified=true signed=false notarized=false stapled=false unsigned_unnotarized_label=true bundle_checked=true license_manifest_checked=true`；`pkgutil --check-signature` = `Status: no signature`；app `Signature=adhoc`、`TeamIdentifier=not set`；Gatekeeper 评估 exit 1（未签名，不绕过） |
+| 解包 + 核心首启 + 合成媒体无头验收 | `node desktop/scripts/verify-macos-package.mjs <pkg>` → `ok:true` 11/11：隐藏原生 WKWebView 无可见窗口；健康「核心已连接 · v0.5.0」；解析 `clip.mp4` options `["", "mp4"]`；下载成功并产出「已保存 1 个文件」；manifest `yt-dlp 2026.12.12`、`ffmpeg.available=false`、文件 SHA-256 与临时生成 4,184 B 合成 clip 一致（`d88c185d140fc490ec0c96998be1357634dfc0bed06d8f787919ae496efeef30`）；取消→DOM 124ms、启动就绪 1544.5ms、下载 356ms；`lingering_processes=[]`；仅使用合成媒体，未复制/发布受保护媒体 |
+| 裁剪运行时/依赖 | 4 个 Mach-O：`litchi-desktop`、`python3.12`、`_crypt`、`_dbm`；均为 thin arm64、minos 11.0；依赖仅系统/@rpath（`deps=system-only`）；无 Tk/libpython 残留；裁剪运行时 `env -i PATH=/usr/bin:/bin` 冒烟通过（CPython 3.12.16/OpenSSL 3.5.9/sqlite3/ctypes/yt-dlp 2026.12.12） |
+| 许可 | 随包项目 LICENSE/NOTICE、CPython PSF-2.0、yt-dlp Unlicense、`Rust-Cargo.lock.txt`、`Rust-dependencies.txt`（218 个外部 crate，无 GPL/AGPL/LGPL，MPL-2.0 5 个）与 205 个 crate 许可证文件；13 个 crate 归档缺许可证文件（含 MPL-2.0 `selectors`）保留为公开前复核项；ffmpeg/ffprobe 未捆绑；Go 仅本模块 |
+| 负向/静态 gate 测试 | `./desktop/scripts/test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`：5 个签名配置缺失/错误用例 exit 1 且 0 个 `.pkg`；签名 verifier 与 unsigned 预览 verifier 均拒绝 dummy 包；bundle checker 拒绝不完整 app；工作流 5 job/权限/needs/无 Secrets/`--unsigned-prerelease`/`--prerelease`/draft→下载校验→undraft/唯一 `gh release create`/gate main 祖先与版本 tag 检查全部通过；`bash -n`、`node --check`、YAML 解析与全部 `run` 块语法检查通过 |
+| 旧候选清理 | 上一轮本地未签名候选 `...-unsigned-candidate.pkg`（27M，未发布）已被新 pruned 包取代并从 `desktop/dist-macos/` 删除；未上传过任何旧候选 |
+
+### 12.3 后续（阻塞于总监合并，未执行）
+
+1. 本分支提交 PR #2 并核对 GitHub Actions CI；向协调者报告准确 PR SHA。
+2. 待总监审核合并到 `main` 后，从合并后的准确 `main` SHA 复核版本/CI/构建（arm64 runner、`--unsigned-prerelease`、`verify-macos-prerelease.sh`、隐藏 `verify-macos-package.mjs`）与哈希。
+3. 按仓库版本方案推送唯一匹配 `v0.5.0` tag，触发 `Release` workflow：构建 unsigned/unnotarized `.pkg`、无头验收、独立 verify job、draft prerelease 附件校验后公开为 GitHub **prerelease**，上传 `litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg` + `SHA256SUMS.txt`。
+4. 发布后核验公开下载的 `.pkg` 与 `SHA256SUMS.txt` 的 SHA-256 与 CI/本机一致，并确认 Release 标注 unsigned/unnotarized、macOS arm64、系统可能阻止、无 Gatekeeper 绕过指引；保持不打重复 tag/Release、不改其他仓库/设置/AIHOT。
