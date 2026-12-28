@@ -195,3 +195,48 @@
 
 - 当前仅推送到现有候选分支 `preview/technical-preview-0.5.0`（草稿 PR #1），本次文档提交会由 PR #1 触发 CI 复跑；**未合并、未打 tag、未创建 Release、未修改仓库设置**；未弹窗、未写真实 AIHOT、未探测不允许的第三方站点或下载受保护/版权媒体。
 - 真实第三方平台 extractor/采集、抖音图文 note 与真实短链、快手、桌面可见前台窗口/真实帧时间/长时稳定性、打包签名、真实 AIHOT 写入等既有未验证项保持不变；CI 的 `desktop` job 已在 Linux runner 验证编译/测试，但隐藏 WKWebView 与打包不在 CI 内，Windows 未覆盖。
+
+## 10. 技术预览 macOS 安装包候选（2026-12-28，未签名/未发布/待总监合并）
+
+- 工作区：隔离 worktree（分支 `Brath1024/release-installers`，基线 `main`/`origin/main` `84cd5b5` 主分支 CI 全绿；未修改其他 worktree）。工作树外本机构建产物在 gitignored `desktop/dist-macos/` 与 `desktop/.toolchain/`、`desktop/target/`、`desktop/.cache/`、`core/.venv/`。
+- 目标：在保持安全发布前提的前提下，落实**可独立安装运行的最小 macOS 安装包候选**——不只是壳，而是捆绑 Python 核心运行时与固定 `yt-dlp==2026.12.12`，首启自动拉起仅回环核心；若缺签名/本机验收/安全发布前提则停在已验证候选，不发布残缺包。
+
+### 10.1 变更清单
+
+| 文件 | 变更 |
+|---|---|
+| `desktop/src-tauri/src/core_runtime.rs`（新增） | 当 `.app/Contents/MacOS/` 布局内存在捆绑运行时且未显式提供 `LITCHI_REST_TOKEN` 时：从 `/dev/urandom` 生成 64 hex 令牌，启动捆绑 `Resources/python/bin/python3 -B -s -m litchi_download serve --enable --allow-network --port 0`（仅 `127.0.0.1`、随机端口），清理 `LITCHI_AIHOT_*`/`LITCHI_CAPTURE_*`/`PYTHON*`/`VIRTUAL_ENV` 等环境并显式设置 `PYTHONPATH=Resources/core/src:Resources/site-packages`、`PYTHONNOUSERSITE=1`、`PYTHONDONTWRITEBYTECODE=1`、`LITCHI_REST_TOKEN`；15s 超时读取并严格校验 ready JSON（`event=ready`、`service=litchi-rest`、`host=127.0.0.1`、端口非 0）；`CoreSupervisor` 负责退出时 kill/wait；2 个 Rust 单测（布局检测、令牌/ready 校验） |
+| `desktop/src-tauri/src/lib.rs` | `AppState` 集成捆绑启动（显式 `LITCHI_REST_TOKEN` 时保留原环境路径与错误语义；开发树无捆绑资源时保持原 `core_not_configured` 行为）；暴露 `supervisor()`/`core_client()`；`run()` 在事件循环返回后关闭捆绑核心 |
+| `desktop/src-tauri/src/bin/webview-headless.rs` | 使用共享 `AppState`/`core_client` 与 `supervisor`，退出时清理捆绑核心；原有 `LITCHI_REST_TOKEN` 环境路径保持不变 |
+| `desktop/scripts/build-macos-installer.sh`（新增） | 校验四个版本字段一致；构建 WASM 页面与 release `litchi-desktop`/`webview-headless`；组装 `.app`（Info.plist、release 壳、裁剪 CPython 3.12.16、yt-dlp 2026.12.12、core/plugins/contracts、许可证）；复制随包许可证与生成 `Rust-dependencies.txt`；`pkgbuild --install-location /` 生成 `litchi-download-0.5.0-macos-arm64-unsigned-candidate.pkg` 与 `SHA256SUMS.txt` |
+| `desktop/scripts/verify-macos-package.mjs`（新增） | 隔离临时目录 `pkgutil --expand-full` 解包；检查 Info.plist/arm64/minos/捆绑布局/签名/Gatekeeper；将隐藏测试宿主复制进临时 `.app/Contents/MacOS` 以同布局自动启动，`PATH=/usr/bin:/bin`、临时 HOME/TMPDIR/输出/状态目录、仅回环合成 fixture，验证首启健康/解析/下载/取消/错误/manifest SHA-256/无残留进程；**从不显示窗口、不安装到 /Applications** |
+| `NOTICE` | 增加捆绑组件声明（CPython 3.12.16 PSF-2.0、yt-dlp 2026.12.12 Unlicense、Rust 依赖清单与许可证位置、ffmpeg/ffprobe 未捆绑） |
+| `desktop/.gitignore`、`desktop/README.md` | 忽略 `dist-macos/`、`.cache/`；记录候选内容、支持范围、签名/公证状态、验证证据、限制与发布前置条件 |
+| `docs/RELEASE-CHECKLIST.md`、`docs/DEVELOPMENT-LOG.md`、`README.md`、`README.en.md` | 发布/开发记录与本轮状态同步（仅文档） |
+
+### 10.2 本机验证证据（2026-12-28，Apple Silicon / macOS 27.3，arm64）
+
+| 检查 | 命令 / 方法 | 结果 |
+|---|---|---|
+| 安装包构建 | `./desktop/scripts/build-macos-installer.sh` | `dist-macos/litchi-download-0.5.0-macos-arm64-unsigned-candidate.pkg`，27,258,338 bytes（26M），SHA-256 `701d6e9b023385d3c4b81de25e36eca6de1d48b56ea65ea268c05e82e4efd605`；`SHA256SUMS.txt` 一致；`.app` 约 77M |
+| 安装包解包 + 隐藏原生 WKWebView 真实运行 | `node desktop/scripts/verify-macos-package.mjs dist-macos/litchi-download-0.5.0-macos-arm64-unsigned-candidate.pkg` | `ok:true`，11 项 checks 全 true；解包临时 app 的 Info.plist `version/build=0.5.0`、`bundle_id=com.brath.litchidownload`、`LSMinimumSystemVersion=11.0`、`arch=arm64`、`minos=11.0`；隐藏启动 exit 0（无窗口/无 show/focus）；UI 显示「核心已连接 · v0.5.0」；解析 `clip.mp4` options `["", "mp4"]`；下载完成「已保存 1 个文件」；manifest `engine=yt-dlp 2026.12.12`、`ffmpeg.available=false`、文件 SHA-256 与合成 clip 一致（4,184 bytes，`d88c185d140fc490ec0c96998be1357634dfc0bed06d8f787919ae496efeef30`）；取消/错误路径通过；退出后无残留进程（`lingering_processes: []`）；启动就绪 966.6ms、合成剪辑下载 169ms、取消点击→DOM 126ms（隐藏短程 n=1，前两次 1309.0/1415.6ms） |
+| 捆绑运行时冒烟（裁剪后） | `ditto` 复制 staged python 到临时目录，`env -i HOME=... PATH=/usr/bin:/bin TMPDIR=... python3 -B -s -c 'import sys,json,ssl,sqlite3,urllib.request,http.server; ...'` | `3.12.16` + `OpenSSL 3.5.9` 正常导入；裁剪去掉 Tk/pip/venv/headers/idlelib/ensurepip/libpython dylib 等不影响核心 |
+| Rust 格式 / 单测 / 编译检查 | `cargo fmt --all -- --check`；`cargo test --locked -p litchi-desktop-shell --lib`；`cargo test --locked -p litchi-desktop-model -p litchi-desktop-host`（`LITCHI_CORE_PYTHON=core/.venv/bin/python`）；`cargo check --locked -p litchi-desktop-shell --all-targets` | fmt 通过；shell 单测 2/2；model 5 + host 2 + `loopback_core` 1 通过；全目标编译检查通过 |
+| 签名 / 公证 / Gatekeeper 状态 | `pkgutil --check-signature`；`codesign --verify --deep --strict`；`codesign -dv --verbose=4`；`spctl --assess --type execute`；`security find-identity -v -p codesigning` | pkg `Status: no signature`；app `Signature=adhoc`、`TeamIdentifier=not set`、`Info.plist=not bound`；codesign verify 退出 1；spctl 退出 1（Gatekeeper 拒绝）；仅有 Apple Development 证书，无 Developer ID Application/Installer，未公证；未弱化 Gatekeeper/未去 quarantine |
+| 许可审计与随包许可证 | `cargo tree --locked --offline -p litchi-desktop-shell --target aarch64-apple-darwin --format '{p}|{l}'`；检查 `Resources/licenses/`（含 `Rust-dependencies.txt`、`CPython-3.12.16-LICENSE.txt`、`yt-dlp-2026.12.12-UNLICENSE.txt`、`litchi-download-LICENSE/NOTICE`、`Rust-Cargo.lock.txt` 与 `rust-dependencies/`）；Go `go list -m all` | 清单 221 行（含 3 个本地 workspace crate；218 个外部 crate）：MIT/Apache-2.0/BSD/MPL-2.0/Unicode-3.0/Zlib 等，**无 GPL/AGPL/LGPL**；MPL-2.0 5 个：cssparser/cssparser-macros/dtoa-short/option-ext/selectors；205 个 crate 随包复制许可证文件，13 个归档无许可证文件（alloc-stdlib/block2/dispatch2/objc2/objc2-app-kit/objc2-core-foundation/objc2-encode/objc2-exception-helper/objc2-foundation/objc2-quartz-core/objc2-web-kit/plist/selectors，保留声明许可标识）；CPython/yt-dlp/项目许可证已随包；Go 模块仅本模块无第三方 |
+| 包内容与敏感媒体扫描 | `pkgutil --payload-files`；检查临时验证目录；`git status`/`git diff --check` | 包内无 `.env`/密钥/第三方媒体/用户数据（仅标准 Python/yt-dlp/cookie 相关源码名与随包许可证）；验证仅使用临时生成并清理的合成 `clip.mp4`/`slow.mp4`（4184 B），未复制或发布受保护媒体；未读取凭据；未 sudo、未改全局环境、未写入业主 `/Applications`、未弹出任何可见窗口 |
+
+### 10.3 支持范围与已知限制
+
+- 支持：macOS 11.0+ arm64（Apple Silicon）最小安装包候选 `.pkg`（安装路径 `/Applications/litchi-download.app`，payload 结构由 `pkgbuild` 生成）；不含 x86_64/universal/Windows/Linux 安装包。
+- 运行依赖：自含 CPython 3.12.16 + yt-dlp 2026.12.12 + 核心源码/契约/插件；**不捆绑 ffmpeg/ffprobe**（单文件直链下载已验证不需要；多流合并需用户自备 ffmpeg 于 PATH；manifest 如实记录 `ffmpeg.available=false`）。
+- 未验证：生产 `litchi-desktop` 可见窗口首次启动/真实双击 `.pkg` 安装、Gatekeeper 首次启动交互、可见前台渲染/rAF/长时稳定性；隐藏测试宿主验证了同一 `AppState` 自动启动逻辑、同一 UI/生产 5 命令与真实捆绑核心（不显示窗口）；无 `.icns` 图标；未公证/未 staple；真实第三方平台仍未验证。
+- 安全边界：捆绑核心只监听 `127.0.0.1` 随机端口并使用进程内随机令牌；`--allow-network` 仍为桌面受信本机流程入口（边界同 `SECURITY.md`，不是沙箱）；不安装 CA、不做 TLS 拦截、不改系统代理、不内置账号/Cookie/密钥；未复制或发布第三方/受保护媒体。
+
+### 10.4 阻塞与后续步骤（未打 tag、未发布）
+
+1. **签名与公证阻塞**：缺 Developer ID Application + Developer ID Installer 证书与公证凭据；尚未对嵌套 Python 可执行文件/库与 `.app`、`.pkg` 签名、公证、staple。当前包为内部未签名候选，不可发布或标为可用。
+2. **合并阻塞**：本轮改动位于隔离分支 `Brath1024/release-installers`，需经 PR 由总监审核合并到 `main`（不擅自改 `main`）；本机基线 `84cd5b5` 主分支 CI 全绿，本分支 PR 的 GitHub Actions 结果以 PR checks 为准。
+3. **发布工作流缺口**：`.github/workflows/release.yml` 目前仅创建源码 Release（无安装包构建/上传/校验）；需在签名方案落地后按仓库版本/标签方案补齐 macOS 签名构建、`SHA256SUMS` 上传与发布后公开下载/校验步骤，再推唯一匹配 `v0.5.0` tag。
+4. **本机验收补项**：若安全前提允许受控窗口，补一次可见前台首次启动/双击安装验收；在不弹窗约束下保持如实标记未验证。
+5. 保持隔离工作区与候选产物（`desktop/dist-macos/`，gitignored）：`litchi-download-0.5.0-macos-arm64-unsigned-candidate.pkg` + `SHA256SUMS.txt`，当前分支**无 tag、无 Release、未发布**。

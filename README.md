@@ -4,7 +4,7 @@
 
 **一个面向合法、获授权内容工作流的开源技术参考实现**：用 Python 统一核心封装 yt-dlp（外部依赖，不复制源码），通过 CLI、stdio MCP 与仅回环 REST + OpenAPI 薄适配器对外提供能力，配套 Tauri 2 壳 + Rust/WASM 桌面前端、仅面向**本机显式授权回环 HTTP 测试源**的 Go 采集服务，以及默认 dry-run 的 AIHOT 推送客户端。
 
-> **技术预览（0.5.0，仅源码）**：位于候选分支 `preview/technical-preview-0.5.0` / [草稿 PR #1](https://github.com/Brath1024/litchi-download/pull/1)（未合并、未打 tag、未发布、无预编译包或桌面安装包）。真实第三方平台 extractor / 下载尚未实测；桌面仅完成无头构建/测试与隐藏窗口原生 WKWebView 真实 IPC 验证，**可见前台窗口、真实帧时间与长时稳定性未测**；平台覆盖与性能请以下方验证矩阵为准。
+> **技术预览（0.5.0，仅源码）**：位于候选分支 `preview/technical-preview-0.5.0` / [草稿 PR #1](https://github.com/Brath1024/litchi-download/pull/1) 与发布候选分支 `Brath1024/release-installers`（未合并、未打 tag、未发布）；本机已构建**未签名/未公证、未发布的 macOS arm64 安装包候选**（仅内部隐藏宿主解包验证，Gatekeeper 拒绝，不可分发，见 [`desktop/README.md`](desktop/README.md)）。真实第三方平台 extractor / 下载尚未实测；桌面仅完成无头构建/测试与隐藏窗口原生 WKWebView 真实 IPC 验证，**可见前台窗口、真实帧时间与长时稳定性未测**；平台覆盖与性能请以下方验证矩阵为准。
 
 > ⚠️ 仅用于合法、获授权的内容与技术研究。请遵守目标平台服务条款、robots 协议与著作权法律；**不绕过 DRM、付费墙、验证码、风控或访问控制**；不内置账号、Cookie 或任何密钥。自动化验证只使用本机回环合成媒体与 fixtures，不下载第三方媒体。
 
@@ -119,9 +119,9 @@ LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin
 | Python 核心 + CLI | 60 个本机回环/防御性回归用例通过；干净虚拟环境安装 `yt-dlp==2026.12.12` 后，本机合成媒体 resolve/download 产生含 SHA-256 的 manifest | 未运行任何第三方平台 extractor、未下载第三方媒体；抖音图文 note 返回 `unsupported_note`；快手未支持 |
 | 适配器（MCP / REST / AIHOT） | MCP 11 工具与 REST 11 路由的回环测试、Bearer 鉴权、Host/Origin 校验、URL 网络默认禁用、MCP AIHOT 强制 dry-run、AIHOT 仅用 dry-run 与本机专用测试 HTTP 服务验证 | 公网/多客户端并发压测与官方 SDK 互操作未测；未向真实 AIHOT 发写请求；Windows/Linux 锁语义未测 |
 | Go 回环采集 | `gofmt`/`go vet`/`go test`/构建通过；本机回环自制媒体 + 会话令牌 + Host/Origin/限额/停止释放验证 | 仅本机回环明文 `http://`；HTTPS 上游、外部目标、CONNECT、第三方流量、Linux/Windows 运行未测；不装 CA、不做 TLS 拦截/解密 |
-| 桌面前端 | model/host 单测与真实 Python 核心回环集成、WASM 构建、生产壳与隐藏测试宿主编译检查、无头 Chrome（mock IPC）冒烟；隐藏窗口原生 WKWebView 真实 IPC 10/10 轮（解析/格式/下载/取消/错误/10k 队列）；隐藏短程取消点击→DOM 101–247ms（n=10，≤300ms 目标） | **可见前台窗口、真实 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU、WebKit XPC 内存、服务端完全停滞时的协作取消未测**；未打包、未签名、无 `.app`/`.dmg`；Linux/Windows 桌面运行未验证 |
+| 桌面前端 | model/host 单测与真实 Python 核心回环集成、WASM 构建、生产壳与隐藏测试宿主编译检查、无头 Chrome（mock IPC）冒烟；隐藏窗口原生 WKWebView 真实 IPC 10/10 轮（解析/格式/下载/取消/错误/10k 队列）；隐藏短程取消点击→DOM 101–247ms（n=10，≤300ms 目标）；本机未签名/未公证 macOS arm64 `.pkg` 候选（捆绑 CPython 3.12.16 + yt-dlp 2026.12.12，解包临时目录隐藏宿主验证首启/健康/解析/合成媒体下载/取消） | **可见前台窗口、真实 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU、WebKit XPC 内存、服务端完全停滞时的协作取消未测**；候选未签名/未公证、Gatekeeper 拒绝、未发布，未做真实双击安装/可见首次启动，未捆绑 ffmpeg，无 `.icns` 图标；Linux/Windows 桌面运行未验证 |
 | 平台登记（15 个） | 只读 yt-dlp `2026.12.12` 支持度登记 + 2026-12-27 合规探测快照（`metadata_found` 6、`metadata_missing` 4、`skipped_robots` 5） | **不等同平台可用或覆盖**；未运行 extractor、未读登录态/Cookie、未绕过任何风控/会员/地区限制；详见 [`docs/platform-coverage.md`](docs/platform-coverage.md) |
-| CI / Release | 候选分支 GitHub Actions CI（`test` + `desktop`）已通过：Go 格式/vet/test/build、ruff、JSON 契约、60 个 Python 用例、Rust 格式/model/host/loopback 集成/WASM/壳编译检查 | Release 工作流仅由 `v*` tag 触发且**尚未触发**；无 tag、无 Release、无预编译产物；Linux CI 已实跑，macOS 隐藏 WKWebView 与打包不在 CI 内；Windows 未覆盖 |
+| CI / Release | 候选分支 GitHub Actions CI（`test` + `desktop`）已通过：Go 格式/vet/test/build、ruff、JSON 契约、60 个 Python 用例、Rust 格式/model/host/loopback 集成/WASM/壳编译检查；发布候选分支新增 Rust 单测/格式/编译检查与未签名 macOS 候选本机验证（分支 PR 以 GitHub Actions 为准） | Release 工作流仅由 `v*` tag 触发且**尚未触发**；无 tag、无 Release、无已发布产物；未签名候选仅本机验证、未上传；Linux CI 已实跑，macOS 隐藏 WKWebView 与打包不在 CI 内；Windows 未覆盖 |
 
 ## 安全限制
 

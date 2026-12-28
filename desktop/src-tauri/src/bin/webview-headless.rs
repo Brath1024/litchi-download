@@ -266,6 +266,7 @@ async fn run_full(
     startup_ms: f64,
     rss_ready_kb: Option<u64>,
     ready_probe: &Value,
+    core_client: Option<CoreClient>,
     queue_store: Arc<QueueStore>,
     cancel_trace: CancelTrace,
 ) -> Result<Value, String> {
@@ -520,7 +521,7 @@ async fn run_full(
     let stop_polling = Arc::new(AtomicBool::new(false));
     let poll_thread =
         {
-            let client = CoreClient::from_env().ok();
+            let client = core_client;
             let store = Arc::clone(&queue_store);
             let job_id = slow_job_id.clone();
             let core_slot = Arc::clone(&core_terminal);
@@ -964,6 +965,7 @@ async fn run_verification(
     webview: tauri::WebviewWindow,
     started: Instant,
     mode: String,
+    core_client: Option<CoreClient>,
     queue_store: Arc<QueueStore>,
     cancel_trace: CancelTrace,
 ) {
@@ -1014,6 +1016,7 @@ async fn run_verification(
                     startup_ms,
                     rss_ready_kb,
                     &probe_value,
+                    core_client,
                     queue_store,
                     cancel_trace,
                 )
@@ -1043,8 +1046,11 @@ async fn run_verification(
 fn main() {
     let started = Instant::now();
     let mode = std::env::var("LITCHI_HEADLESS_MODE").unwrap_or_else(|_| "full".to_string());
+    let state = AppState::from_env();
+    let supervisor = state.supervisor();
+    let core_client = state.core_client().ok();
     let mut app = tauri::Builder::default()
-        .manage(AppState::from_env())
+        .manage(state)
         .manage(CancelTrace::default())
         .setup(move |app| {
             litchi_desktop_shell::spawn_poller(app);
@@ -1054,8 +1060,18 @@ fn main() {
                 .ok_or("main webview window was not created")?;
             let queue_store = app.state::<AppState>().queue_store();
             let cancel_trace = app.state::<CancelTrace>().inner().clone();
+            let core_client = core_client.clone();
             tauri::async_runtime::spawn(async move {
-                run_verification(handle, webview, started, mode, queue_store, cancel_trace).await;
+                run_verification(
+                    handle,
+                    webview,
+                    started,
+                    mode,
+                    core_client,
+                    queue_store,
+                    cancel_trace,
+                )
+                .await;
             });
             // Safety watchdog: never leave a hidden process hanging.
             let watchdog_handle = app.handle().clone();
@@ -1082,9 +1098,11 @@ fn main() {
     match app {
         Ok(app) => {
             let code = app.run_return(|_, _| {});
+            supervisor.shutdown();
             std::process::exit(code);
         }
         Err(err) => {
+            supervisor.shutdown();
             eprintln!("failed to build headless webview app: {err}");
             std::process::exit(2);
         }

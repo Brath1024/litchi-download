@@ -12,3 +12,18 @@ Upstream projects this work is based on / references:
 
 If code is copied or adapted from an upstream project, the original copyright
 notice and license apply; changes should be noted in file headers and commit messages.
+
+Bundled macOS installer components (technical preview candidate):
+
+- CPython 3.12.16 runtime (python-build-standalone, PSF-2.0; license text in
+  Resources/licenses/CPython-3.12.16-LICENSE.txt and lib/python3.12/LICENSE.txt).
+- yt-dlp 2026.12.12 (The Unlicense; license text in
+  Resources/licenses/yt-dlp-2026.12.12-UNLICENSE.txt), installed as an external
+  pinned dependency; no yt-dlp source is copied into this repository.
+- Rust crate dependencies pinned in desktop/Cargo.lock and enumerated with
+  their declared licenses in Resources/licenses/Rust-dependencies.txt.
+  License files shipped in the crate archives are copied under
+  Resources/licenses/rust-dependencies/; crates without a bundled license file
+  in their archive retain the license identifier recorded in that list.
+- ffmpeg / ffprobe are NOT bundled; stream merging requires a separately
+  installed ffmpeg on PATH (single-file downloads work without it).

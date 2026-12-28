@@ -1,22 +1,46 @@
 //! Tauri 2 shell exposing a narrow typed command surface over the Python core REST API.
 
+mod core_runtime;
+
 use litchi_desktop_host::{CoreClient, CoreConfig, QueueStore};
 use litchi_desktop_model::{BridgeError, HealthSummary, JobPage, Metadata, Task};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{Manager, State};
 
+pub use core_runtime::CoreSupervisor;
+
 pub struct AppState {
     core: Arc<Result<CoreClient, BridgeError>>,
     queue: Arc<QueueStore>,
+    supervisor: Arc<CoreSupervisor>,
 }
 
 impl AppState {
     pub fn from_env() -> Self {
-        let core = CoreConfig::from_env().map(CoreClient::new);
+        let queue = Arc::new(QueueStore::new());
+        let token_from_env = std::env::var_os("LITCHI_REST_TOKEN")
+            .map(|value| !value.is_empty())
+            .unwrap_or(false);
+        let (core, supervisor) = if token_from_env {
+            (
+                CoreConfig::from_env().map(CoreClient::new),
+                CoreSupervisor::none(),
+            )
+        } else {
+            match core_runtime::launch_if_bundled() {
+                Ok(Some(launched)) => (Ok(launched.client), launched.supervisor),
+                Ok(None) => (
+                    CoreConfig::from_env().map(CoreClient::new),
+                    CoreSupervisor::none(),
+                ),
+                Err(err) => (Err(err), CoreSupervisor::none()),
+            }
+        };
         Self {
             core: Arc::new(core),
-            queue: Arc::new(QueueStore::new()),
+            queue,
+            supervisor,
         }
     }
 
@@ -24,8 +48,16 @@ impl AppState {
         Arc::clone(&self.queue)
     }
 
-    fn client(&self) -> Result<CoreClient, BridgeError> {
+    pub fn supervisor(&self) -> Arc<CoreSupervisor> {
+        Arc::clone(&self.supervisor)
+    }
+
+    pub fn core_client(&self) -> Result<CoreClient, BridgeError> {
         self.core.as_ref().clone()
+    }
+
+    fn client(&self) -> Result<CoreClient, BridgeError> {
+        self.core_client()
     }
 }
 
@@ -122,8 +154,10 @@ pub fn spawn_poller<R: tauri::Runtime>(app: &tauri::App<R>) {
 }
 
 pub fn run(context: tauri::Context<tauri::Wry>) {
-    tauri::Builder::default()
-        .manage(AppState::from_env())
+    let state = AppState::from_env();
+    let supervisor = state.supervisor();
+    let result = tauri::Builder::default()
+        .manage(state)
         .setup(|app| {
             spawn_poller(app);
             if let Some(window) = app.get_webview_window("main") {
@@ -139,6 +173,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             commands::cancel_job,
             commands::queue_page
         ])
-        .run(context)
-        .expect("error while running litchi-download desktop");
+        .run(context);
+    supervisor.shutdown();
+    result.expect("error while running litchi-download desktop");
 }
