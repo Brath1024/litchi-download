@@ -1,0 +1,796 @@
+//! Shared typed DTOs, validation, and virtual-list/pagination helpers for the desktop bridge.
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::fmt;
+
+pub const MAX_URL_LENGTH: usize = 2048;
+pub const MAX_FORMAT_LENGTH: usize = 120;
+pub const DEFAULT_FORMAT: &str = "bestvideo*+bestaudio/best";
+pub const QUEUE_PAGE_SIZE: usize = 100;
+pub const MAX_QUEUE_PAGE: usize = 200;
+pub const QUEUE_ROW_HEIGHT: f64 = 64.0;
+pub const QUEUE_VIEWPORT_HEIGHT: f64 = 420.0;
+pub const QUEUE_OVERSCAN: usize = 4;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct BridgeError {
+    pub code: String,
+    pub message: String,
+}
+
+impl BridgeError {
+    pub fn new(code: &str, message: impl Into<String>) -> Self {
+        Self {
+            code: code.to_string(),
+            message: message.into(),
+        }
+    }
+}
+
+impl fmt::Display for BridgeError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}: {}", self.code, self.message)
+    }
+}
+
+impl std::error::Error for BridgeError {}
+
+pub fn validate_url(raw: &str) -> Result<String, BridgeError> {
+    let url = raw.trim();
+    if url.is_empty() || url.len() > MAX_URL_LENGTH {
+        return Err(BridgeError::new(
+            "invalid_url",
+            format!("url must be 1..{MAX_URL_LENGTH} characters"),
+        ));
+    }
+    if url.chars().any(|c| (c as u32) < 0x20 || c == '\u{7f}') {
+        return Err(BridgeError::new(
+            "invalid_url",
+            "url must not contain control characters",
+        ));
+    }
+    let (scheme, rest) = url
+        .split_once("://")
+        .ok_or_else(|| BridgeError::new("invalid_url", "url is malformed"))?;
+    let scheme = scheme.to_ascii_lowercase();
+    if scheme != "http" && scheme != "https" {
+        return Err(BridgeError::new(
+            "invalid_url",
+            "url scheme must be http or https",
+        ));
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.is_empty() {
+        return Err(BridgeError::new("invalid_url", "url must include a host"));
+    }
+    if authority.contains('@') {
+        return Err(BridgeError::new(
+            "invalid_url",
+            "url must not contain credentials",
+        ));
+    }
+    let (host, port) = if let Some(stripped) = authority.strip_prefix('[') {
+        let end = stripped
+            .find(']')
+            .ok_or_else(|| BridgeError::new("invalid_url", "url is malformed"))?;
+        let host = &stripped[..end];
+        let tail = &stripped[end + 1..];
+        let port = if let Some(p) = tail.strip_prefix(':') {
+            Some(p)
+        } else if tail.is_empty() {
+            None
+        } else {
+            return Err(BridgeError::new("invalid_url", "url is malformed"));
+        };
+        (host, port)
+    } else if let Some((h, p)) = authority.rsplit_once(':') {
+        (h, Some(p))
+    } else {
+        (authority, None)
+    };
+    if host.is_empty() {
+        return Err(BridgeError::new("invalid_url", "url must include a host"));
+    }
+    if let Some(port) = port {
+        if port.is_empty() || !port.chars().all(|c| c.is_ascii_digit()) {
+            return Err(BridgeError::new("invalid_url", "url is malformed"));
+        }
+        let port: u32 = port
+            .parse()
+            .map_err(|_| BridgeError::new("invalid_url", "url is malformed"))?;
+        if port == 0 || port > 65535 {
+            return Err(BridgeError::new("invalid_url", "url port is out of range"));
+        }
+    }
+    Ok(url.to_string())
+}
+
+pub fn validate_format(selector: Option<&str>) -> Result<String, BridgeError> {
+    let Some(selector) = selector else {
+        return Ok(DEFAULT_FORMAT.to_string());
+    };
+    let selector = selector.trim();
+    if selector.is_empty() || selector.len() > MAX_FORMAT_LENGTH {
+        return Err(BridgeError::new(
+            "invalid_format",
+            format!("format must be 1..{MAX_FORMAT_LENGTH} characters"),
+        ));
+    }
+    let allowed = |c: char| {
+        c.is_ascii_alphanumeric()
+            || matches!(
+                c,
+                '_' | '.'
+                    | '+'
+                    | '-'
+                    | '/'
+                    | '*'
+                    | '['
+                    | ']'
+                    | '='
+                    | '<'
+                    | '>'
+                    | ':'
+                    | ','
+                    | '~'
+                    | ' '
+            )
+    };
+    if !selector.chars().all(allowed) {
+        return Err(BridgeError::new(
+            "invalid_format",
+            "format contains characters outside the allowed set",
+        ));
+    }
+    Ok(selector.to_string())
+}
+
+pub fn validate_job_id(job_id: &str) -> Result<String, BridgeError> {
+    let valid = !job_id.is_empty()
+        && job_id.len() <= 64
+        && job_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-');
+    if !valid {
+        return Err(BridgeError::new(
+            "invalid_job_id",
+            "job id must match [A-Za-z0-9_-]{1,64}",
+        ));
+    }
+    Ok(job_id.to_string())
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct FormatOption {
+    pub format_id: String,
+    pub ext: Option<String>,
+    pub width: Option<i64>,
+    pub height: Option<i64>,
+    pub fps: Option<f64>,
+    pub video_codec: Option<String>,
+    pub audio_codec: Option<String>,
+    pub has_video: bool,
+    pub has_audio: bool,
+    pub filesize_bytes: Option<i64>,
+    pub bitrate_kbps: Option<f64>,
+    pub protocol: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Subtitle {
+    pub language: String,
+    pub ext: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Engine {
+    pub name: String,
+    pub version: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Metadata {
+    pub schema_version: String,
+    pub platform: String,
+    pub extractor: Option<String>,
+    pub id: Option<String>,
+    pub title: Option<String>,
+    pub url: String,
+    pub original_url: String,
+    pub uploader: Option<String>,
+    pub duration_seconds: Option<f64>,
+    pub upload_date: Option<String>,
+    pub thumbnail_url: Option<String>,
+    pub is_live: bool,
+    pub formats: Vec<FormatOption>,
+    pub subtitles: Vec<Subtitle>,
+    pub fetched_at: String,
+    pub engine: Engine,
+}
+
+pub fn human_size(bytes: i64) -> String {
+    if bytes < 0 {
+        return "-".to_string();
+    }
+    let value = bytes as f64;
+    if value >= 1024.0 * 1024.0 * 1024.0 {
+        format!("{:.2} GB", value / (1024.0 * 1024.0 * 1024.0))
+    } else if value >= 1024.0 * 1024.0 {
+        format!("{:.1} MB", value / (1024.0 * 1024.0))
+    } else if value >= 1024.0 {
+        format!("{:.1} KB", value / 1024.0)
+    } else {
+        format!("{} B", bytes)
+    }
+}
+
+pub fn format_option_label(fmt: &FormatOption) -> String {
+    let mut parts = Vec::new();
+    if !fmt.format_id.is_empty() {
+        parts.push(fmt.format_id.clone());
+    }
+    match (fmt.width, fmt.height) {
+        (Some(w), Some(h)) if w > 0 && h > 0 => parts.push(format!("{w}x{h}")),
+        (_, Some(h)) if h > 0 => parts.push(format!("{h}p")),
+        _ => {}
+    }
+    if let Some(ext) = fmt.ext.as_deref().filter(|e| !e.is_empty()) {
+        parts.push(ext.to_string());
+    }
+    if let Some(codec) = fmt
+        .video_codec
+        .as_deref()
+        .filter(|c| !c.is_empty() && *c != "none")
+    {
+        parts.push(codec.to_string());
+    }
+    if let Some(bytes) = fmt.filesize_bytes.filter(|b| *b > 0) {
+        parts.push(human_size(bytes));
+    }
+    if parts.is_empty() {
+        "format".to_string()
+    } else {
+        parts.join(" · ")
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum TaskStatus {
+    Queued,
+    Running,
+    Paused,
+    Succeeded,
+    Failed,
+    Canceled,
+}
+
+impl TaskStatus {
+    pub fn is_terminal(self) -> bool {
+        matches!(self, Self::Succeeded | Self::Failed | Self::Canceled)
+    }
+
+    pub fn label_zh(self) -> &'static str {
+        match self {
+            Self::Queued => "排队中",
+            Self::Running => "下载中",
+            Self::Paused => "已暂停",
+            Self::Succeeded => "已完成",
+            Self::Failed => "失败",
+            Self::Canceled => "已取消",
+        }
+    }
+
+    pub fn css_class(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Running => "running",
+            Self::Paused => "paused",
+            Self::Succeeded => "succeeded",
+            Self::Failed => "failed",
+            Self::Canceled => "canceled",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ManifestFile {
+    #[serde(default)]
+    pub path: String,
+    #[serde(default)]
+    pub kind: String,
+    #[serde(default)]
+    pub size_bytes: i64,
+    #[serde(default)]
+    pub sha256: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ManifestSource {
+    #[serde(default)]
+    pub title: Option<String>,
+    #[serde(default)]
+    pub platform: String,
+    #[serde(default)]
+    pub duration_seconds: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct Manifest {
+    #[serde(default)]
+    pub schema_version: String,
+    #[serde(default)]
+    pub task_id: String,
+    #[serde(default)]
+    pub status: String,
+    #[serde(default)]
+    pub source: Option<ManifestSource>,
+    #[serde(default)]
+    pub output_dir: String,
+    #[serde(default)]
+    pub files: Vec<ManifestFile>,
+    #[serde(default)]
+    pub engine: Option<Engine>,
+    #[serde(default)]
+    pub ffmpeg: Option<serde_json::Value>,
+    #[serde(default)]
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct TaskPayload {
+    #[serde(default)]
+    pub url: String,
+    #[serde(default)]
+    pub output_dir: String,
+    #[serde(default)]
+    pub format_selector: String,
+    #[serde(default)]
+    pub manifest: Option<Manifest>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Task {
+    pub id: String,
+    pub kind: String,
+    pub status: TaskStatus,
+    pub progress: f64,
+    pub error: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub payload: TaskPayload,
+}
+
+impl Task {
+    pub fn is_active(&self) -> bool {
+        !self.status.is_terminal()
+    }
+
+    pub fn display_title(&self) -> String {
+        if let Some(manifest) = &self.payload.manifest {
+            if let Some(source) = &manifest.source {
+                if let Some(title) = source.title.as_deref().filter(|t| !t.trim().is_empty()) {
+                    return title.to_string();
+                }
+            }
+        }
+        if !self.payload.url.is_empty() {
+            return self.payload.url.clone();
+        }
+        self.id.clone()
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct JobPage {
+    pub offset: usize,
+    pub limit: usize,
+    pub total: usize,
+    pub items: Vec<Task>,
+    pub revision: u64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct HealthSummary {
+    pub status: String,
+    pub name: String,
+    pub version: String,
+    pub stage: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct VirtualWindow {
+    pub start: usize,
+    pub end: usize,
+    pub total: usize,
+    pub total_height_px: f64,
+}
+
+impl VirtualWindow {
+    pub fn len(&self) -> usize {
+        self.end.saturating_sub(self.start)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// Computes the visible row range with overscan; only these rows should exist in the DOM.
+pub fn virtual_window(
+    total: usize,
+    row_height: f64,
+    viewport_height: f64,
+    scroll_top: f64,
+    overscan: usize,
+) -> VirtualWindow {
+    if total == 0 || !row_height.is_finite() || row_height <= 0.0 {
+        return VirtualWindow {
+            start: 0,
+            end: 0,
+            total,
+            total_height_px: 0.0,
+        };
+    }
+    let total_height_px = total as f64 * row_height;
+    let viewport = if viewport_height.is_finite() && viewport_height > 0.0 {
+        viewport_height
+    } else {
+        0.0
+    };
+    let max_scroll = (total_height_px - viewport).max(0.0);
+    let scroll = if scroll_top.is_finite() {
+        scroll_top.clamp(0.0, max_scroll)
+    } else {
+        0.0
+    };
+    let first = ((scroll / row_height).floor() as usize).min(total - 1);
+    let visible_end = ((scroll + viewport) / row_height).ceil() as usize;
+    let last_exclusive = visible_end.max(first + 1).min(total);
+    let start = first.saturating_sub(overscan);
+    let end = last_exclusive.saturating_add(overscan).min(total);
+    VirtualWindow {
+        start,
+        end,
+        total,
+        total_height_px,
+    }
+}
+
+/// Bounded page cache for a long queue; the host serves pages, the UI keeps only a few.
+#[derive(Debug)]
+pub struct QueueCache {
+    page_size: usize,
+    capacity_pages: usize,
+    total: usize,
+    revision: u64,
+    pages: HashMap<usize, Vec<Task>>,
+}
+
+impl QueueCache {
+    pub fn new(page_size: usize, capacity_pages: usize) -> Self {
+        let page_size = page_size.clamp(1, MAX_QUEUE_PAGE);
+        let capacity_pages = capacity_pages.max(1);
+        Self {
+            page_size,
+            capacity_pages,
+            total: 0,
+            revision: 0,
+            pages: HashMap::new(),
+        }
+    }
+
+    pub fn page_size(&self) -> usize {
+        self.page_size
+    }
+
+    pub fn total(&self) -> usize {
+        self.total
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    pub fn page_for_index(&self, index: usize) -> usize {
+        index / self.page_size
+    }
+
+    pub fn page_range(&self, page: usize) -> (usize, usize) {
+        let offset = page.saturating_mul(self.page_size);
+        let remaining = self.total.saturating_sub(offset);
+        (offset, self.page_size.min(remaining))
+    }
+
+    pub fn insert_page(&mut self, page: &JobPage, refresh_page: usize) {
+        if page.revision != self.revision || page.total != self.total {
+            if self.revision != 0 || !self.pages.is_empty() {
+                self.pages.clear();
+            }
+            self.revision = page.revision;
+            self.total = page.total;
+        }
+        if page.offset % self.page_size != 0 || page.items.len() > self.page_size {
+            return;
+        }
+        let page_index = page.offset / self.page_size;
+        if page.items.len() != page.limit && page.limit != 0 {
+            // Partial tail pages are still valid when the total explains the shorter length.
+        }
+        self.pages.insert(page_index, page.items.clone());
+        if self.pages.len() > self.capacity_pages {
+            if let Some(oldest) = self
+                .pages
+                .keys()
+                .copied()
+                .filter(|key| *key != page_index && *key != refresh_page)
+                .min()
+            {
+                self.pages.remove(&oldest);
+            }
+        }
+    }
+
+    pub fn row(&self, index: usize) -> Option<&Task> {
+        if index >= self.total {
+            return None;
+        }
+        let page_index = index / self.page_size;
+        let offset = page_index * self.page_size;
+        self.pages
+            .get(&page_index)
+            .and_then(|items| items.get(index - offset))
+    }
+
+    pub fn is_page_loaded(&self, page: usize) -> bool {
+        self.pages.contains_key(&page)
+    }
+
+    pub fn loaded_pages(&self) -> usize {
+        self.pages.len()
+    }
+}
+
+impl Default for QueueCache {
+    fn default() -> Self {
+        Self::new(QUEUE_PAGE_SIZE, 16)
+    }
+}
+
+pub fn task_query_offset(offset: usize, limit: usize) -> Result<(usize, usize), BridgeError> {
+    if limit == 0 || limit > MAX_QUEUE_PAGE {
+        return Err(BridgeError::new(
+            "invalid_page",
+            format!("limit must be 1..{MAX_QUEUE_PAGE}"),
+        ));
+    }
+    Ok((offset, limit))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    fn sample_task(index: usize) -> Task {
+        Task {
+            id: format!("job-{index:05}"),
+            kind: "download".to_string(),
+            status: TaskStatus::Queued,
+            progress: 0.0,
+            error: None,
+            created_at: "2026-12-28T00:00:00+00:00".to_string(),
+            updated_at: "2026-12-28T00:00:00+00:00".to_string(),
+            payload: TaskPayload {
+                url: format!("http://127.0.0.1:8000/clip-{index}.mp4"),
+                output_dir: format!("/tmp/litchi/{index}"),
+                format_selector: DEFAULT_FORMAT.to_string(),
+                manifest: None,
+            },
+        }
+    }
+
+    #[test]
+    fn validates_urls_like_core() {
+        assert_eq!(
+            validate_url(" http://127.0.0.1:8000/clip.mp4 ").unwrap(),
+            "http://127.0.0.1:8000/clip.mp4"
+        );
+        assert_eq!(
+            validate_url("https://example.com/v/1").unwrap(),
+            "https://example.com/v/1"
+        );
+        assert_eq!(
+            validate_url("http://[::1]:9000/a").unwrap(),
+            "http://[::1]:9000/a"
+        );
+        for bad in [
+            "",
+            "ftp://example.com/a",
+            "http://user:pass@127.0.0.1/a",
+            "http://127.0.0.1:0/a",
+            "http://127.0.0.1:70000/a",
+            "http:///no-host",
+            "http://127.0.0.1/a\nb",
+        ] {
+            assert!(validate_url(bad).is_err(), "expected reject: {bad:?}");
+        }
+        assert!(validate_url(&format!("http://a.com/{}", "x".repeat(MAX_URL_LENGTH))).is_err());
+    }
+
+    #[test]
+    fn validates_formats_and_job_ids() {
+        assert_eq!(validate_format(None).unwrap(), DEFAULT_FORMAT);
+        assert_eq!(
+            validate_format(Some(" bestvideo*+bestaudio/137+140 ")).unwrap(),
+            "bestvideo*+bestaudio/137+140"
+        );
+        for bad in [
+            "",
+            "best; rm -rf /",
+            "a\nb",
+            &"x".repeat(MAX_FORMAT_LENGTH + 1),
+        ] {
+            assert!(
+                validate_format(Some(bad)).is_err(),
+                "expected reject: {bad:?}"
+            );
+        }
+        assert!(validate_job_id("abc-123_X").is_ok());
+        for bad in ["", "../etc", "a/b", &"x".repeat(65)] {
+            assert!(validate_job_id(bad).is_err(), "expected reject: {bad:?}");
+        }
+    }
+
+    #[test]
+    fn virtual_window_bounds_and_overscan() {
+        let empty = virtual_window(0, 64.0, 420.0, 0.0, 4);
+        assert_eq!((empty.start, empty.end, empty.len()), (0, 0, 0));
+        let top = virtual_window(10_000, 64.0, 420.0, 0.0, 4);
+        assert_eq!(top.start, 0);
+        assert_eq!(top.end, 11);
+        assert_eq!(top.total_height_px, 640_000.0);
+
+        let bottom = virtual_window(10_000, 64.0, 420.0, 900_000.0, 4);
+        assert_eq!(bottom.end, 10_000);
+        assert_eq!(bottom.start, 9_989);
+
+        let max_dom_rows = (420.0_f64 / 64.0).ceil() as usize + 1 + 2 * 4;
+        for step in 0..2000 {
+            let scroll = step as f64 * 317.0;
+            let window = virtual_window(10_000, 64.0, 420.0, scroll, 4);
+            assert!(window.start <= window.end);
+            assert!(window.end <= 10_000);
+            assert!(
+                window.len() <= max_dom_rows,
+                "window too large: {:?}",
+                window
+            );
+        }
+    }
+
+    #[test]
+    fn queue_cache_pages_and_evicts() {
+        let mut cache = QueueCache::new(100, 2);
+        for page_index in 0..2 {
+            let offset = page_index * 100;
+            let items = (offset..offset + 100).map(sample_task).collect();
+            cache.insert_page(
+                &JobPage {
+                    offset,
+                    limit: 100,
+                    total: 10_000,
+                    items,
+                    revision: 1,
+                },
+                page_index,
+            );
+        }
+        assert_eq!(cache.total(), 10_000);
+        assert_eq!(cache.loaded_pages(), 2);
+        assert_eq!(cache.row(150).unwrap().id, "job-00150");
+        assert!(cache.row(9_999).is_none());
+        cache.insert_page(
+            &JobPage {
+                offset: 200,
+                limit: 100,
+                total: 10_000,
+                items: (200..300).map(sample_task).collect(),
+                revision: 1,
+            },
+            2,
+        );
+        assert!(cache.loaded_pages() <= 2);
+        // A new revision invalidates cached pages.
+        cache.insert_page(
+            &JobPage {
+                offset: 0,
+                limit: 100,
+                total: 10_000,
+                items: (0..100).map(sample_task).collect(),
+                revision: 2,
+            },
+            0,
+        );
+        assert_eq!(cache.revision(), 2);
+        assert_eq!(cache.loaded_pages(), 1);
+        assert!(cache.row(50).is_some());
+        assert!(cache.row(250).is_none());
+    }
+
+    #[test]
+    fn perf_virtual_window_and_pagination_10k() {
+        // Reproducible evidence: cargo test -p litchi-desktop-model --release perf_ -- --nocapture
+        let mut samples_ns = Vec::with_capacity(20_000);
+        for step in 0..20_000u64 {
+            let scroll = (step * 97 % 640_001) as f64;
+            let start = Instant::now();
+            let window = virtual_window(10_000, 64.0, 420.0, scroll, 4);
+            samples_ns.push(start.elapsed().as_nanos());
+            assert!(window.len() <= 17);
+        }
+        samples_ns.sort_unstable();
+        let p50 = samples_ns[samples_ns.len() / 2];
+        let p95 = samples_ns[samples_ns.len() * 95 / 100];
+        let p99 = samples_ns[samples_ns.len() * 99 / 100];
+
+        let all: Vec<Task> = (0..10_000).map(sample_task).collect();
+        let serialize_start = Instant::now();
+        let json = serde_json::to_string(&all).unwrap();
+        let serialize_ms = serialize_start.elapsed().as_secs_f64() * 1000.0;
+        let deserialize_start = Instant::now();
+        let parsed: Vec<Task> = serde_json::from_str(&json).unwrap();
+        let deserialize_ms = deserialize_start.elapsed().as_secs_f64() * 1000.0;
+        assert_eq!(parsed.len(), 10_000);
+
+        let page_start = Instant::now();
+        let mut cache = QueueCache::new(100, 128);
+        for page_index in 0..100 {
+            let offset = page_index * 100;
+            cache.insert_page(
+                &JobPage {
+                    offset,
+                    limit: 100,
+                    total: 10_000,
+                    items: all[offset..offset + 100].to_vec(),
+                    revision: 1,
+                },
+                page_index,
+            );
+        }
+        let page_fill_ms = page_start.elapsed().as_secs_f64() * 1000.0;
+        assert_eq!(cache.row(9_999).unwrap().id, "job-09999");
+
+        let scroll_start = Instant::now();
+        let mut row_hits = 0usize;
+        for step in 0..10_000u64 {
+            let scroll = (step * 61 % 640_001) as f64;
+            let window = virtual_window(10_000, 64.0, 420.0, scroll, 4);
+            for index in window.start..window.end {
+                if cache.row(index).is_some() {
+                    row_hits += 1;
+                }
+            }
+        }
+        let scroll_ms = scroll_start.elapsed().as_secs_f64() * 1000.0;
+        assert!(row_hits > 100_000);
+        println!(
+            "perf 10k rows: virtual_window p50={p50}ns p95={p95}ns p99={p99}ns; \
+             json serialize={serialize_ms:.2}ms deserialize={deserialize_ms:.2}ms bytes={}; \
+             pagination fill 100 pages={page_fill_ms:.2}ms; 10k scroll windows row hits={row_hits} time={scroll_ms:.2}ms",
+            json.len()
+        );
+        assert!(p95 < 100_000, "virtual_window p95 too slow: {p95}ns");
+    }
+}

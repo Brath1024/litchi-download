@@ -1,0 +1,5 @@
+# Project-isolated Rust toolchain and build outputs
+.toolchain/
+target/
+ui/dist/
+src-tauri/gen/

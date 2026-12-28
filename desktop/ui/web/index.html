@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>litchi-download</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div>
+          <h1>litchi-download</h1>
+          <p class="subtitle">本机下载队列 · 仅通过固定回环桥接调用 Python 统一核心</p>
+        </div>
+        <div class="health">
+          <span id="core-pill" class="pill checking" role="status">核心检查中…</span>
+          <span id="core-detail" class="health-detail"></span>
+        </div>
+      </header>
+      <main>
+        <section class="panel" aria-labelledby="resolve-heading">
+          <h2 id="resolve-heading">链接解析</h2>
+          <form id="resolve-form" class="resolve-row">
+            <label class="sr-only" for="url-input">链接</label>
+            <input
+              id="url-input"
+              type="url"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="粘贴 http(s) 链接（公开页面或本机授权测试源）"
+              maxlength="2048"
+            />
+            <button id="resolve-btn" type="submit">解析链接</button>
+          </form>
+          <div id="resolve-error" class="error-box" role="alert" hidden></div>
+          <div id="resolve-empty" class="empty-box">
+            <p>粘贴一个公开或本机授权的链接开始解析。</p>
+            <p class="muted">解析只读取元数据，不会自动下载媒体。</p>
+          </div>
+          <div id="meta-card" class="meta-card" hidden>
+            <div class="meta-head">
+              <div class="meta-text">
+                <h3 id="meta-title"></h3>
+                <p id="meta-meta" class="muted"></p>
+              </div>
+              <button id="download-btn" type="button">下载所选格式</button>
+            </div>
+            <div class="format-row">
+              <label for="format-select">格式选择</label>
+              <select id="format-select"></select>
+            </div>
+            <p id="download-status" class="status-line" role="status" hidden></p>
+          </div>
+        </section>
+        <section class="panel queue-panel" aria-labelledby="queue-heading">
+          <div class="queue-head">
+            <h2 id="queue-heading">
+              下载队列 <span id="queue-count" class="count">0</span>
+            </h2>
+            <span class="muted queue-hint">长队列仅渲染视口行（虚拟列表 + 分页）</span>
+          </div>
+          <div id="queue-error" class="error-box" role="alert" hidden></div>
+          <div id="queue-empty" class="empty-box">
+            <p>暂无下载任务。</p>
+            <p class="muted">解析链接并选择格式后，任务会出现在这里，可查看进度或取消。</p>
+          </div>
+          <div
+            id="queue-scroll"
+            class="queue-scroll"
+            tabindex="0"
+            role="list"
+            aria-label="下载队列"
+            hidden
+          >
+            <div id="queue-spacer" class="queue-spacer">
+              <div id="queue-rows"></div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer class="footer muted">
+        安全边界：仅固定回环 http://127.0.0.1 核心接口；不开放 shell、任意路径、任意本机请求或远端 UI。
+      </footer>
+    </div>
+    <script type="module" src="./boot.js"></script>
+  </body>
+</html>

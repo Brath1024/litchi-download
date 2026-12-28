@@ -16,7 +16,7 @@ build/
 # Go
 *.test
 *.out
-bin/
+capture/bin/
 
 # Local runtime / data
 downloads/

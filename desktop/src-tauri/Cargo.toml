@@ -1,0 +1,24 @@
+[package]
+name = "litchi-desktop-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "litchi_desktop_shell"
+crate-type = ["lib"]
+
+[[bin]]
+name = "litchi-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+litchi-desktop-model = { path = "../crates/model" }
+litchi-desktop-host = { path = "../crates/host" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri = { version = "2", features = [] }
+tokio = { version = "1", features = ["time", "sync"] }

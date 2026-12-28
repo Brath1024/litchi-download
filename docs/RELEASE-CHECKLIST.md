@@ -1,0 +1,197 @@
+# 发布准备清单（P6 + 桌面端 + 安全加固修订 + 候选分支技术预览）
+
+- 日期：2026-12-28
+- 目标版本：`0.5.0`（`core/pyproject.toml`、`core/src/litchi_download/__init__.py`）
+- 状态：**技术预览候选（候选分支 `preview/technical-preview-0.5.0` / 草稿 PR #1，GitHub Actions CI `test` + `desktop` 已通过；桌面端无头验证 + 隐藏窗口原生 WKWebView 真实 IPC 验证/短程采样，item 164 取消响应 10 轮 ≤300ms；安全加固修订已完成；未合并、未打 tag、未发布、未修改仓库设置、未修改 AIHOT、未弹窗）**。
+- 假设：P6 仅准备发布文档与工作流文件；桌面端使用项目隔离的官方 Rust 工具链（不改全局、不用 sudo），页面用 Rust/WASM（`wasm-bindgen` + `web-sys`，未引 Leptos/TS），只通过固定回环桥接调用 Python 统一核心；CI 测试不访问任何第三方站点或媒体，但 GitHub Actions 运行时需通过 GitHub 拉取 Actions、通过 PyPI 安装固定版本依赖；Release 工作流不依赖官网 / Gitee 等站点外网。
+
+## 1. 本轮交付物
+
+| 项目 | 状态 | 说明 / 证据 |
+|---|---|---|
+| 双语 README | 完成 | `README.md`（中文）与 `README.en.md`（English）互链；明确已测 / 未测范围，不宣传全覆盖、原画或无水印；写明仅本机授权 HTTP 采集、不安装 CA |
+| CLI / Agent 文档 | 完成核对 | `docs/agent-integration.md`、`skills/litchi-download/SKILL.md` 与 CLI 12 个子命令、MCP 11 个固定工具、默认输出目录 `~/Downloads/litchi-download`、REST 默认关闭 / 仅回环、AIHOT 默认 dry-run 一致；已补充平台覆盖与不支持项声明 |
+| SECURITY.md | 新增 | 漏洞报告入口（GitHub 私密漏洞报告）、支持范围、安全边界、脱敏与流水线权限、非保护范围 |
+| Apache-2.0 / NOTICE | 核对通过 | `LICENSE` 为标准 Apache License 2.0（200 行）；`NOTICE` 声明本项目 Apache-2.0 及上游 yt-dlp（The Unlicense）/ res-downloader（Apache-2.0）；GitHub API `license.spdx_id=Apache-2.0`；本轮未改 LICENSE / NOTICE |
+| CI 工作流 | 新增，已在候选分支 GitHub Actions 通过 | `.github/workflows/ci.yml`：`contents: read`；Go 格式 / vet / test / build；Python 3.12 + 固定 `yt-dlp==2026.12.12` + `ruff==0.17.8`；ruff 检查、JSON 契约校验、60 个本机回环/防御性回归测试；安全加固修订新增 Linux `desktop` job（`cargo fmt --check`、model/host 单测与 loopback_core 集成、WASM 构建、生产壳与隐藏测试宿主编译检查 `--all-targets`）；不访问第三方站点；首跑记录见 §4 / §9（`495d5c8`，run `52209184533`，`test` + `desktop` 均成功） |
+| Release 工作流 | 新增（未触发） | `.github/workflows/release.yml`：仅 `v*` tag 触发；先调用 CI 工作流并通过后才发布；`contents: write` 仅限 release job；版本 / tag 一致性校验；已存在 Release 幂等跳过；`--verify-tag`；无站点外网链接；当前无 tag、未触发 |
+| 发布清单 | 新增 | 本文件 |
+| 桌面端（`desktop/`） | 新增（无头验证 + 隐藏原生 WKWebView 验证通过） | Tauri 2.13.1 壳 + Rust/WASM 页面（`wasm-bindgen 0.2.131` + `web-sys`，不用 TS/React）；共享模型/受限宿主/生产仅 5 个类型化命令桥接；链接解析、格式选择、进度与队列取消、空态/错误、宿主分页 + 16 页缓存 + 虚拟列表；隐藏原生 WKWebView 测试宿主（不 show/focus）验证真实 IPC 与真实 Python 核心 + 合成媒体路径并采样；无 shell/fs/http 插件、仅回环固定核心、令牌宿主内脱敏、`core:default` capability、`withGlobalTauri=false`、严格 CSP；详见 `desktop/README.md` |
+| 开发日志 / 架构 / 平台覆盖文档 | 更新 | 追加 P6 与桌面端记录；更新过期“未实现/不进入 P6/桌面 UI 未实现”表述；详见 `docs/DEVELOPMENT-LOG.md` |
+| P0–P5 成果 | 保留并提交 | 已随候选分支提交并推送（`c66b8e0`、`495d5c8` 及后续文档提交）；历史未提交阶段记录见 §7 / §8 / §9 |
+
+## 2. 无头实测记录（2026-12-28，本机）
+
+| 检查 | 命令 / 方法 | 结果 |
+|---|---|---|
+| Python 回归 | `cd core && PATH="$HOME/.local/bin:$PATH" PYTHONPATH=src .venv/bin/python -m unittest discover -s tests` | 安全加固后 `Ran 60 tests in 18.187–19.400s`（3 次重复均 `OK`；原 P6 记录为 `48 tests in 16.883s`，安全加固轮为 56）；输出含 1 条既有 P3 sniff 子进程回收时序 `ResourceWarning: subprocess ... is still running`，不影响通过；全部使用本机回环 fixture / 合成媒体 |
+| Go 格式 / vet / test / build | `cd capture && gofmt -l . && go vet ./... && go test -count=1 ./... && go build -o bin/litchi-capture ./cmd/litchi-capture && ./bin/litchi-capture --version` | `gofmt` 无输出；`go vet` 通过；`ok ... 0.326s`；构建成功；版本 `0.3.0` |
+| 全新离线安装冒烟 | 临时目录 `uv venv --offline --python 3.12` + `uv pip install --offline 'yt-dlp==2026.12.12'`（从本机 uv 缓存），运行 `litchi_download version/capabilities/aihot push --dry-run` | `version=0.5.0`；`stage=P5-aihot-push`、`http=disabled`、`aihot_push=available/dry-run`；dry-run `status=dry_run`、`batchCount=1`、`requestsAttempted=0`；临时目录已清理 |
+| 格式 / 静态检查 | `uvx --offline ruff@0.17.8 check core/src core/tests core/plugins`；`uvx --offline ruff@0.17.8 format --check ...` | `All checks passed!`；`25 files already formatted` |
+| JSON 契约与数据 | Python `json.loads` 校验 `contracts/*.json`（4）与 `data/*.json`（2） | 6 个 JSON 全部有效 |
+| MCP 工具清单 | 真实 stdio `tools/list` | 11 个工具：`cancel_job/download/health/job_status/list_formats/platform_matrix/push_to_aihot/resolve_url/sniff_list/sniff_start/sniff_stop`；全部 `additionalProperties: false` |
+| 工作流静态检查 | Ruby YAML 解析 + 断言 | 两个 YAML 合法；CI 顶层 `contents: read`；Release 顶层 `contents: read`、release job 仅 `contents: write`；release `needs: ci`；`v*` tag 触发；CI 含 `workflow_call`；无 `pull_request_target` / `write-all`；无 `http(s)://` 外链；含 `gh release view` 幂等、`--verify-tag`、版本 tag 匹配检查 |
+| 文档声明检查 | 对公开文档 grep `全覆盖|全平台|无水印|去水印|原画|一键下载|万能下载|full coverage|watermark-free` | 仅命中“不提供/不承诺”否定声明本身，无正面过度宣传 |
+| 文档本地链接 | 解析 `README.md` / `README.en.md` 相对链接并检查存在性 | 16 条链接全部有效（含本文件） |
+| 敏感文件 / 密钥扫描 | 查找 `.env*`、`*cookie*`、`*.pem`、`*.key`、`*.p12`、`id_rsa*`；grep 常见 token / 私钥 / Bearer 模式 | 0 个敏感文件；0 个密钥模式命中 |
+| 忽略规则 | `git check-ignore -v` 抽查 `core/.venv`、`capture/bin`、`__pycache__`、`.ruff_cache`、`desktop/.toolchain`、`desktop/target`、`desktop/ui/dist`、`desktop/src-tauri/gen` | 全部由 `.gitignore` / `desktop/.gitignore` 忽略 |
+| 许可清单 | 检查项目 LICENSE / NOTICE、yt-dlp 安装元数据 `licenses/LICENSE`、`go list -m all` | 项目 Apache-2.0；yt-dlp `2026.12.12` 安装包含 Unlicense 文本；res-downloader Apache-2.0 仅只读参考、无代码复用；Go 模块无第三方依赖（`go list -m all` 仅本模块）；Python 运行时为标准库 + 固定 `yt-dlp`，ruff 仅 CI/开发工具 |
+| 桌面 Rust 工具链 | 初始确认 `rustc`/`cargo` 不存在；从 `static.rust-lang.org` 下载官方 `rustup-init` 并校验 SHA-256；`RUSTUP_HOME`/`CARGO_HOME` 指向 `desktop/.toolchain/`；安装 `wasm32-unknown-unknown`；`wasm-bindgen` CLI 0.2.131 取自官方 GitHub Release | rustc/cargo `1.101.0`；target `aarch64-apple-darwin` + `wasm32-unknown-unknown`；无全局修改、无 sudo |
+| 桌面单测与端到端 | `cargo test -p litchi-desktop-model -p litchi-desktop-host`；`cargo test -p litchi-desktop-host --test loopback_core -- --nocapture`（PATH 含 `$HOME/.local/bin`） | model 5 + host 2 通过；`loopback_core` 通过：真实 `python -m litchi_download serve --enable --allow-network --port 0` + ffmpeg 合成 `clip.mp4` 本机回环 fixture（安全加固后桌面合法流程显式开启 URL 网络入口），覆盖健康检查、错误令牌、解析、格式选择、下载 manifest/文件字节、慢源进度、取消/幂等/`not_found`、分页 |
+| 桌面 WASM/Tauri 无头构建 | `./scripts/build-ui.sh`；`cargo build -p litchi-desktop-shell`；`cargo build --release --bin litchi-desktop` | `ui/dist/app_bg.wasm` 283 KB、`app.js` 33 KB；debug `litchi-desktop` 31 MB、测试宿主 `webview-headless` 32 MB；release `target/release/litchi-desktop` 6.0 MB（arm64 Mach-O）；`cargo fmt --all -- --check` 通过；未显示可见窗口 |
+| 隐藏原生 WKWebView 真实路径（item 164 修复后） | `LITCHI_WEBVIEW_FULL_RUNS=10 node scripts/webview-headless-verify.mjs`（同一隐藏宿主/真实核心/fixture；`startup` 3 次 + `full` 10 次） | 10/10 `ok:true`：WASM 加载 + 真实 IPC 健康；空输入/`ftp://`/404 错误态（`download_failed` → 「解析/下载失败」）；解析 `clip` 格式 `["", "mp4"]`；选 `mp4` 真实下载 10/10（159–306ms，manifest 1 文件）；`slow.mp4` 进度 + 取消终态 10/10、重复取消 10/10 返回 `canceled`；10k 队列顶部 11 行、滚动 15 行 0 占位 |
+| item 164 取消响应修复与 10 轮采样 | `core/src/litchi_download/downloader.py` 固定 `buffersize=8192`、`noresizebuffer=True`；测试宿主拆分 IPC/核心真实终态/宿主缓存/DOM | 基线 3 轮：IPC 1.2–1.4ms（返回 `running` 非终态）→核心真实终态 690–701ms→宿主缓存 48–84ms→DOM 71–105ms，总 845–852ms；修复后 10 轮：点击→DOM **101–247ms**（p50 119 / p95 247，样本 [119,125,123,126,118,116,109,247,102,101]），核心终态 17.2–72.6ms，IPC 0.59–1.38ms 均返回 `running`；最慢 247ms 为核心 51.5+宿主缓存 102.7+DOM 92.8ms 尾部叠加；**≤300ms 目标达成（隐藏短程）**；服务端完全停滞取消未测 |
+| 隐藏原生 WebView 短程性能采样（修复后 10 轮） | 同上（原始样本在脚本输出；见 `desktop/README.md` 表） | 启动 startup-only 481.8–527.7ms（p50 491.5）；full 轮内 434–777ms；下载 159–306ms（p50 196）；IPC `core_health` 200 次 p50 3/p95 5/max 13ms；进度刷新 124–350ms；分页加载 50 次 7–15ms（p50 9/p95 14）；同步滚动处理 100 次 0–2ms；主进程 RSS ready 98.3–105.9MB、10k 后 112.3–127.4MB（**不含 WebKit XPC**）；**rAF 10 轮 0 帧被隐藏视图挂起，真实帧时间未测，不用 Chrome 替代** |
+| 前次并行 Python 波动复查 | 2 次 Python 48 回归与隐藏 WebView 并行（`FULL_RUNS=3/5`）+ 独立回归 | 独立 `48 OK 17.621s`；并行 trial1/trial2 均 `48 OK 18.109s/18.205s` + WebView `ok:true`；**未复现上轮 1 次失败，标为间歇未定位**（当时未保留失败用例名，不做无证据归因） |
+| 打包配置与产物核对 | 检查 `src-tauri/tauri.conf.json`、`icons/`、`target/`、Cargo 依赖、签名配置 | `bundle.active=false`、`targets=all`、`icon=[]`；仅 `icons/icon.png`（460B），无 `.icns`/`.ico`；无 `.app`/`.dmg`/`.pkg`/`.msi`/`.deb`；无签名/公证/entitlements/更新配置；无 `tauri-plugin-*`；release 可执行文件 6.0MB；未签名、未打包发布 |
+| 桌面无头 Chrome 冒烟（mock IPC） | `node scripts/headless-smoke.mjs`（Chrome headless=new，加载真实 `ui/dist` + 严格 CSP；mock 仅替换 `__TAURI_INTERNALS__.invoke`） | 初始空态、空输入/非法协议/解析失败错误态、解析成功（标题/格式选项：默认 + 137/140）、提交 `format=140`、进度 42%、取消→已取消、失败/已完成（manifest 1 文件）/已取消终态、队列错误与恢复、10k 队列全部通过，无页面错误 |
+| 桌面长队列性能证据 | 同上 + `cargo test -p litchi-desktop-model --release perf_ -- --nocapture` | 浏览器 DOM：10k 顶部仅 11 行、spacer `640000px`；滚动至索引 5000 仅 15 行（4996–5010）、无占位、耗时约 11.3ms；点击取消到 mock 行更新约 5ms；release 模型：`virtual_window` p95 42ns（20k 采样）、10k JSON 序列化 4.26ms/反序列化 5.12ms（3.1MB）、100 页填充 3.51ms、10k 滚动窗口访问 1.43ms。**均为 mock/模型/无头数据，非真实 Tauri §5.4 验收指标** |
+| Git 工作树 | `git rev-parse HEAD origin/main`、`git diff --check`、`git status` | 该阶段：分支 `main`，HEAD `7fe05c4` = `origin/main`，当时未提交；后续已提交并推送候选分支 `preview/technical-preview-0.5.0`（草稿 PR #1，见 §9）；`git diff --check` 通过；`litchi-aihot git status --short` 0 行 |
+
+## 3. GitHub 目标只读核验（未修改任何设置，未读取 token）
+
+| 项目 | 只读结果 |
+|---|---|
+| 仓库 | `Brath1024/litchi-download`（`git remote origin` SSH） |
+| 可见性 / 状态 | `public`、未归档、默认分支 `main`、`license=Apache-2.0` |
+| 当前账号权限 | `admin/maintain/push/triage/pull = true` |
+| Actions | `enabled=true`、`allowed_actions=all`、`sha_pinning_required=false` |
+| 分支保护 | `GET /branches/main/protection` 返回 404 `Branch not protected` |
+| 远端 Release / tag / workflow | 无 Release、无 tag、远端 `.github/workflows` 不存在（404） |
+| 本地同步状态 | `main` 与 `origin/main` 同为 `7fe05c4`（仅骨架初始提交） |
+
+## 4. 工作流说明
+
+### CI（`.github/workflows/ci.yml`）
+
+- 触发：`push` 到 `main`、`pull_request`、`workflow_dispatch`、`workflow_call`（供 Release 复用）。
+- 权限：顶层 `contents: read`，无其他权限。
+- 步骤：checkout（`persist-credentials: false`）→ setup-go（读取 `capture/go.mod` 的 1.22，禁用缓存）→ setup-python 3.12 → 确保 `ffmpeg`/`ffprobe` 可用（缺失时 apt 安装）→ Go `gofmt`/`go vet`/`go test -count=1`/`go build` → 安装固定版本 `yt-dlp==2026.12.12` 与 `ruff==0.17.8` → ruff check/format → 校验 JSON 契约与数据 → 运行 Python 回归（`LITCHI_CAPTURE_BIN` 指向刚构建的 Go 二进制，全部回环 fixture，不访问第三方站点）。
+- 首跑记录：`c66b8e0` 的 run `52207452117` 因 Go 1.22.12 与本地 Go 1.27.5 的 `gofmt` 对多行 return 字面量缩进差异在 `test` job 失败；`495d5c8` 改为中间变量后，run `52209184533`（pull_request）的 `test` 与 `desktop` 均成功。Release 工作流尚未触发。
+
+### Release（`.github/workflows/release.yml`）
+
+- 触发：仅推送 `v*` tag；`concurrency` 按 ref 串行且不取消进行中任务。
+- 权限：顶层 `contents: read`；`ci` job 复用 `ci.yml` 并保持 `contents: read`；`release` job 仅在 `needs: ci` 通过后运行，单独提升为 `contents: write`。
+- 幂等与校验：checkout `fetch-depth: 0` + Python 3.12（读取 `tomllib`）；校验 `core/pyproject.toml` 版本 = `__init__.py` 版本 = tag `v<version>`；确认 tag 存在；若 `gh release view <tag>` 已存在则跳过并成功退出；否则 `gh release create <tag> --verify-tag`。
+- 说明：只创建源代码 Release（GitHub 自动源码包），不附带未验证的二进制或安装包，不引用官网 / Gitee 外链，不使用额外 secrets（仅 `github.token`）。当前**尚未触发**（无 `v*` tag）。
+
+## 5. 尚未交付的缺口与建议补齐顺序
+
+| 顺序 | 缺口 | 现状 | 建议补齐路径 |
+|---|---|---|---|
+| 1 | 抖音图文 / 多图 note 与真实短链在线跳转 | note 仅返回 `unsupported_note`（未探测页面、未调用接口）；短链仅离线 fixtures / robots 门禁；真实媒体 CDN 未提取 | 先确认平台允许匿名自动化的公开来源与 ToS；在合规前提下补齐短链在线只读 `Location` 验证（安全跳转限制保持）；note 仍无合规来源则维持明确拒绝，不做未授权接口；不绕过风控 / 验证码 |
+| 2 | 快手与第三方平台真实覆盖 | 快手不支持（无 extractor，仅方案记录）；其余 14 平台仅只读登记 + 2026-12-27 匿名探测快照，未运行 extractor/未下载媒体；5 平台 robots 拒绝 | 快手先评审“自有 / 明确授权源”方案（不引入代理、TLS 截获、CA 或系统代理）；其余平台在 robots/ToS 允许且获授权样本上逐个实测 extractor 与解析/下载，更新 `docs/platform-coverage.md`；不允许的保持如实标注，不宣传全覆盖 |
+| 3 | 桌面前台窗口 / 真实帧时间 / 长时稳定性 / 打包 | Tauri 2 壳 + Rust/WASM 页面已实现；隐藏原生 WKWebView 测试宿主验证真实 IPC/加载/解析/格式/下载/取消/错误/10k 虚拟列表并完成短程采样；item 164 取消响应已修复（固定 8KB 读缓冲），10 轮点击→DOM 101–247ms（p50 119 / p95 247 ≤300ms；基线 845–852ms）；model/host/真实核心集成/Chrome 冒烟/格式/Go/Python 回归通过；前次并行 Python 失败 2 次并行复跑未复现（间歇未定位）。**未显示可见窗口**；隐藏视图 rAF 被挂起（真实帧时间未测）；4 小时/50,000 事件、5 分钟空闲内存/CPU、WebKit XPC 内存、服务端完全停滞取消未测；`bundle.active=false`、图标仅 icon.png、无 `.app`/`.dmg`、无签名/公证；仅 release 可执行文件 6.0MB | 经业主批准做一次受控前台可见窗口验收与固定机器长时采样（真实帧时间、空闲 CPU/内存、4h/50k、XPC 内存、停滞服务端取消、高速吞吐影响）；补齐 bundle 图标/配置后按需打包与签名（本轮不做签名发布）；CI 的 Linux 桌面 job 已在候选分支通过（fmt、model/host + loopback 集成、WASM 构建、壳编译检查；macOS 隐藏 WKWebView 与打包不在 CI 内）；当前页面实现为 `wasm-bindgen/web-sys`（非 Leptos CSR），如需要组件生态再评审迁移 |
+| 4 | 发布执行与供应链加固 | CI 已在候选分支通过（`495d5c8`，run `52209184533`）；Release 工作流未触发；无 tag / Release / 打包产物；Actions 按主版本标签引用；分支未保护 | 总监 / 业主复核后：将候选分支 / 草稿 PR #1 合入 `main`（或另行决定），打 `v0.5.0` tag 触发 Release 并验证幂等；再按需批准分支保护、Actions 固定到提交 SHA、以及是否打包 Go/Python 产物；在此之前不合并、不发布 |
+
+## 6. 仍需注意 / 未验证
+
+1. CI 工作流已在候选分支 GitHub Actions 实际运行通过（`495d5c8`，run `52209184533`，`test` + `desktop`）；Release 工作流的 YAML 与权限/触发/幂等逻辑仅做静态检查，且尚未触发（无 `v*` tag）。候选分支首跑暴露的 Go 1.22.12 `gofmt` 差异已修复。
+2. 测试不访问第三方站点，但工作流本身依赖 GitHub Actions 拉取与 PyPI 固定版本安装（非第三方媒体站点外网）。
+3. 既有未验证项保持：真实平台 extractor / 采集、抖音 note / 真实短链 / CDN、快手、真实 AIHOT 写入、Linux/Windows 运行、ffmpeg 4.4 与 ffprobe N-128812 版本差异；AIHOT 队列并发写已用独占锁拒绝（单机 POSIX advisory lock），但多机/NFS/Windows 锁语义与高并发竞争未验证。
+4. 桌面端未验证项：隐藏原生 WKWebView 已真实验证 IPC/页面加载/交互并采样，item 164 取消隐藏短程 10 轮 101–247ms ≤300ms；但**未显示可见/前台窗口**（生产 setup 的 show/focus 未目视验证，输入法/无障碍/前台渲染未测）；隐藏视图 rAF 挂起 → 真实帧时间未测，未用 Chrome 替代；4 小时/50,000 事件、空闲 5 分钟内存/CPU、WebKit XPC 内存、服务端完全停滞无数据时的协作取消、固定 8KB 读缓冲对高速大文件吞吐影响未测；`bundle.active=false`、图标不完整、无 `.app`/`.dmg`/签名/公证、Windows/Linux 未验证；无头 Chrome 冒烟仅 mock IPC 辅助回归。
+5. 前次 Python 并行波动：上轮“Python 48 + 隐藏 WebView”并行曾 1 次失败（未保留失败用例名）；本轮 2 次并行复跑均 Python 48 OK + WebView ok，独立回归也 OK，**未复现，标为间歇未定位**，后续再出现需保留失败用例名与完整输出。
+6. 当前位于候选分支 `preview/technical-preview-0.5.0` / 草稿 PR #1；**未合并、未打 tag、未发布、未修改仓库设置、未修改 AIHOT、未弹窗**，等待总监 / 业主复核。详见 §9。
+7. 安全加固修订（2026-12-28 续）：CI 新增桌面 job 已在候选分支 GitHub Actions 实际运行通过（Linux runner）；真实平台仍未验证。详见 §7 与 §9。
+
+## 7. 安全加固修订（2026-12-28 续，交回独立复审）
+
+本轮为防御性加固与回归，不制作利用、不探测外部目标、不访问真实平台；**未提交、未推送、未打 tag、未发布、未改 AIHOT、未弹窗**，既有 P0–P6 未提交成果保留。
+
+### 7.1 改动清单
+
+| 项目 | 改动 | 回归 / 证据 |
+|---|---|---|
+| MCP AIHOT | `push_to_aihot` 强制仅 dry-run；`dryRun=false` 返回 `aihot_dry_run_only` 且不读环境/不写队列/不联网；显式 CLI `aihot push --send` 人工路径保留 | `test_aihot.py`：MCP `dryRun=false` 被拒且测试 HTTP 服务请求数不增；`dryRun=true` 仍返回 `dry_run`；CLI `--send` 仍成功 |
+| Agent 采集上游 | MCP `sniff_start` 无参数（schema 无属性），REST `POST /v1/sniff/start` 仅接受 `{}`；均只读 `LITCHI_CAPTURE_UPSTREAM` 回环 `http://host:port`，未配置返回 `capture_not_configured`；CLI `sniff start --upstream` 保留为人工路径 | `test_adapters.py`：MCP/REST 传 `upstream` 返回 `invalid_arguments`；未配置返回 `capture_not_configured`；配置回环 fixture 后 start/list/stop 通过 |
+| Go 数据面 | 数据面要求 `Authorization: Bearer <会话令牌>`（常量时间比较）；校验 `Host` 为回环数据端口或配置上游 authority；`Origin` 缺省或回环数据源；保留 GET-only、固定上游、拒绝 CONNECT/路径穿越/非配置目标、不跟随重定向 | Go `TestServiceCaptureListDownloadStop` 与 `test_sniff.py`：无/错令牌 401、坏 Host 403 `host_not_allowed`、坏 Origin 403 `origin_not_allowed`；合法代理/源站请求与下载流程通过 |
+| 状态目录与会话令牌 | 新增 `core/src/litchi_download/state.py`：默认按用户隔离（临时目录 `litchi-download-<uid>`，目录 `0700`、文件 `0600`）；`LITCHI_DOWNLOAD_STATE_DIR` 仅绝对路径，拒绝符号链接/非目录/非当前用户/相对路径；会话与队列文件 `O_NOFOLLOW` 读取、校验所有者与普通文件；`O_CREAT|O_EXCL|O_NOFOLLOW` 临时文件 + fsync + rename 原子写入；会话状态校验回环 `controlUrl`，拒绝令牌外送 | `test_sniff.py` / `test_aihot.py`：符号链接目录、相对路径、普通文件当目录、状态文件符号链接均被拒绝；目录 `0700`、文件 `0600` 断言 |
+| AIHOT 队列并发 | 实推全程独占文件锁 `aihot-queue.lock`（POSIX `flock LOCK_EX|LOCK_NB`，Windows 有 `msvcrt` 回退但未测）；并发写返回 `queue_busy` 且不发请求/不改队列；dry-run 不取锁不写状态 | `test_aihot.py::test_queue_lock_rejects_concurrent_writer`：第二个持有者被拒、请求数 0、队列文件未创建 |
+| Agent URL 出站边界 | 因 yt-dlp 对 URL/重定向/提取器的出站无法在应用层可靠约束，MCP/REST 的 `resolve_url`/`list_formats`/`download` 默认返回 `network_disabled`；仅 `mcp --allow-network` / `serve --allow-network` 显式开启（受信本机、受限测试与桌面合法流程）；不使用主机名黑名单等简单字符串过滤冒充出站约束；CLI 直接调用保留 | `test_adapters.py`：MCP/REST 默认均 403/错误 `network_disabled` 且 `health`/`capabilities` 标明默认关闭；显式开启后既有回环解析/格式/下载/取消回归通过；桌面 `loopback_core` 以 `--allow-network` 通过 |
+| `.gitignore` | 根目录 `bin/` 误忽略 `desktop/src-tauri/src/bin/webview-headless.rs`，收窄为 `capture/bin/` | `git check-ignore` 确认原生测试宿主源码不再被忽略、`capture/bin/litchi-capture` 仍被忽略 |
+| manifest 命名冲突 | 采集资源文件名保留 `manifest.json`（大小写不敏感），改回 `<id>.bin`；`build_manifest` 拒绝任何输出文件名为 `manifest.json` | `test_sniff.py::test_manifest_filename_is_reserved`、`test_resolver_downloader.py::test_manifest_rejects_output_named_manifest_json` |
+| 过期双语 / 发布状态 | 更新 `README.md` / `README.en.md`、`SECURITY.md`、`docs/ARCHITECTURE.md`、`docs/agent-integration.md`、`docs/aihot-push.md`、`docs/platform-coverage.md`、`skills/litchi-download/SKILL.md`、`desktop/README.md`、`docs/RELEASE-CHECKLIST.md`；`release.yml` 发布说明去掉“无桌面 UI”过期表述 | 文档本地链接复检；测试数/工具能力描述与实际一致（60 个 Python 测试、11 个工具） |
+| 可移植路径 | 移除 `desktop/crates/host/tests/loopback_core.rs`、`desktop/scripts/webview-headless-verify.mjs`、`desktop/README.md`、`docs/platform-coverage.md`、`docs/RELEASE-CHECKLIST.md`、`docs/DEVELOPMENT-LOG.md` 中的个人绝对路径硬编码，改用 `$HOME` / PATH | 全仓源码/文档个人绝对路径扫描 0 命中（构建产物除外） |
+| 桌面 CI 覆盖 | `ci.yml` 新增 Linux `desktop` job：安装 Tauri 系统依赖与 ffmpeg、安装 `yt-dlp==2026.12.12`、Rust stable + wasm32 + rustfmt、`cargo fmt --check`、model/host 单测与 `loopback_core` 真实核心集成、WASM 构建、`cargo check -p litchi-desktop-shell --all-targets`（含生产壳与隐藏测试宿主） | 已在候选分支 GitHub Actions 实际运行通过（run `52209184533`，`495d5c8`）；macOS 隐藏 WKWebView 与打包不在 CI 内 |
+
+### 7.2 本机实测记录（2026-12-28，仅自有 fixture）
+
+| 检查 | 命令 | 结果 |
+|---|---|---|
+| Python 回归 | `cd core && PATH="$HOME/.local/bin:$PATH" LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin/python -m unittest discover -s tests` | `Ran 60 tests in 18.187–19.400s`（3 次重复均 `OK`，详见 §8；§7 当时为 56）；含 1 条既有 sniff 子进程回收时序 ResourceWarning，不影响通过；仅本机回环 fixture / 合成媒体 |
+| Go 格式 / vet / test / build | `cd capture && gofmt -l . && go vet ./... && go test -count=1 ./... && go build -o bin/litchi-capture ./cmd/litchi-capture && ./bin/litchi-capture --version` | `gofmt` 无输出；`go vet` 通过；`go test` OK（~0.4s）；构建成功；版本 `0.3.0` |
+| 桌面格式 / model / host 集成 | `cd desktop && source scripts/rust-env.sh && cargo fmt --all -- --check && LITCHI_CORE_PYTHON="$PWD/../core/.venv/bin/python" PATH="$HOME/.local/bin:$PATH" cargo test -p litchi-desktop-model -p litchi-desktop-host` | `cargo fmt --check` 通过；model 5 测试通过；`loopback_core` 真实核心 REST（`serve --enable --allow-network --port 0`）+ ffmpeg 合成 `clip.mp4` 通过 |
+| 静态 / 契约 / 文档 | `uvx --offline ruff@0.17.8 check core/src core/tests core/plugins` 与 `format --check`；`json.loads` 校验 4 个契约 + 2 个数据 JSON；Ruby YAML 解析两个工作流；文档本地相对链接检查；`node --check` 两个桌面脚本；`git diff --check` | ruff `All checks passed!`、`26 files already formatted`；6 个 JSON 有效；两个 YAML 合法；本地相对链接 0 断链；Node 语法通过；`git diff --check` 通过；个人绝对路径扫描 0 命中（构建产物除外） |
+| 桌面编译检查（本机 macOS） | `cd desktop && source scripts/rust-env.sh && cargo build -p litchi-desktop-ui --target wasm32-unknown-unknown --release && cargo check -p litchi-desktop-shell --all-targets` | WASM release 构建通过；生产壳与隐藏测试宿主 `--all-targets` 编译检查通过；Linux CI 依赖未在本机验证 |
+
+### 7.3 风险与尚未验证项
+
+1. **真实平台仍全部未验证**：未运行任何第三方 extractor/采集、未下载第三方媒体；MCP/REST URL 网络默认禁用是为了在无法可靠约束 yt-dlp 出站时的保守默认，不是平台覆盖能力。
+2. **CI 桌面 job 已实跑**：Linux runner 上的 `libwebkit2gtk-4.1-dev` 等系统依赖、`loopback_core` 集成、WASM 构建与 `cargo check -p litchi-desktop-shell --all-targets`（含 `webview-headless.rs` 编译）已在候选分支 GitHub Actions 通过（run `52209184533`）；macOS 隐藏 WKWebView 与打包未纳入 CI，Windows 未覆盖。
+3. **状态目录与锁边界**：符号链接/相对路径/所有者校验在本机 POSIX 验证；未验证 Windows（`msvcrt` 分支）、Windows ACL/重解析点、NFS/多机锁语义与高并发竞争；目录内有同进程其他用户（已排除非本人）之外的同账号恶意进程仍属同账号信任边界。
+4. **Agent 网络开启后的边界**：显式 `--allow-network` 后 yt-dlp 仍可访问任意 http/https 目标（含内网），该开关面向受信本机/桌面流程，不是沙箱；MCP/REST 未做目的地址白名单（按任务要求不以字符串过滤替代）。
+5. **Go 数据面 Host 兼容性**：Host 仅允许回环数据端口或配置上游 authority；不兼容要求其它 Host 的代理客户端（例如自定义 `--proxy-header Host`），属于有意收紧；未做真实浏览器/代理客户端矩阵验证。
+6. **既有未验证项保持**：可见前台桌面窗口、真实 rAF 帧时间、长时稳定性、打包签名、真实 AIHOT 写入、抖音 note/真实短链/CDN、快手、Linux/Windows 运行与 ffmpeg/ffprobe 版本差异。
+
+### 7.4 交付状态
+
+- 当时未提交、未推送（后续已提交并推送候选分支，见 §9）；当前未合并、未打 tag、未发布、未修改仓库设置、未修改 AIHOT、未弹窗。
+- 当时工作流文件仅做静态 YAML 检查；后续候选分支 GitHub Actions 首跑记录见 §4 / §9。所有测试只使用仓库自有回环 fixture / 合成媒体。
+
+
+## 8. 独立复审两项修复（2026-12-28 续，交回总监）
+
+仅修独立复审提出的两项，未变更任何外部契约（`contracts/*.json` 未改），保留其它改动；未弹窗、未改 AIHOT、未提交、未推送、未打 tag、未发布。
+
+### 8.1 修复内容
+
+| 项目 | 修复 | 回归 |
+|---|---|---|
+| manifest.json 大小写变体保护 | `manifest.py` 新增 `MANIFEST_FILENAME` 常量；`build_manifest` 对每个输出文件按 `relative.as_posix().casefold() == "manifest.json"` 拒绝（覆盖 `Manifest.json` / `MANIFEST.JSON` / 混合大小写）；`write_manifest` 写前扫描输出目录，若存在非精确名但 casefold 相等的条目（如媒体 `Manifest.json`）则拒绝，避免在大小写不敏感文件系统覆盖媒体；精确 `manifest.json` 仍可正常覆盖自身清单 | 新增不依赖 ffmpeg/ffprobe 的离线 `ManifestGuardTest`（3 个用例）：4 种大小写变体均被 `build_manifest` 拒绝且媒体字节不变；`write_manifest` 拒绝既有 `Manifest.json` 并保持媒体内容；精确 `manifest.json` 正常写入 |
+| REST 原始 socket 用例按协议读完整响应 | `test_adapters.py` 新增 `_read_http_response`：循环读到头部结束，解析 `Content-Length` 并读满完整 body（无该头则读到连接关闭），不靠单次 `recv(4096)`；原始 socket Host 用例保留原 403/`host_not_allowed` 断言并新增 HTTP 版本前缀、`Content-Length` 与响应体一致性、JSON 错误码断言，未放宽 | 同文件新增 `RawSocketResponseTest`：本地回环分段响应服务 + 限制单次 recv 13 字节的 `_FragmentedSocket`，断言服务端分 4 段发送、客户端 `recv_calls > 1`、重组结果与完整响应逐字节相等 |
+
+### 8.2 重复验证记录（仅本机回环 fixture）
+
+| 检查 | 次数 | 结果 |
+|---|---|---|
+| 相关用例：`ManifestGuardTest` + `RawSocketResponseTest` + `RestServerTest.test_openapi_auth_contract_and_boundaries` | 3 次（5 tests/次，共 15 次用例执行） | 3/3 `OK`：1.471s / 1.472s / 1.482s |
+| 全量 Python 回归：`unittest discover -s tests` | 3 次（60 tests/次，共 180 次用例执行） | 3/3 `OK`：19.400s / 18.230s / 18.187s；含既有 1 条 sniff ResourceWarning |
+| 静态检查 | 1 次 | `ruff check` → `All checks passed!`；`ruff format --check` → `26 files already formatted` |
+| 其它 | 1 次 | `go test -count=1 ./...`、桌面 `cargo test -p litchi-desktop-model -p litchi-desktop-host` 仍通过；`git diff --check` 通过 |
+
+### 8.3 风险与未验证
+
+1. 大小写冲突测试在 macOS 默认大小写不敏感卷与 Linux 大小写敏感逻辑上均可运行；未在 Windows 文件系统上实跑，但保护逻辑不依赖文件系统大小写行为（均按 casefold 比较）。
+2. `_read_http_response` 按 `Content-Length` 或连接关闭读取；REST 服务器不使用 `Transfer-Encoding: chunked`，未为该测试辅助函数补 chunked 分支。
+3. 真实平台、桌面可见窗口/帧时间/长时稳定性、打包签名等既有未验证项保持不变；CI GitHub Actions 首跑已通过（见 §4 / §9），Release 工作流未触发。
+
+## 9. 候选分支推送、CI 首跑与 README 中英打磨（2026-12-28 续）
+
+### 9.1 候选分支与 CI
+
+- 候选分支：`preview/technical-preview-0.5.0`，草稿 PR #1（`Brath1024/litchi-download`，OPEN / draft，**未合并**）。
+- `c66b8e0` 首次 CI（run `52207452117`）在 `test` job 的 Go 格式检查失败：Go 1.22.12 与本地 Go 1.27.5 的 `gofmt` 对 `capture/cmd/litchi-capture/main.go` `snapshot()` 多行 return 复合字面量缩进不同。`495d5c8` 改为中间变量赋值后两版本 `gofmt -l` 均无输出，run `52209184533`（pull_request）的 `test` 与 `desktop` 均成功。
+- Release 工作流仅由 `v*` tag 触发，当前无 tag、**未触发**；无 GitHub Release、无预编译二进制或桌面安装包；未修改仓库设置。
+
+### 9.2 README 双语打磨与文档同步
+
+- `README.md` / `README.en.md` 重写为一致结构：首屏一句话价值与技术预览定位（0.5.0 仅源码、候选分支/草稿 PR #1、未合并/未发布、真实平台与桌面前台未测）；最短可复制安装；**仅本机合成媒体的 quickstart**（ffmpeg 生成 1 秒视频 + `127.0.0.1` 回环 HTTP 服务 + CLI resolve/download 产出 manifest）；架构图（文本框图）；Agent 接入（CLI / stdio MCP / 回环 REST + OpenAPI / AIHOT）与桌面端说明；已验证/未验证矩阵；安全限制；文档索引与许可。不承诺全平台覆盖、原画/无损、无水印或绕过保护；不放置任何截图或夸大性能。
+- 同步关键文档的过时状态：`SECURITY.md`（候选分支/草稿 PR、CI 已运行通过、Release 未触发）、`docs/ARCHITECTURE.md`（阶段与 §7/§9 状态）、`docs/platform-coverage.md`（§7.3 的 CI 状态）、`desktop/README.md`（状态与 Linux 桌面 job 已通过）；本清单状态、工作流记录与 §5 缺口状态已更新；历史阶段记录保留并标注时间点。`docs/DEVELOPMENT-LOG.md` 追加本轮记录。
+- 未改动代码、测试、契约、工作流文件、`LICENSE` / `NOTICE`、AIHOT；仅文档变更。
+
+### 9.3 本轮复验（干净环境 + 本机全量回归）
+
+| 检查 | 命令 / 方法 | 结果 |
+|---|---|---|
+| 干净环境 README 命令 | `mktemp` 临时目录，仅复制 `git ls-files` 列出的工作树文件（无 `.venv`、`capture/bin`、缓存）；自动提取 README 的 3 个 bash 代码块并校验中英命令（忽略注释）一致后按顺序执行 | 安装：CPython 3.12.16 + `yt-dlp==2026.12.12`，`version` 输出 `0.5.0`，`health` 正常，`platforms --json` 15 个；quickstart：合成 `clip.mp4` 经回环 resolve 为 `generic/mp4`，download 成功并产出 `clip [clip].mp4` + `manifest.json`（SHA-256）；回归：`go vet`/`go test`/`go build` 通过（二进制 `0.3.0`），Python `Ran 60 tests in 19.833s`、`OK`；临时目录已清理 |
+| Go 全量回归 | `cd capture && test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./... && go build -o bin/litchi-capture ./cmd/litchi-capture && ./bin/litchi-capture --version` | gofmt 无输出、vet 通过、`ok ... 0.426s`、构建成功、版本 `0.3.0` |
+| Python 全量回归 | `cd core && LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin/python -m unittest discover -s tests` | `Ran 60 tests in 18.253s`、`OK`（仅本机回环 fixture / 合成媒体；含既有 1 条 sniff 子进程回收时序 `ResourceWarning`，不影响通过） |
+| 静态 / 契约 | `uvx --offline ruff@0.17.8 check/format --check`；JSON `json.loads`；Ruby YAML 解析；`git diff --check` | ruff `All checks passed!`、`26 files already formatted`；6 个 JSON、2 个 YAML 有效；`git diff --check` 无输出 |
+| 桌面回归（macOS，隔离工具链） | `source scripts/rust-env.sh`（rustc 1.101.0）；`cargo fmt --all -- --check`；`cargo test -p litchi-desktop-model -p litchi-desktop-host`（`LITCHI_CORE_PYTHON=core/.venv/bin/python`）；`cargo build -p litchi-desktop-ui --target wasm32-unknown-unknown --release`；`cargo check -p litchi-desktop-shell --all-targets`；`./scripts/build-ui.sh`；`node scripts/headless-smoke.mjs`；`node scripts/webview-headless-verify.mjs` | fmt 通过；model 5 + host 2 + `loopback_core` 1 通过；WASM release 构建与壳 `--all-targets` 检查通过；`app_bg.wasm` 283K、`app.js` 33K；无头 Chrome 冒烟通过（10k 队列顶部 11 行/滚动 15 行、约 11ms）；隐藏窗口原生 WKWebView 真实 IPC 验证退出码 0（**未显示任何窗口**） |
+| 文档链接与仓库扫描 | 检查全部 Markdown 本地相对链接；全仓个人绝对路径扫描；扫描 78 个跟踪文件中的敏感文件名、常见密钥模式与媒体/安装包产物 | 49 条本地链接 0 断链（外部链接 1 条：PR #1）；个人绝对路径 0 命中；78 个跟踪文件 0 命中（仅既有 `desktop/src-tauri/icons/icon.png` 460B）；改动文件均为 Markdown |
+
+### 9.4 边界与交付状态
+
+- 当前仅推送到现有候选分支 `preview/technical-preview-0.5.0`（草稿 PR #1），本次文档提交会由 PR #1 触发 CI 复跑；**未合并、未打 tag、未创建 Release、未修改仓库设置**；未弹窗、未写真实 AIHOT、未探测不允许的第三方站点或下载受保护/版权媒体。
+- 真实第三方平台 extractor/采集、抖音图文 note 与真实短链、快手、桌面可见前台窗口/真实帧时间/长时稳定性、打包签名、真实 AIHOT 写入等既有未验证项保持不变；CI 的 `desktop` job 已在 Linux runner 验证编译/测试，但隐藏 WKWebView 与打包不在 CI 内，Windows 未覆盖。

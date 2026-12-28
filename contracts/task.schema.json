@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Brath1024/litchi-download/contracts/task.schema.json",
+  "title": "litchi-download task",
+  "description": "Shared async task contract between Python core, Go capture service, and Rust UI. P4 adds the download job kind served by job_status/cancel_job.",
+  "type": "object",
+  "required": ["id", "kind", "status", "progress", "createdAt", "updatedAt"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "kind": { "enum": ["metadata", "capture", "push", "download"] },
+    "status": {
+      "enum": ["queued", "running", "paused", "succeeded", "failed", "canceled"]
+    },
+    "progress": { "type": "number", "minimum": 0, "maximum": 1 },
+    "error": { "type": ["string", "null"] },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "updatedAt": { "type": "string", "format": "date-time" },
+    "payload": { "type": "object" }
+  }
+}

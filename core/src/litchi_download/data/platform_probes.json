@@ -1,0 +1,305 @@
+{
+  "schemaVersion": "1.0",
+  "probedAt": "2026-12-27T11:22:13+00:00",
+  "userAgent": "litchi-download-probe/0.1",
+  "method": "Per platform: fetch robots.txt and require allow for the probe User-Agent; then one anonymous HTTPS GET of the recorded public URL (no cookies, no login, no auth, no JavaScript, 512 KiB cap, 15 s timeout). Media is never downloaded.",
+  "results": {
+    "bilibili": {
+      "url": "https://www.bilibili.com/video/BV1GJ411x7h7",
+      "robots": {
+        "url": "https://www.bilibili.com/robots.txt",
+        "status": 200,
+        "allowed": true,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt allows probe User-Agent"
+      },
+      "httpStatus": 200,
+      "finalUrl": "https://www.bilibili.com/video/BV1GJ411x7h7/",
+      "contentType": "text/html; charset=utf-8",
+      "bytesRead": 51037,
+      "truncated": false,
+      "elapsedMs": 510,
+      "pageTitle": "",
+      "staticMetadata": {},
+      "blockedSignals": [],
+      "outcome": "metadata_missing",
+      "reason": "HTTP 200 but no static title/OpenGraph metadata"
+    },
+    "xiaohongshu": {
+      "url": "https://www.xiaohongshu.com/explore",
+      "robots": {
+        "url": "https://www.xiaohongshu.com/robots.txt",
+        "status": 200,
+        "allowed": false,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt disallows this URL"
+      },
+      "outcome": "skipped_robots",
+      "reason": "robots.txt disallows this URL"
+    },
+    "weibo": {
+      "url": "https://weibo.com/",
+      "robots": {
+        "url": "https://weibo.com/robots.txt",
+        "status": 200,
+        "allowed": false,
+        "crawlDelaySeconds": 1,
+        "reason": "robots.txt disallows this URL"
+      },
+      "outcome": "skipped_robots",
+      "reason": "robots.txt disallows this URL"
+    },
+    "xigua": {
+      "url": "https://www.ixigua.com/",
+      "robots": {
+        "url": "https://www.ixigua.com/robots.txt",
+        "status": 200,
+        "allowed": true,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt allows probe User-Agent"
+      },
+      "httpStatus": 200,
+      "finalUrl": "https://www.ixigua.com/",
+      "contentType": "text/html;charset=utf-8",
+      "bytesRead": 7765,
+      "truncated": false,
+      "elapsedMs": 152,
+      "pageTitle": "",
+      "staticMetadata": {},
+      "blockedSignals": [],
+      "outcome": "metadata_missing",
+      "reason": "HTTP 200 but no static title/OpenGraph metadata"
+    },
+    "youku": {
+      "url": "https://www.youku.com/",
+      "robots": {
+        "url": "https://www.youku.com/robots.txt",
+        "status": 200,
+        "allowed": true,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt allows probe User-Agent"
+      },
+      "httpStatus": 200,
+      "finalUrl": "https://www.youku.com/ku/webhome",
+      "contentType": "text/html; charset=utf-8",
+      "bytesRead": 524288,
+      "truncated": true,
+      "elapsedMs": 1308,
+      "pageTitle": "优酷-热门独播剧集综艺电影在线观看-为好内容全力以赴",
+      "staticMetadata": {
+        "description": "优酷视频是中国领先的在线视频平台，提供海量正版高清电视剧、电影、综艺、动漫、纪录片等视频内容，独家热播剧集实时更新，畅享流畅观影体验。",
+        "og:image": "https://img.alicdn.com/imgextra/i2/O1CN01BeAcgL1ywY0G5nSn8_!!6000000006643-2-tps-195-195.png",
+        "og:title": "优酷-热门独播剧集综艺电影在线观看-为好内容全力以赴",
+        "og:description": "优酷视频是中国领先的在线视频平台，提供海量正版高清电视剧、电影、综艺、动漫、纪录片等视频内容，独家热播剧集实时更新，畅享流畅观影体验。"
+      },
+      "blockedSignals": [],
+      "outcome": "metadata_found",
+      "reason": "anonymous GET returned static page metadata"
+    },
+    "iqiyi": {
+      "url": "https://www.iqiyi.com/",
+      "robots": {
+        "url": "https://www.iqiyi.com/robots.txt",
+        "status": 200,
+        "allowed": true,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt allows probe User-Agent"
+      },
+      "httpStatus": 200,
+      "finalUrl": "https://www.iqiyi.com/",
+      "contentType": "text/html",
+      "bytesRead": 9122,
+      "truncated": false,
+      "elapsedMs": 244,
+      "pageTitle": "爱奇艺 iQIYI-热门独播剧集在线观看",
+      "staticMetadata": {
+        "description": "爱奇艺（iQIYI）是中国领先的在线视频平台，提供海量免费正版高清电视剧、短剧、电影、综艺、动漫等视频内容，成功打造了狂飙、新说唱、偶像练习生、我是刑警、迷雾剧场等现象级IP，热门大片、独播剧集实时更新，畅享流畅观影体验。",
+        "json-ld": "1"
+      },
+      "blockedSignals": [],
+      "outcome": "metadata_found",
+      "reason": "anonymous GET returned static page metadata"
+    },
+    "tencent": {
+      "url": "https://v.qq.com/",
+      "robots": {
+        "url": "https://v.qq.com/robots.txt",
+        "status": 200,
+        "allowed": true,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt allows probe User-Agent"
+      },
+      "httpStatus": 200,
+      "finalUrl": "https://v.qq.com/",
+      "contentType": "text/html",
+      "bytesRead": 141898,
+      "truncated": false,
+      "elapsedMs": 327,
+      "pageTitle": "腾讯视频-中国领先的在线视频媒体平台，海量高清视频在线观看",
+      "staticMetadata": {
+        "description": "腾讯视频官方网站，腾讯视频提供最新热门电视剧、电影、综艺、动漫、纪录片等高清正版视频在线观看。海量独家内容持续更新，涵盖国产剧、美剧、韩剧、院线大片、热门综艺，支持超清流畅播放，尽在腾讯视频，当前热播《明日乐园》，支持高清在线观看。",
+        "twitter:title": "腾讯视频-中国领先的在线视频媒体平台，海量高清视频在线观看",
+        "og:title": "腾讯视频-中国领先的在线视频媒体平台，海量高清视频在线观看",
+        "og:description": "腾讯视频官方网站，腾讯视频提供最新热门电视剧、电影、综艺、动漫、纪录片等高清正版视频在线观看。海量独家内容持续更新，涵盖国产剧、美剧、韩剧、院线大片、热门综艺，支持超清流畅播放，尽在腾讯视频，当前热播《明日乐园》，支持高清在线观看。",
+        "json-ld": "1"
+      },
+      "blockedSignals": [],
+      "outcome": "metadata_found",
+      "reason": "anonymous GET returned static page metadata"
+    },
+    "douyin": {
+      "url": "https://www.douyin.com/",
+      "robots": {
+        "url": "https://www.douyin.com/robots.txt",
+        "status": 200,
+        "allowed": true,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt allows probe User-Agent"
+      },
+      "httpStatus": 200,
+      "finalUrl": "https://www.douyin.com/",
+      "contentType": "text/html",
+      "bytesRead": 72914,
+      "truncated": false,
+      "elapsedMs": 340,
+      "pageTitle": "",
+      "staticMetadata": {},
+      "blockedSignals": [],
+      "outcome": "metadata_missing",
+      "reason": "HTTP 200 but no static title/OpenGraph metadata"
+    },
+    "kuaishou": {
+      "url": "https://www.kuaishou.com/",
+      "robots": {
+        "url": "https://www.kuaishou.com/robots.txt",
+        "status": 200,
+        "allowed": false,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt disallows this URL"
+      },
+      "outcome": "skipped_robots",
+      "reason": "robots.txt disallows this URL"
+    },
+    "youtube": {
+      "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "robots": {
+        "url": "https://www.youtube.com/robots.txt",
+        "status": 200,
+        "allowed": true,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt allows probe User-Agent"
+      },
+      "httpStatus": 200,
+      "finalUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "contentType": "text/html; charset=utf-8",
+      "bytesRead": 524288,
+      "truncated": true,
+      "elapsedMs": 2123,
+      "pageTitle": "",
+      "staticMetadata": {},
+      "blockedSignals": [],
+      "outcome": "metadata_missing",
+      "reason": "HTTP 200 but no static title/OpenGraph metadata"
+    },
+    "tiktok": {
+      "url": "https://www.tiktok.com/@tiktok",
+      "robots": {
+        "url": "https://www.tiktok.com/robots.txt",
+        "status": 200,
+        "allowed": true,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt allows probe User-Agent"
+      },
+      "httpStatus": 200,
+      "finalUrl": "https://www.tiktok.com/@tiktok",
+      "contentType": "text/html; charset=utf-8",
+      "bytesRead": 402463,
+      "truncated": false,
+      "elapsedMs": 2477,
+      "pageTitle": "TikTok - Make Your Day",
+      "staticMetadata": {},
+      "blockedSignals": [],
+      "outcome": "metadata_found",
+      "reason": "anonymous GET returned static page metadata"
+    },
+    "x": {
+      "url": "https://x.com/X",
+      "robots": {
+        "url": "https://x.com/robots.txt",
+        "status": 200,
+        "allowed": false,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt disallows this URL"
+      },
+      "outcome": "skipped_robots",
+      "reason": "robots.txt disallows this URL"
+    },
+    "instagram": {
+      "url": "https://www.instagram.com/instagram/",
+      "robots": {
+        "url": "https://www.instagram.com/robots.txt",
+        "status": 200,
+        "allowed": false,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt disallows this URL"
+      },
+      "outcome": "skipped_robots",
+      "reason": "robots.txt disallows this URL"
+    },
+    "vimeo": {
+      "url": "https://vimeo.com/76979871",
+      "robots": {
+        "url": "https://vimeo.com/robots.txt",
+        "status": 200,
+        "allowed": true,
+        "crawlDelaySeconds": 2,
+        "reason": "robots.txt allows probe User-Agent"
+      },
+      "httpStatus": 200,
+      "finalUrl": "https://vimeo.com/76979871",
+      "contentType": "text/html;charset=UTF-8",
+      "bytesRead": 13437,
+      "truncated": false,
+      "elapsedMs": 1253,
+      "pageTitle": "The New Vimeo Player (You Know, For Videos)",
+      "staticMetadata": {
+        "description": "It may look (mostly) the same on the surface, but under the hood we totally rebuilt our player. Here’s a quick rundown of some of the coolest new features: • Lightning fast playback • Redesigned Share screen • Closed caption and subtitle compatible • HTML5 by default • Purchase-from-player functiona",
+        "twitter:title": "The New Vimeo Player (You Know, For Videos)",
+        "og:title": "The New Vimeo Player (You Know, For Videos)",
+        "og:description": "It may look (mostly) the same on the surface, but under the hood we totally rebuilt our player. Here’s a quick rundown of some of the coolest new features: • Lightning fast playback • Redesigned Share screen • Closed caption and subtitle compatible • HTML5 by default • Purchase-from-player functiona",
+        "og:image": "https://i.vimeocdn.com/video/452001751-8216e0571c251a09d7a8387550942d89f7f86f6398f8ed886e639b0dd50d3c90-d?f=webp&amp;region=us"
+      },
+      "blockedSignals": [],
+      "outcome": "metadata_found",
+      "reason": "anonymous GET returned static page metadata"
+    },
+    "twitch": {
+      "url": "https://www.twitch.tv/twitch",
+      "robots": {
+        "url": "https://www.twitch.tv/robots.txt",
+        "status": 200,
+        "allowed": true,
+        "crawlDelaySeconds": null,
+        "reason": "robots.txt allows probe User-Agent"
+      },
+      "httpStatus": 200,
+      "finalUrl": "https://www.twitch.tv/twitch",
+      "contentType": "text/html",
+      "bytesRead": 237884,
+      "truncated": false,
+      "elapsedMs": 1560,
+      "pageTitle": "Twitch - Twitch",
+      "staticMetadata": {
+        "twitter:title": "Twitch - Twitch",
+        "og:description": "Twitch is where thousands of communities come together for whatever, every day. — Twitch 正在 Twitch 上实时直播！查看他们的视频，注册以参与聊天，并加入他们的社区。",
+        "description": "Twitch is where thousands of communities come together for whatever, every day. — Twitch 正在 Twitch 上实时直播！查看他们的视频，注册以参与聊天，并加入他们的社区。",
+        "og:title": "Twitch - Twitch",
+        "og:image": "https://static-cdn.jtvnw.net/jtv_user_pictures/af7f1cbd-d1a8-4688-bc45-b0758e932e18-profile_image-300x300.png",
+        "json-ld": "1"
+      },
+      "blockedSignals": [],
+      "outcome": "metadata_found",
+      "reason": "anonymous GET returned static page metadata"
+    }
+  }
+}

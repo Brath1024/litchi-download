@@ -1,0 +1,220 @@
+{
+  "schemaVersion": "1.0",
+  "upstream": {
+    "name": "yt-dlp",
+    "version": "2026.12.12",
+    "checkedAgainst": "read-only snapshot supportedsites.md and yt_dlp/extractor/*.py"
+  },
+  "platforms": [
+    {
+      "id": "bilibili",
+      "name": "哔哩哔哩 (Bilibili)",
+      "region": "cn",
+      "domains": ["bilibili.com", "b23.tv"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["BiliBiliIE", "BiliBiliBangumiIE", "BilibiliCheeseIE", "BilibiliSpaceVideoIE", "BilibiliCollectionListIE", "BilibiliSeriesListIE", "BilibiliFavoritesListIE", "BiliBiliSearchIE"],
+        "note": "覆盖普通视频、番剧、课堂、合集、空间视频、搜索等；b23.tv 短链需先解析。"
+      },
+      "probeUrl": "https://www.bilibili.com/video/BV1GJ411x7h7",
+      "probeUrlKind": "content",
+      "note": "P1 未调用 yt-dlp extractor 实测，只做合规公开页元数据探测。"
+    },
+    {
+      "id": "xiaohongshu",
+      "name": "小红书 (Xiaohongshu)",
+      "region": "cn",
+      "domains": ["xiaohongshu.com", "xhslink.com"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["XiaoHongShuIE"],
+        "note": "仅匹配 /explore/<id> 与 /discovery/item/<id>（可带 xsec_token）；短链 xhslink.com 需先解析。"
+      },
+      "probeUrl": "https://www.xiaohongshu.com/explore",
+      "probeUrlKind": "explore",
+      "note": "robots.txt 对 User-agent: * 整体 Disallow: /；未绕过。"
+    },
+    {
+      "id": "weibo",
+      "name": "微博 (Weibo)",
+      "region": "cn",
+      "domains": ["weibo.com", "weibo.cn"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["WeiboIE", "WeiboVideoIE", "WeiboUserIE"],
+        "note": "普通视频与用户主页有 extractor；登录态 / 风控内容不在 P1 范围。"
+      },
+      "probeUrl": "https://weibo.com/",
+      "probeUrlKind": "homepage",
+      "note": "robots.txt 对 User-agent: * 拒绝；未绕过。"
+    },
+    {
+      "id": "xigua",
+      "name": "西瓜视频 (Xigua)",
+      "region": "cn",
+      "domains": ["ixigua.com"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["IxiguaIE"],
+        "note": "普通视频页面；登录或会员内容不在 P1 范围。"
+      },
+      "probeUrl": "https://www.ixigua.com/",
+      "probeUrlKind": "homepage",
+      "note": "P1 未校验稳定公开内容 URL，记录公开首页探测。"
+    },
+    {
+      "id": "youku",
+      "name": "优酷 (Youku)",
+      "region": "cn",
+      "domains": ["youku.com"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["YoukuIE", "YoukuShowIE"],
+        "note": "普通视频与剧集页面；会员 / 付费内容不在 P1 范围。"
+      },
+      "probeUrl": "https://www.youku.com/",
+      "probeUrlKind": "homepage",
+      "note": "P1 未校验稳定公开内容 URL，记录公开首页探测。"
+    },
+    {
+      "id": "iqiyi",
+      "name": "爱奇艺 (iQiyi)",
+      "region": "cn",
+      "domains": ["iqiyi.com", "iq.com"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["IqiyiIE", "IqIE", "IqAlbumIE"],
+        "note": "含 iq.com 国际版；部分内容需要 VIP 登录，P1 不涉及。"
+      },
+      "probeUrl": "https://www.iqiyi.com/",
+      "probeUrlKind": "homepage",
+      "note": "P1 未校验稳定公开内容 URL，记录公开首页探测。"
+    },
+    {
+      "id": "tencent",
+      "name": "腾讯视频 (Tencent Video)",
+      "region": "cn",
+      "domains": ["v.qq.com", "qq.com"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["VQQVideoIE", "VQQSeriesIE", "WeTvEpisodeIE", "WeTvSeriesIE"],
+        "note": "v.qq.com 普通视频 / 剧集及 WeTV 国际版；VIP 内容不在 P1 范围。"
+      },
+      "probeUrl": "https://v.qq.com/",
+      "probeUrlKind": "homepage",
+      "note": "P1 未校验稳定公开内容 URL，记录公开首页探测。"
+    },
+    {
+      "id": "douyin",
+      "name": "抖音 (Douyin)",
+      "region": "cn",
+      "domains": ["douyin.com", "iesdouyin.com"],
+      "ytdlp": {
+        "support": "partial",
+        "extractors": ["DouyinIE"],
+        "note": "仅匹配 douyin.com/video/<id>；P2 新增 yt-dlp 插件规范化 v.douyin.com 短链与 iesdouyin 分享视频页并委派 DouyinIE；不支持图文 note、用户主页批量。"
+      },
+      "probeUrl": "https://www.douyin.com/",
+      "probeUrlKind": "homepage",
+      "note": "P1 未校验稳定公开内容 URL，记录公开首页探测；P2 增加分享文本/短链安全规范化（域名/协议/次数限制）与公开视频页探测；图文 note 无合规公开来源，记录边界；不绕过风控 / 验证码。"
+    },
+    {
+      "id": "kuaishou",
+      "name": "快手 (Kuaishou)",
+      "region": "cn",
+      "domains": ["kuaishou.com", "gifshow.com"],
+      "ytdlp": {
+        "support": "not_supported",
+        "extractors": [],
+        "note": "yt-dlp 2026.12.12 无快手 extractor；P2 仅记录后续自有或明确授权流量的采集方案，不实现代理/TLS 截获/CA。"
+      },
+      "probeUrl": "https://www.kuaishou.com/",
+      "probeUrlKind": "homepage",
+      "note": "robots.txt 对 User-agent: * 拒绝；未绕过，未探测页面；后续方案见 docs/platform-coverage.md P2 章节。"
+    },
+    {
+      "id": "youtube",
+      "name": "YouTube",
+      "region": "global",
+      "domains": ["youtube.com", "youtu.be"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["YoutubeIE"],
+        "note": "yt-dlp 主力站点；平台对自动化访问有风控 / 令牌机制，P1 不实测 extractor。"
+      },
+      "probeUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "probeUrlKind": "content",
+      "note": "仅匿名公开页探测，不登录、不带 Cookie、不下载媒体。"
+    },
+    {
+      "id": "tiktok",
+      "name": "TikTok",
+      "region": "global",
+      "domains": ["tiktok.com"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["TikTokIE", "TikTokUserIE", "TikTokSoundIE", "TikTokTagIE", "TikTokLiveIE"],
+        "note": "yt-dlp 有完整 extractor 集；平台风控 / 地区限制不在 P1 绕过。"
+      },
+      "probeUrl": "https://www.tiktok.com/@tiktok",
+      "probeUrlKind": "profile",
+      "note": "仅匿名公开页探测，不登录、不带 Cookie、不下载媒体。"
+    },
+    {
+      "id": "x",
+      "name": "X (Twitter)",
+      "region": "global",
+      "domains": ["x.com", "twitter.com"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["TwitterIE", "TwitterShortenerIE", "TwitterCardIE"],
+        "note": "yt-dlp 有 Twitter/X extractor；未登录访问常受限，P1 不绕过。"
+      },
+      "probeUrl": "https://x.com/X",
+      "probeUrlKind": "profile",
+      "note": "robots.txt 对 User-agent: * 拒绝；未绕过，未探测页面。"
+    },
+    {
+      "id": "instagram",
+      "name": "Instagram",
+      "region": "global",
+      "domains": ["instagram.com"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["InstagramIE", "InstagramUserIE", "InstagramTagIE", "InstagramStoryIE"],
+        "note": "yt-dlp 有 Instagram extractor；未登录访问常受限，P1 不绕过。"
+      },
+      "probeUrl": "https://www.instagram.com/instagram/",
+      "probeUrlKind": "profile",
+      "note": "robots.txt 与平台声明禁止自动化采集；未探测页面。"
+    },
+    {
+      "id": "vimeo",
+      "name": "Vimeo",
+      "region": "global",
+      "domains": ["vimeo.com"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["VimeoIE", "VimeoOndemandIE", "VimeoChannelIE", "VimeoUserIE"],
+        "note": "yt-dlp 原生 extractor；仅匿名公开页探测。"
+      },
+      "probeUrl": "https://vimeo.com/76979871",
+      "probeUrlKind": "content",
+      "note": "robots.txt 带 Crawl-delay: 2；探测遵守延迟。"
+    },
+    {
+      "id": "twitch",
+      "name": "Twitch",
+      "region": "global",
+      "domains": ["twitch.tv"],
+      "ytdlp": {
+        "support": "supported",
+        "extractors": ["TwitchStreamIE", "TwitchVodIE", "TwitchClipsIE", "TwitchVideosIE"],
+        "note": "yt-dlp 原生 extractor；频道页仅公开页探测。"
+      },
+      "probeUrl": "https://www.twitch.tv/twitch",
+      "probeUrlKind": "profile",
+      "note": "仅匿名公开页探测，不登录、不带 Cookie、不下载媒体。"
+    }
+  ]
+}

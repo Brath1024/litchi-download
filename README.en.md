@@ -1,0 +1,150 @@
+# litchi-download
+
+English | [简体中文](README.md)
+
+**An open-source technical reference implementation for lawful, authorized content workflows**: a unified Python core wraps yt-dlp (an external dependency; no source copied) and exposes it through thin CLI, stdio MCP, and loopback-only REST + OpenAPI adapters, with a Tauri 2 shell + Rust/WASM desktop frontend, a Go capture service limited to an **explicitly authorized loopback HTTP test source on this machine**, and an AIHOT push client that defaults to dry-run.
+
+> **Technical preview (0.5.0, source only)**: lives on candidate branch `preview/technical-preview-0.5.0` / [draft PR #1](https://github.com/Brath1024/litchi-download/pull/1) (not merged, no tags, no releases, no prebuilt binaries or desktop installer). Real third-party platform extractors / downloads have **not** been tested; the desktop has only passed headless build/tests and hidden-window native WKWebView real-IPC verification — **visible foreground window, real frame time, and long-run stability are untested**. See the verification matrix below for the actual coverage and performance boundaries.
+
+> ⚠️ For lawful, authorized content and technical research only. Respect target-platform terms, robots rules, and copyright law; **do not use it to bypass DRM, paywalls, CAPTCHAs, risk controls, or access controls**. The repository contains no accounts, cookies, or secrets. Automated verification uses only local loopback synthetic media and fixtures; no third-party media is downloaded.
+
+## Why this exists / capability overview
+
+- **One core, thin adapters**: CLI, stdio MCP (11 fixed tools), and loopback-only REST + OpenAPI (11 routes) call the same Python core operations and share one set of JSON contracts.
+- **Strict by default**: REST is off by default and binds `127.0.0.1` only; URL resolve, formats, and download entry points are disabled by default in MCP/REST (`network_disabled`) and require the operator to pass `--allow-network` explicitly for trusted local/desktop flows; MCP `push_to_aihot` is forced to dry-run only.
+- **Bounded local capture**: the Go capture service is disabled by default and starts only with explicit `--enable` + an explicit loopback `http://` upstream + a session token; its data plane is a fixed-upstream restricted reverse proxy that requires the session token and validates Host/Origin. **No CA installation, no TLS interception/decryption, no system proxy modification, and no third-party traffic capture.**
+- **Same-stack desktop**: a Tauri 2 shell + a page written in Rust and compiled to WASM (no TypeScript / React), calling only the fixed loopback core through five typed IPC commands.
+- **Honest boundaries**: this project does **not** offer or promise "full platform coverage", "original quality / lossless", "watermark-free / watermark removal", or any protected-content bypass.
+
+## Quick Start
+
+Prerequisites: Python ≥ 3.11 (managed here with uv / CPython 3.12) and uv; ffmpeg / ffprobe (for audio-video merge and synthetic test media); Go ≥ 1.22 (only for the optional capture service). Tests and examples use local loopback fixtures and self-generated synthetic media only and do not access third-party sites. Each code block below starts from the repository root.
+
+### Install (shortest path)
+
+```bash
+cd core
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python 'yt-dlp==2026.12.12'
+
+PYTHONPATH=src .venv/bin/python -m litchi_download version   # 0.5.0
+PYTHONPATH=src .venv/bin/python -m litchi_download health
+PYTHONPATH=src .venv/bin/python -m litchi_download platforms --json   # offline registry + probe snapshot
+```
+
+### Self-made media quickstart (synthetic media only)
+
+Run from the repository root. ffmpeg creates a 1-second synthetic clip, serves it over `127.0.0.1` loopback HTTP, and the CLI resolves and downloads it — no third-party site is contacted.
+
+```bash
+DEMO="$(mktemp -d)"
+mkdir -p "$DEMO/out"
+ffmpeg -hide_banner -loglevel error -y \
+  -f lavfi -i "testsrc=size=320x240:rate=15:duration=1" \
+  -f lavfi -i "sine=frequency=440:duration=1" \
+  -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$DEMO/clip.mp4"
+python3 -m http.server 18765 --bind 127.0.0.1 --directory "$DEMO" >/dev/null 2>&1 &
+SERVER_PID=$!
+sleep 0.5
+cd core
+PYTHONPATH=src .venv/bin/python -m litchi_download resolve http://127.0.0.1:18765/clip.mp4
+PYTHONPATH=src .venv/bin/python -m litchi_download download http://127.0.0.1:18765/clip.mp4 --output "$DEMO/out"
+cd ..
+kill "$SERVER_PID"
+ls "$DEMO/out"   # media file + manifest.json (with SHA-256 checksums)
+```
+
+If port `18765` is busy, use another local port.
+
+### Local regression
+
+```bash
+cd capture
+test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./... && go build -o bin/litchi-capture ./cmd/litchi-capture
+
+cd ../core
+LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin/python -m unittest discover -s tests   # 60 local loopback/defensive regression tests
+```
+
+Isolated toolchain setup, headless build/tests, and manual run steps for the desktop are in [`desktop/README.md`](desktop/README.md).
+
+## Architecture
+
+```text
+┌──────────────────────────────────────────────────────────────┐
+│ Desktop UI: Tauri 2 shell + Rust/WASM page (desktop/)       │
+│ 5 typed IPC commands → fixed loopback core (Bearer token stays in host) │
+└──────────────────────────────┬───────────────────────────────┘
+                               │ local loopback HTTP/JSON
+┌──────────────────────────────▼───────────────────────────────┐
+│ Thin adapters: CLI │ stdio MCP (11 tools) │ loopback REST + OpenAPI (11 routes) │
+│                AIHOT push client (dry-run default; MCP dry-run only) │
+└──────────────────────────────┬───────────────────────────────┘
+                               │ same core operations and JSON contracts
+┌──────────────────────────────▼───────────────────────────────┐
+│ Unified Python core (core/)                                  │
+│ resolve/formats/download/jobs/cancel/platforms/capture/AIHOT/health │
+│ external dependency: yt-dlp==2026.12.12 (no source copied)   │
+│ per-user state dir (0700/0600, atomic writes, queue lock)    │
+└──────────────────────────────┬───────────────────────────────┘
+                               │ explicit user opt-in + explicit loopback HTTP upstream
+┌──────────────────────────────▼───────────────────────────────┐
+│ Go loopback capture service (capture/, disabled by default)  │
+│ 127.0.0.1 only; fixed-upstream restricted proxy + session token │
+│ no CA, no TLS interception/decryption, no system proxy, no third-party traffic │
+└──────────────────────────────────────────────────────────────┘
+```
+
+Data-flow rules: every entry point reuses the same core operations without duplicating business logic; the desktop calls only the fixed loopback core; capture runs only against the loopback upstream the user explicitly authorized and configured; AIHOT is an independent optional push client and does not modify AIHOT. See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for details.
+
+## Agent integration and desktop
+
+### Agent integration (CLI / MCP / REST / AIHOT)
+
+- **CLI**: `PYTHONPATH=core/src core/.venv/bin/python -m litchi_download <command>`; commands and examples are in [`docs/agent-integration.md`](docs/agent-integration.md).
+- **stdio MCP**: `python -m litchi_download mcp --output-dir <abs-dir>`; explicitly launched by the MCP client, no network listener, 11 fixed tools with `additionalProperties: false` schemas; URL network tools are disabled by default (enabled only with explicit `--allow-network`), `push_to_aihot` is dry-run only, and `sniff_start` takes no arguments and uses only the operator-configured `LITCHI_CAPTURE_UPSTREAM`. Claude Code / Codex / Cursor configuration is in [`docs/agent-integration.md`](docs/agent-integration.md); the agent skill is in [`skills/litchi-download/SKILL.md`](skills/litchi-download/SKILL.md).
+- **Loopback-only REST + OpenAPI**: disabled by default; requires `LITCHI_REST_TOKEN` (≥32 non-whitespace chars) + `serve --enable --port <PORT> --output-dir <abs-dir>`; binds `127.0.0.1` only, validates `Host` / `Origin`, Bearer auth on every route; `/v1/resolve`, `/v1/formats`, and `/v1/downloads` return `403 network_disabled` by default and require explicit `--allow-network` for trusted local/desktop flows. OpenAPI 3.1 contract in [`contracts/openapi.json`](contracts/openapi.json) and `GET /openapi.json`.
+- **AIHOT push**: `aihot push --dry-run --json < items.json` previews only by default; `--send` performs a real push, with destination and token coming only from local environment variables `LITCHI_AIHOT_BASE_URL` / `LITCHI_AIHOT_INGEST_TOKEN`; MCP `push_to_aihot` is dry-run only. See [`docs/aihot-push.md`](docs/aihot-push.md).
+
+### Desktop (`desktop/`)
+
+- Tauri 2 shell + Rust/WASM page; the production host exposes only five typed commands: `core_health` / `resolve_link` / `submit_download` / `cancel_job` / `queue_page`; no shell / fs / http / opener plugins, strict CSP, and `LITCHI_REST_TOKEN` stays in the host process.
+- Calls only the fixed loopback core (`LITCHI_DESKTOP_CORE_URL`, default `http://127.0.0.1:8765`, only `http://127.0.0.1:<port>` allowed); the manually started core must explicitly add `--allow-network` before it can resolve/download URLs.
+- Implements link resolution, format selection, download progress with queue cancellation, empty/error states, and host pagination + virtual list; headless build/tests and hidden-window native WKWebView real-IPC verification pass (**no visible window is shown**). Build steps, isolated toolchain, manual run (which does show an app window), and untested items are in [`desktop/README.md`](desktop/README.md).
+
+## Verified / unverified matrix
+
+| Area | Verified (local / CI) | Unverified / boundaries |
+|---|---|---|
+| Python core + CLI | 60 local loopback/defensive regression tests pass; clean virtualenv install of `yt-dlp==2026.12.12` resolves/downloads local synthetic media and produces a manifest with SHA-256 | No third-party platform extractor has been run and no third-party media downloaded; Douyin image-text note returns `unsupported_note`; Kuaishou unsupported |
+| Adapters (MCP / REST / AIHOT) | Loopback tests for 11 MCP tools and 11 REST routes, Bearer auth, Host/Origin checks, URL network disabled by default, MCP AIHOT forced dry-run; AIHOT verified with dry-run and a local dedicated test HTTP server only | Public-network / multi-client load tests and official SDK interop untested; no write request to a real AIHOT instance; Windows/Linux lock semantics untested |
+| Go loopback capture | `gofmt`/`go vet`/`go test`/build pass; local loopback synthetic media + session token + Host/Origin/limits/stop-release verified | Local loopback plain `http://` only; HTTPS upstream, external targets, CONNECT, third-party traffic, Linux/Windows runtime untested; no CA, no TLS interception/decryption |
+| Desktop frontend | model/host unit tests and real Python-core loopback integration, WASM build, production-shell and hidden-test-host compile checks, headless Chrome (mock IPC) smoke; hidden-window native WKWebView real IPC 10/10 runs (resolve/format/download/cancel/error/10k queue); hidden short-run cancel click→DOM 101–247ms (n=10, ≤300ms target) | **Visible foreground window, real rAF frame time, 4-hour/50,000-event and idle memory/CPU, WebKit XPC memory, and cooperative cancellation with a fully stalled server untested**; not packaged or signed, no `.app`/`.dmg`; Linux/Windows desktop runtime unverified |
+| Platform registry (15) | Read-only yt-dlp `2026.12.12` support registry + 2026-12-27 compliance probe snapshot (`metadata_found` 6, `metadata_missing` 4, `skipped_robots` 5) | **Not proof of platform availability or coverage**; no extractor run, no login/Cookie used, no risk-control/paywall/region bypass; see [`docs/platform-coverage.md`](docs/platform-coverage.md) |
+| CI / Release | Candidate-branch GitHub Actions CI (`test` + `desktop`) passed: Go format/vet/test/build, ruff, JSON contracts, 60 Python tests, Rust fmt/model/host/loopback integration/WASM/shell compile checks | Release workflow is triggered only by `v*` tags and **has never been triggered**; no tag, no Release, no prebuilt artifacts; Linux CI has run, macOS hidden WKWebView and packaging are not in CI; Windows not covered |
+
+## Security limitations
+
+- No interception: no CA installation, no TLS interception/decryption, no system proxy modification, no third-party traffic capture; no bundled accounts/Cookies/secrets.
+- Loopback only: MCP has no listener; REST is off by default and binds `127.0.0.1` only; the state directory is per-user (`0700`/`0600`), rejects symlinks, non-owned directories, and relative paths, and uses atomic writes; the AIHOT queue holds an exclusive file lock to reject concurrent writers.
+- Minimal exposure: download output root is fixed by server startup parameters/env; APIs accept no arbitrary commands, file paths, or capture upstreams; logs record no tokens, query strings, request headers, or bodies.
+- Boundary reminder: once `--allow-network` is enabled explicitly, yt-dlp can still reach arbitrary `http`/`https` targets; this switch is for trusted local/desktop flows, not a sandbox; a compromised process under the same local account is outside the token protection model.
+
+For the full security model, vulnerability reporting entry, and out-of-scope items, see [`SECURITY.md`](SECURITY.md).
+
+## Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architecture, compliance boundaries, contracts, stage status
+- [`docs/agent-integration.md`](docs/agent-integration.md) — Claude Code / Codex / Cursor MCP configuration, CLI and REST usage
+- [`docs/platform-coverage.md`](docs/platform-coverage.md) — 15-platform registry, compliance probe evidence, Douyin boundaries and untested items
+- [`docs/aihot-push.md`](docs/aihot-push.md) — AIHOT push environment variables, queue / state machine and limits
+- [`docs/RELEASE-CHECKLIST.md`](docs/RELEASE-CHECKLIST.md) — release checklist, gaps, and completion order (technical preview, not released)
+- [`docs/DEVELOPMENT-LOG.md`](docs/DEVELOPMENT-LOG.md) — P0–P6, desktop, and security-hardening development/verification log
+- [`desktop/README.md`](desktop/README.md) — Tauri 2 shell + Rust/WASM page, bridge permissions, build and tested/untested boundaries
+- [`skills/litchi-download/SKILL.md`](skills/litchi-download/SKILL.md) — agent usage skill
+- [`SECURITY.md`](SECURITY.md) — security policy, boundaries, and vulnerability reporting
+
+## Upstream and license
+
+- This project: Apache License 2.0, see [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).
+- Upstream references: yt-dlp (The Unlicense, installed and called only as a pinned external dependency `2026.12.12`; no source copied); res-downloader (Apache-2.0, read-only research only; no code used).
