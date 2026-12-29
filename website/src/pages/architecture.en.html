@@ -79,7 +79,7 @@ description: litchi-download architecture: layered structure, entry-point matrix
 </tr>
 <tr>
   <td><strong>Desktop</strong></td>
-  <td>Tauri 2 shell + Rust/WASM page; 5 typed IPC commands</td>
+  <td>Tauri 2 shell + Rust/WASM page; 7 typed IPC commands</td>
   <td>Explicit open</td>
   <td>Calls only the fixed loopback core; no shell / fs / http / opener plugins; strict CSP; <code>LITCHI_REST_TOKEN</code> stays in the host process. Hidden-window native WKWebView real IPC is verified; visible foreground window and long-run stability are untested.</td>
 </tr>
@@ -124,13 +124,14 @@ description: litchi-download architecture: layered structure, entry-point matrix
 
 <section>
 <h2>Same-stack desktop</h2>
-<p>The desktop app lives in <code>desktop/</code>: a Tauri 2 shell plus a page written in Rust and compiled to WASM (no TypeScript / React). The production host exposes only five typed IPC commands:</p>
+<p>The desktop app lives in <code>desktop/</code>: a Tauri 2 shell plus a page written in Rust and compiled to WASM (no TypeScript / React). The production host exposes only seven typed IPC commands:</p>
 <ul class="list">
-  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code>;</li>
+  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code> / <code>pick_cookie_file</code> / <code>reveal_download</code>;</li>
+  <li>The cookie source defaults to anonymous and is passed only after an explicit browser selection or native file-picker choice; <code>reveal_download</code> accepts only cached succeeded tasks and resolves paths solely from core task boundaries to reveal in Finder, never arbitrary paths;</li>
   <li>Calls only the fixed loopback core (<code>LITCHI_DESKTOP_CORE_URL</code>, default <code>http://127.0.0.1:8765</code>, allowing only <code>http://127.0.0.1:&lt;port&gt;</code>);</li>
   <li>Manually starting the core requires explicit <code>--allow-network</code> to resolve / download URLs;</li>
-  <li>Implements link resolve, format selection, download progress and queue cancel, empty / error states, host pagination, and virtual lists;</li>
-  <li>Verified: headless build / tests and hidden-window native WKWebView real IPC checks (first-run health, resolve, local synthetic media download and cancel, error paths, 10k queue); unverified: visible foreground window, real rAF frame time, 4-hour / 50,000-event run, idle memory / CPU, cooperative cancel when the server is fully stalled, and a real double-click install.</li>
+  <li>Implements link resolve, explicit cookie source selection, format selection, explicit resolve/download in-progress states, download progress and queue cancel, actionable Chinese errors and retry, Reveal in Finder after completion, empty / error states, host pagination, and virtual lists;</li>
+  <li>Verified: headless build / tests and hidden-window native WKWebView real IPC checks (first-run health, resolve in-progress state, Chinese errors and retry entry, local synthetic media download and Reveal in Finder target validation, retry after failure, cancel, 10k queue); unverified: visible foreground window, real rAF frame time, 4-hour / 50,000-event run, idle memory / CPU, cooperative cancel when the server is fully stalled, and a real double-click install.</li>
 </ul>
 <p class="muted">Details: <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a> and <a href="/en/macos/">macOS install &amp; release status</a>.</p>
 </section>

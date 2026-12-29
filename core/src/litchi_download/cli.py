@@ -6,7 +6,7 @@ import re
 import sys
 
 from . import __version__, aihot, mcp_server, operations, rest_server
-from .cookies import COOKIE_ERROR_CODES, SUPPORTED_BROWSERS
+from .cookies import SUPPORTED_BROWSERS
 from .douyin import normalize_douyin_url
 from .downloader import download
 
@@ -35,8 +35,9 @@ def _read_aihot_items(stream) -> list:
     return data
 
 
-def _fail(code: str, exc: Exception) -> int:
-    message = _ANSI.sub("", str(exc)).strip()
+def _fail(code: str, exc: Exception, message: str | None = None) -> int:
+    if message is None:
+        message = _ANSI.sub("", str(exc)).strip()
     error = {"ok": False, "error": {"code": code, "message": message}}
     print(json.dumps(error, ensure_ascii=False), file=sys.stderr)
     return 1
@@ -142,8 +143,15 @@ def main(argv: list[str] | None = None) -> int:
                 cookies_file=args.cookies_file,
             )
         except Exception as exc:  # noqa: BLE001 - CLI boundary converts library errors to JSON
-            code, _ = operations.error_payload(exc)
-            return _fail(code if code != "operation_failed" else "formats_failed", exc)
+            cookie_selected = bool(args.cookies_from_browser or args.cookies_file)
+            code, message = operations.error_payload(
+                exc, cookie_source_selected=cookie_selected
+            )
+            return _fail(
+                code if code != "operation_failed" else "formats_failed",
+                exc,
+                message,
+            )
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 0
     if args.command == "resolve":
@@ -154,10 +162,11 @@ def main(argv: list[str] | None = None) -> int:
                 cookies_file=args.cookies_file,
             )
         except Exception as exc:  # noqa: BLE001 - CLI boundary converts library errors to JSON
-            code, _ = operations.error_payload(exc)
-            if code not in COOKIE_ERROR_CODES:
-                code = "resolve_failed"
-            return _fail(code, exc)
+            cookie_selected = bool(args.cookies_from_browser or args.cookies_file)
+            code, message = operations.error_payload(
+                exc, cookie_source_selected=cookie_selected
+            )
+            return _fail(code, exc, message)
         print(json.dumps(metadata, ensure_ascii=False, indent=2))
         return 0
     if args.command == "sniff":
@@ -209,10 +218,11 @@ def main(argv: list[str] | None = None) -> int:
             cookies_file=args.cookies_file,
         )
     except Exception as exc:  # noqa: BLE001 - CLI boundary converts library errors to JSON
-        code, _ = operations.error_payload(exc)
-        if code not in COOKIE_ERROR_CODES:
-            code = "download_failed"
-        return _fail(code, exc)
+        cookie_selected = bool(args.cookies_from_browser or args.cookies_file)
+        code, message = operations.error_payload(
+            exc, cookie_source_selected=cookie_selected
+        )
+        return _fail(code, exc, message)
     print(json.dumps(manifest, ensure_ascii=False, indent=2))
     return 0
 

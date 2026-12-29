@@ -4,8 +4,10 @@ mod core_runtime;
 
 use litchi_desktop_host::{CoreClient, CoreConfig, QueueStore};
 use litchi_desktop_model::{
-    validate_cookie_source, BridgeError, HealthSummary, JobPage, Metadata, Task,
+    reveal_target, validate_cookie_source, validate_job_id, BridgeError, HealthSummary, JobPage,
+    Metadata, Task,
 };
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 use tauri::{Manager, State};
@@ -61,6 +63,54 @@ impl AppState {
     fn client(&self) -> Result<CoreClient, BridgeError> {
         self.core_client()
     }
+}
+
+/// Resolves a reveal target strictly from the cached core task for `job_id`.
+pub fn reveal_target_from_queue(queue: &QueueStore, job_id: &str) -> Result<PathBuf, BridgeError> {
+    let job_id = validate_job_id(job_id)?;
+    let task = queue
+        .task(&job_id)
+        .ok_or_else(|| BridgeError::new("not_found", "未找到该下载任务，请刷新下载队列后重试。"))?;
+    reveal_target(&task)
+}
+
+#[cfg(target_os = "macos")]
+fn reveal_open_args(target: &Path) -> Vec<std::ffi::OsString> {
+    use std::ffi::OsString;
+
+    // Always reveal in Finder (never plain `open`), so a directory target
+    // cannot be launched as an application bundle.
+    vec![OsString::from("-R"), target.as_os_str().to_os_string()]
+}
+
+#[cfg(target_os = "macos")]
+fn open_in_file_manager(target: &Path) -> Result<(), BridgeError> {
+    use std::process::Command;
+
+    let output = Command::new("/usr/bin/open")
+        .args(reveal_open_args(target))
+        .output()
+        .map_err(|_| {
+            BridgeError::new(
+                "reveal_failed",
+                "无法启动访达来显示保存位置，请手动打开下载目录。",
+            )
+        })?;
+    if !output.status.success() {
+        return Err(BridgeError::new(
+            "reveal_failed",
+            "无法在访达中显示保存位置，请手动打开下载目录。",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn open_in_file_manager(_target: &Path) -> Result<(), BridgeError> {
+    Err(BridgeError::new(
+        "reveal_unavailable",
+        "当前平台暂不支持在文件管理器中显示保存位置。",
+    ))
 }
 
 async fn blocking<T, F>(work: F) -> Result<T, BridgeError>
@@ -155,6 +205,19 @@ pub mod commands {
     ) -> Result<JobPage, BridgeError> {
         state.queue.page(offset, limit)
     }
+
+    #[tauri::command]
+    pub async fn reveal_download(
+        state: State<'_, AppState>,
+        job_id: String,
+    ) -> Result<(), BridgeError> {
+        let queue = state.queue_store();
+        blocking(move || {
+            let target = reveal_target_from_queue(&queue, &job_id)?;
+            open_in_file_manager(&target)
+        })
+        .await
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -221,7 +284,7 @@ pub fn spawn_poller<R: tauri::Runtime>(app: &tauri::App<R>) {
 pub fn run(context: tauri::Context<tauri::Wry>) {
     let state = AppState::from_env();
     let supervisor = state.supervisor();
-    let result = tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(state)
         .setup(|app| {
             spawn_poller(app);
@@ -237,9 +300,37 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             commands::submit_download,
             commands::cancel_job,
             commands::queue_page,
-            commands::pick_cookie_file
+            commands::pick_cookie_file,
+            commands::reveal_download
         ])
-        .run(context);
+        .build(context);
+    let cleanup = Arc::clone(&supervisor);
+    let result = app.map(|app| {
+        app.run_return(move |_, event| {
+            if matches!(
+                event,
+                tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. }
+            ) {
+                cleanup.shutdown();
+            }
+        });
+    });
     supervisor.shutdown();
     result.expect("error while running litchi-download desktop");
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+    use std::ffi::OsString;
+
+    #[test]
+    fn reveal_open_args_always_use_reveal_flag_for_files_and_directories() {
+        for target in ["/tmp/litchi/job/clip.mp4", "/tmp/litchi/job-dir"] {
+            assert_eq!(
+                reveal_open_args(Path::new(target)),
+                vec![OsString::from("-R"), OsString::from(target)]
+            );
+        }
+    }
 }

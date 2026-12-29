@@ -22,7 +22,9 @@ from .ytdlp_backend import (
 
 
 class DownloadError(RuntimeError):
-    pass
+    def __init__(self, message: str, code: str | None = None):
+        super().__init__(message)
+        self.code = code
 
 
 def _ffmpeg_binary(ffmpeg_location: str | None) -> str | None:
@@ -114,7 +116,7 @@ def download(
     try:
         normalized_url, _ = prepare_url(url)
     except DouyinNormalizeError as exc:
-        raise DownloadError(str(exc)) from exc
+        raise DownloadError(str(exc), code=exc.code) from exc
     url = normalized_url
     out = Path(output_dir).expanduser().resolve()
     out.mkdir(parents=True, exist_ok=True)

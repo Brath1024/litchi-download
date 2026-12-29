@@ -243,7 +243,12 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             self._dispatch(method, path, body)
         except Exception as exc:  # noqa: BLE001 - REST boundary maps errors to envelopes
-            code, message = operations.error_payload(exc)
+            cookie_selected = isinstance(body, dict) and bool(
+                body.get("cookiesFromBrowser") or body.get("cookiesFile")
+            )
+            code, message = operations.error_payload(
+                exc, cookie_source_selected=cookie_selected
+            )
             if code == "not_found":
                 self._error(404, code, message)
             elif code == "network_disabled":

@@ -19,7 +19,9 @@ from .ytdlp_backend import (
 
 
 class ResolveError(RuntimeError):
-    pass
+    def __init__(self, message: str, code: str | None = None):
+        super().__init__(message)
+        self.code = code
 
 
 def resolve(
@@ -32,7 +34,7 @@ def resolve(
     try:
         normalized_url, _ = prepare_url(url)
     except DouyinNormalizeError as exc:
-        raise ResolveError(str(exc)) from exc
+        raise ResolveError(str(exc), code=exc.code) from exc
     url = normalized_url
     if douyin_public.is_enabled():
         video_id = douyin_public.video_id_from_canonical_url(url)

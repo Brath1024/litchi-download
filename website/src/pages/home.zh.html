@@ -146,13 +146,15 @@ description: litchi-download 官方站点与文档：开源、默认收紧的授
       <article class="bento-card span-4 reveal">
         <div class="card-top"><span class="card-no">03</span><span class="card-en">DESKTOP</span></div>
         <h3>桌面端同栈</h3>
-        <p>Tauri 2 壳 + 用 Rust 编译为 WASM 的页面（不用 TypeScript / React），仅通过 5 个类型化 IPC 命令调用固定回环核心；不启用 shell / fs / http / opener 插件，严格 CSP，令牌只留在宿主进程。</p>
+        <p>Tauri 2 壳 + 用 Rust 编译为 WASM 的页面（不用 TypeScript / React），仅通过 7 个类型化 IPC 命令调用固定回环核心；不启用 shell / fs / http / opener 插件，严格 CSP，令牌只留在宿主进程。</p>
         <div class="code-tags">
           <code>core_health</code>
           <code>resolve_link</code>
           <code>submit_download</code>
           <code>cancel_job</code>
           <code>queue_page</code>
+          <code>pick_cookie_file</code>
+          <code>reveal_download</code>
         </div>
       </article>
 

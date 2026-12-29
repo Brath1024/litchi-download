@@ -56,7 +56,9 @@
             仅在你点击「解析链接」或「下载所选格式」时，把显式选择的本机浏览器或 cookie 文件交给本机
             yt-dlp；不会自动读取默认浏览器，也不会打印、保存、上传或写入 Cookie。
           </p>
+          <p id="resolve-progress" class="status-line" role="status" hidden>正在解析链接，请稍候…</p>
           <div id="resolve-error" class="error-box" role="alert" hidden></div>
+          <button id="resolve-retry-btn" type="button" class="secondary retry-resolve" hidden>重试解析</button>
           <div id="resolve-empty" class="empty-box">
             <p>粘贴一个公开或本机授权的链接开始解析。</p>
             <p class="muted">解析只读取元数据，不会自动下载媒体。</p>
@@ -86,7 +88,9 @@
           <div id="queue-error" class="error-box" role="alert" hidden></div>
           <div id="queue-empty" class="empty-box">
             <p>暂无下载任务。</p>
-            <p class="muted">解析链接并选择格式后，任务会出现在这里，可查看进度或取消。</p>
+            <p class="muted">
+              解析链接并选择格式后，任务会出现在这里，可查看进度、取消、在访达中显示保存位置，失败后可直接重试。
+            </p>
           </div>
           <div
             id="queue-scroll"

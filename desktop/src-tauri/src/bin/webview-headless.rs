@@ -41,6 +41,37 @@ impl CancelTrace {
     }
 }
 
+#[derive(Clone, Default)]
+struct RevealTrace {
+    inner: Arc<Mutex<Option<String>>>,
+}
+
+impl RevealTrace {
+    fn clear(&self) {
+        *self.inner.lock().unwrap_or_else(|err| err.into_inner()) = None;
+    }
+
+    fn take(&self) -> Option<String> {
+        self.inner
+            .lock()
+            .unwrap_or_else(|err| err.into_inner())
+            .take()
+    }
+}
+
+#[tauri::command]
+fn reveal_download(
+    state: State<'_, AppState>,
+    trace: State<'_, RevealTrace>,
+    job_id: String,
+) -> Result<(), BridgeError> {
+    let queue = state.queue_store();
+    let target = litchi_desktop_shell::reveal_target_from_queue(&queue, &job_id)?;
+    *trace.inner.lock().unwrap_or_else(|err| err.into_inner()) =
+        Some(target.to_string_lossy().to_string());
+    Ok(())
+}
+
 #[tauri::command]
 async fn cancel_job(
     state: State<'_, AppState>,
@@ -269,12 +300,18 @@ async fn run_full(
     core_client: Option<CoreClient>,
     queue_store: Arc<QueueStore>,
     cancel_trace: CancelTrace,
+    reveal_trace: RevealTrace,
 ) -> Result<Value, String> {
     let fixture = std::env::var("LITCHI_HEADLESS_FIXTURE_URL")
         .map_err(|_| "LITCHI_HEADLESS_FIXTURE_URL is required in full mode".to_string())?;
     let clip_url = format!("{}/clip.mp4", fixture.trim_end_matches('/'));
     let slow_url = format!("{}/slow.mp4", fixture.trim_end_matches('/'));
     let missing_url = format!("{}/missing.mp4", fixture.trim_end_matches('/'));
+    let flaky_url = format!(
+        "{}/flaky-{}.mp4",
+        fixture.trim_end_matches('/'),
+        std::process::id()
+    );
 
     let initial = js(
         webview,
@@ -299,21 +336,34 @@ async fn run_full(
 
     // Error paths: local validation, then real core resolve failure.
     let empty_error =
-        click_and_wait_error(webview, "   ", "invalid_url", Duration::from_secs(3)).await?;
+        click_and_wait_error(webview, "   ", "链接格式无效", Duration::from_secs(3)).await?;
     let scheme_error = click_and_wait_error(
         webview,
         "ftp://example.com/a.mp4",
-        "scheme must be http or https",
+        "链接格式无效",
         Duration::from_secs(3),
     )
     .await?;
-    let resolve_error = click_and_wait_error(
+    let resolve_error =
+        click_and_wait_error(webview, &missing_url, "内容不存在", Duration::from_secs(25)).await?;
+    if resolve_error.contains("HTTP Error") || resolve_error.contains("download_failed") {
+        return Err(format!(
+            "resolve error still exposes raw upstream/code text: {resolve_error}"
+        ));
+    }
+    let error_retry_state = js(
         webview,
-        &missing_url,
-        "download_failed",
-        Duration::from_secs(25),
+        r##"(() => ({
+          retryHidden: document.getElementById("resolve-retry-btn").hidden,
+          retryText: document.getElementById("resolve-retry-btn").textContent
+        }))()"##,
     )
     .await?;
+    if error_retry_state["retryHidden"].as_bool().unwrap_or(true) {
+        return Err(format!(
+            "resolve retry button should be visible after failure: {error_retry_state}"
+        ));
+    }
 
     // Resolve success + format selection + real download via real core.
     let resolve_script = format!(
@@ -321,11 +371,34 @@ async fn run_full(
           const input = document.getElementById("url-input");
           input.value = {};
           document.getElementById("resolve-form").dispatchEvent(new Event("submit", {{ bubbles: true, cancelable: true }}));
-          return true;
+          return {{
+            progressVisible: !document.getElementById("resolve-progress").hidden,
+            emptyHidden: document.getElementById("resolve-empty").hidden,
+            resolveDisabled: document.getElementById("resolve-btn").disabled,
+            buttonText: document.getElementById("resolve-btn").textContent
+          }};
         }})()"##,
         js_string(&clip_url)
     );
-    js(webview, resolve_script).await?;
+    let resolve_progress_probe = js(webview, resolve_script).await?;
+    if !resolve_progress_probe["progressVisible"]
+        .as_bool()
+        .unwrap_or(false)
+        || !resolve_progress_probe["emptyHidden"]
+            .as_bool()
+            .unwrap_or(false)
+        || !resolve_progress_probe["resolveDisabled"]
+            .as_bool()
+            .unwrap_or(false)
+        || !resolve_progress_probe["buttonText"]
+            .as_str()
+            .map(|text| text.contains("解析中"))
+            .unwrap_or(false)
+    {
+        return Err(format!(
+            "resolve in-progress state not visible: {resolve_progress_probe}"
+        ));
+    }
     let meta_wait = r##"(() => {
       const card = document.getElementById("meta-card");
       const select = document.getElementById("format-select");
@@ -385,6 +458,8 @@ async fn run_full(
         error: row.querySelector(".row-sub.error-text")?.textContent || null,
         elapsedMs: performance.now() - window.__downloadStart,
         cancelButtons: document.querySelectorAll(".cancel-btn").length,
+        revealButtons: document.querySelectorAll(".reveal-btn").length,
+        revealText: row.querySelector(".reveal-btn")?.textContent || null,
         statusLine: document.getElementById("download-status").textContent,
         statusHidden: document.getElementById("download-status").hidden
       };
@@ -403,6 +478,168 @@ async fn run_full(
     {
         return Err(format!(
             "succeeded row missing manifest summary: {downloaded}"
+        ));
+    }
+    if downloaded["revealText"].as_str() != Some("在访达中显示") {
+        return Err(format!(
+            "succeeded row missing Finder reveal button: {downloaded}"
+        ));
+    }
+    reveal_trace.clear();
+    js(
+        webview,
+        r##"(() => {
+          const button = document.querySelector(".reveal-btn");
+          if (!button) return false;
+          button.click();
+          return true;
+        })()"##,
+    )
+    .await?;
+    let reveal_state = wait_js(
+        webview,
+        r##"(() => ({
+          notice: document.getElementById("download-status").textContent,
+          queueErrorHidden: document.getElementById("queue-error").hidden,
+          queueError: document.getElementById("queue-error").textContent
+        }))()"##,
+        Duration::from_secs(5),
+        |value| {
+            value["notice"]
+                .as_str()
+                .map(|text| text.contains("已在访达中显示保存位置"))
+                .unwrap_or(false)
+        },
+    )
+    .await?;
+    let reveal_target = reveal_trace.take();
+    let Some(reveal_target) = reveal_target else {
+        return Err(format!(
+            "reveal_download IPC was not recorded: {reveal_state}"
+        ));
+    };
+    if !std::path::Path::new(&reveal_target).is_file() {
+        return Err(format!(
+            "reveal target should be an existing saved file: {reveal_target}"
+        ));
+    }
+    if reveal_target.ends_with("manifest.json") || !reveal_target.ends_with(".mp4") {
+        return Err(format!("unexpected reveal target: {reveal_target}"));
+    }
+
+    // Failed download shows actionable Chinese error, then retries without re-resolving.
+    let flaky_resolve = format!(
+        r##"(() => {{
+          const input = document.getElementById("url-input");
+          input.value = {};
+          document.getElementById("resolve-form").dispatchEvent(new Event("submit", {{ bubbles: true, cancelable: true }}));
+          return true;
+        }})()"##,
+        js_string(&flaky_url)
+    );
+    js(webview, flaky_resolve).await?;
+    let flaky_meta = wait_js(webview, meta_wait, Duration::from_secs(25), |value| {
+        !value["hidden"].as_bool().unwrap_or(true)
+            && value["title"]
+                .as_str()
+                .map(|title| title.starts_with("flaky-"))
+                .unwrap_or(false)
+    })
+    .await?;
+    if flaky_meta["errorHidden"].as_bool().unwrap_or(false) != true {
+        return Err(format!("flaky resolve should hide error: {flaky_meta}"));
+    }
+    js(
+        webview,
+        r##"(() => {
+          document.getElementById("format-select").value = "";
+          document.getElementById("download-btn").click();
+          return true;
+        })()"##,
+    )
+    .await?;
+    let flaky_failed = wait_js(
+        webview,
+        r##"(() => {
+          const rows = Array.from(document.querySelectorAll("#queue-rows .queue-row[data-job-id]"));
+          const row = rows.find((r) => r.querySelector(".badge")?.textContent === "失败");
+          if (!row) return { ready: false };
+          const retry = row.querySelector(".retry-btn");
+          return {
+            ready: true,
+            title: row.querySelector(".row-title")?.textContent || null,
+            error: row.querySelector(".row-sub.error-text")?.textContent || null,
+            rowText: row.textContent,
+            retryText: retry ? retry.textContent : null,
+            retryUrl: retry ? retry.getAttribute("data-url") : null,
+            retryFormat: retry ? retry.getAttribute("data-format") : null
+          };
+        })()"##,
+        Duration::from_secs(35),
+        |value| value["ready"].as_bool().unwrap_or(false),
+    )
+    .await?;
+    if flaky_failed["retryText"].as_str() != Some("重试下载") {
+        return Err(format!("failed row missing retry button: {flaky_failed}"));
+    }
+    if flaky_failed["retryUrl"].as_str() != Some(flaky_url.as_str()) {
+        return Err(format!(
+            "retry button should keep original URL: {flaky_failed}"
+        ));
+    }
+    let flaky_error = flaky_failed["error"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    if !flaky_error.contains("内容不存在") || flaky_error.contains("HTTP Error") {
+        return Err(format!(
+            "failed row error is not actionable Chinese: {flaky_failed}"
+        ));
+    }
+    js(
+        webview,
+        r##"(() => {
+          const row = Array.from(document.querySelectorAll("#queue-rows .queue-row[data-job-id]")).find(
+            (r) => r.querySelector(".badge")?.textContent === "失败"
+          );
+          const button = row && row.querySelector(".retry-btn");
+          if (!button) return false;
+          button.click();
+          return true;
+        })()"##,
+    )
+    .await?;
+    let flaky_retried = wait_js(
+        webview,
+        r##"(() => {
+          const rows = Array.from(document.querySelectorAll("#queue-rows .queue-row[data-job-id]"));
+          const failed = rows.find((r) => r.querySelector(".badge")?.textContent === "失败");
+          const succeeded = rows.find(
+            (r) =>
+              r.querySelector(".badge")?.textContent === "已完成" &&
+              (r.querySelector(".row-title")?.textContent || "").startsWith("flaky-")
+          );
+          return {
+            ready: !!succeeded,
+            failedStillVisible: !!failed,
+            failedHasRetry: !!(failed && failed.querySelector(".retry-btn")),
+            succeededText: succeeded ? succeeded.textContent : null,
+            queueCount: document.getElementById("queue-count").textContent,
+            notice: document.getElementById("download-status").textContent
+          };
+        })()"##,
+        Duration::from_secs(35),
+        |value| value["ready"].as_bool().unwrap_or(false),
+    )
+    .await?;
+    if !flaky_retried["succeededText"]
+        .as_str()
+        .map(|text| text.contains("已保存 1 个文件"))
+        .unwrap_or(false)
+        || !flaky_retried["failedHasRetry"].as_bool().unwrap_or(false)
+    {
+        return Err(format!(
+            "retry did not succeed as expected: {flaky_retried}"
         ));
     }
 
@@ -934,11 +1171,21 @@ async fn run_full(
         "errors": {
             "empty": empty_error,
             "invalid_scheme": scheme_error,
-            "resolve_failed": resolve_error
+            "resolve_failed": resolve_error,
+            "resolve_retry": error_retry_state,
+            "resolve_progress": resolve_progress_probe
         },
         "resolve": resolved,
         "chosen_format": chosen_format,
         "download": downloaded,
+        "reveal": {
+            "target": reveal_target,
+            "state": reveal_state
+        },
+        "retry": {
+            "failed": flaky_failed,
+            "succeeded": flaky_retried
+        },
         "slow_meta": slow_meta,
         "progress": {
             "samples_after_cancel": progress_samples_after,
@@ -968,6 +1215,7 @@ async fn run_verification(
     core_client: Option<CoreClient>,
     queue_store: Arc<QueueStore>,
     cancel_trace: CancelTrace,
+    reveal_trace: RevealTrace,
 ) {
     let probe = r##"(() => {
       const pill = document.getElementById("core-pill");
@@ -987,7 +1235,7 @@ async fn run_verification(
             Ok(value)
                 if value["pill"]
                     .as_str()
-                    .map(|pill| pill.contains("核心已连接 · v0.5.3"))
+                    .map(|pill| pill.contains("核心已连接 · v0.5.4"))
                     .unwrap_or(false) =>
             {
                 ready = Some((started.elapsed().as_secs_f64() * 1000.0, rss_kb(), value));
@@ -1021,6 +1269,7 @@ async fn run_verification(
                     core_client,
                     queue_store,
                     cancel_trace,
+                    reveal_trace,
                 )
                 .await
                 {
@@ -1054,6 +1303,7 @@ fn main() {
     let mut app = tauri::Builder::default()
         .manage(state)
         .manage(CancelTrace::default())
+        .manage(RevealTrace::default())
         .setup(move |app| {
             litchi_desktop_shell::spawn_poller(app);
             let handle = app.handle().clone();
@@ -1062,6 +1312,7 @@ fn main() {
                 .ok_or("main webview window was not created")?;
             let queue_store = app.state::<AppState>().queue_store();
             let cancel_trace = app.state::<CancelTrace>().inner().clone();
+            let reveal_trace = app.state::<RevealTrace>().inner().clone();
             let core_client = core_client.clone();
             tauri::async_runtime::spawn(async move {
                 run_verification(
@@ -1072,6 +1323,7 @@ fn main() {
                     core_client,
                     queue_store,
                     cancel_trace,
+                    reveal_trace,
                 )
                 .await;
             });
@@ -1090,6 +1342,7 @@ fn main() {
             litchi_desktop_shell::commands::submit_download,
             litchi_desktop_shell::commands::pick_cookie_file,
             cancel_job,
+            reveal_download,
             litchi_desktop_shell::commands::queue_page,
             headless_seed_queue
         ])

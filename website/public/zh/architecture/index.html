@@ -190,7 +190,7 @@
 </tr>
 <tr>
   <td><strong>桌面端</strong></td>
-  <td>Tauri 2 壳 + Rust/WASM 页面；5 个类型化 IPC 命令</td>
+  <td>Tauri 2 壳 + Rust/WASM 页面；7 个类型化 IPC 命令</td>
   <td>显式打开</td>
   <td>仅调用固定回环核心；不启用 shell / fs / http / opener 插件；严格 CSP；<code>LITCHI_REST_TOKEN</code> 只在宿主进程内使用。隐藏窗口原生 WKWebView 真实 IPC 已验证，可见前台窗口与长时稳定性未测。</td>
 </tr>
@@ -235,13 +235,14 @@
 
 <section>
 <h2 id="s6">桌面端同栈<a class="heading-anchor" href="#s6" aria-label="链接到本节">#</a></h2>
-<p>桌面端位于 <code>desktop/</code>：Tauri 2 壳 + 用 Rust 编译为 WASM 的页面（不用 TypeScript / React），生产宿主仅暴露 5 个类型化 IPC 命令：</p>
+<p>桌面端位于 <code>desktop/</code>：Tauri 2 壳 + 用 Rust 编译为 WASM 的页面（不用 TypeScript / React），生产宿主仅暴露 7 个类型化 IPC 命令：</p>
 <ul class="list">
-  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code>；</li>
+  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code> / <code>pick_cookie_file</code> / <code>reveal_download</code>；</li>
+  <li>Cookie 来源默认匿名，仅在用户显式选择浏览器或点击原生文件选择器后随请求传入；<code>reveal_download</code> 仅接受缓存中的成功任务，只从核心任务路径在访达中显示，不接受任意路径；</li>
   <li>只调用固定回环核心（<code>LITCHI_DESKTOP_CORE_URL</code>，默认 <code>http://127.0.0.1:8765</code>，仅允许 <code>http://127.0.0.1:&lt;端口&gt;</code>）；</li>
   <li>人工启动核心时需显式加 <code>--allow-network</code> 才可解析 / 下载 URL；</li>
-  <li>已实现链接解析、格式选择、下载进度与队列取消、空态 / 错误态、宿主分页与虚拟列表；</li>
-  <li>已验证：无头构建 / 测试、隐藏窗口原生 WKWebView 真实 IPC 验证（首启健康、解析、本机合成媒体下载与取消、错误路径、10k 队列）；未验证：可见前台窗口、真实 rAF 帧时间、4 小时 / 50,000 事件、空闲内存 / CPU、服务端完全停滞时的协作取消、真实双击安装。</li>
+  <li>已实现链接解析、显式 Cookie 来源选择、格式选择、解析/下载进行中状态、下载进度与队列取消、失败中文说明与重试、下载完成后在访达中显示、空态 / 错误态、宿主分页与虚拟列表；</li>
+  <li>已验证：无头构建 / 测试、隐藏窗口原生 WKWebView 真实 IPC 验证（首启健康、解析进行中状态、中文错误与重试入口、本机合成媒体下载与在访达中显示目标校验、失败后重试、取消、10k 队列）；未验证：可见前台窗口、真实 rAF 帧时间、4 小时 / 50,000 事件、空闲内存 / CPU、服务端完全停滞时的协作取消、真实双击安装。</li>
 </ul>
 <p class="muted">详见 <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a> 与 <a href="/zh/macos/">macOS 安装与发布状态</a>。</p>
 </section>
