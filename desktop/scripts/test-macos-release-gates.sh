@@ -26,6 +26,31 @@ clean_env() {
     -u LITCHI_NOTARY_ISSUER_ID -u LITCHI_NOTARY_KEY_PATH "$@"
 }
 
+# Explicit assertion helpers: macOS bash 3.2 does not abort set -e on a
+# failing bare `[[ ... ]]`, so failures must exit explicitly.
+assert_equals() {
+  local expected="$1"
+  local actual="$2"
+  local label="$3"
+  if [[ "$actual" != "$expected" ]]; then
+    echo "assertion failed: $label (expected '$expected', got '$actual')" >&2
+    exit 1
+  fi
+}
+
+assert_log_contains() {
+  local expected="$1"
+  local file="$2"
+  local label="$3"
+  if ! grep -Fq -- "$expected" "$file"; then
+    echo "assertion failed: $label missing '$expected'" >&2
+    if [[ -f "$file" ]]; then
+      cat "$file" >&2
+    fi
+    exit 1
+  fi
+}
+
 assert_fail_closed() {
   local name="$1"
   local expected="$2"
@@ -101,7 +126,10 @@ echo "ok: bundle checker rejects incomplete app (exit=$rc)"
 
 # Static shell syntax and workflow invariants.
 for script in "$DESKTOP_DIR"/scripts/*.sh; do
-  bash -n "$script"
+  if ! bash -n "$script"; then
+    echo "shell syntax check failed: $script" >&2
+    exit 1
+  fi
 done
 workflow="$DESKTOP_DIR/../.github/workflows/release.yml"
 if [[ -f "$workflow" ]]; then
@@ -205,8 +233,12 @@ rc=0
 "$HDIUTIL_RETRY_SHELL" "$HDIUTIL_TEST_DIR/run-retry.sh" \
   "$RETRY_HELPER" "$HDIUTIL_TEST_DIR/flaky.dmg" "$HDIUTIL_TEST_DIR" \
   >"$HDIUTIL_TEST_DIR/flaky.out" 2>&1 || rc=$?
-[[ "$rc" -eq 0 ]]
-[[ "$(cat "$FAKE_HDIUTIL_COUNTER")" -eq 3 && -f "$HDIUTIL_TEST_DIR/flaky.dmg" ]]
+assert_equals 0 "$rc" "flaky retry exit code"
+assert_equals 3 "$(cat "$FAKE_HDIUTIL_COUNTER")" "flaky retry attempt count"
+if [[ ! -f "$HDIUTIL_TEST_DIR/flaky.dmg" ]]; then
+  echo "assertion failed: flaky retry did not create DMG" >&2
+  exit 1
+fi
 echo "ok: hdiutil create retries transient Resource busy and succeeds on attempt 3 (rc=0)"
 
 export FAKE_HDIUTIL_MODE=busy
@@ -215,9 +247,13 @@ rc=0
 "$HDIUTIL_RETRY_SHELL" "$HDIUTIL_TEST_DIR/run-retry.sh" \
   "$RETRY_HELPER" "$HDIUTIL_TEST_DIR/busy.dmg" "$HDIUTIL_TEST_DIR" \
   >"$HDIUTIL_TEST_DIR/busy.out" 2>&1 || rc=$?
-[[ "$rc" -eq 7 ]]
-[[ "$(cat "$FAKE_HDIUTIL_COUNTER")" -eq 3 ]]
-grep -q "Resource busy" "$HDIUTIL_TEST_DIR/busy.out"
+assert_equals 7 "$rc" "persistent Resource busy exit code"
+assert_equals 3 "$(cat "$FAKE_HDIUTIL_COUNTER")" "persistent Resource busy attempt count"
+assert_log_contains "Resource busy" "$HDIUTIL_TEST_DIR/busy.out" "busy failure output"
+if [[ -e "$HDIUTIL_TEST_DIR/busy.dmg" ]]; then
+  echo "assertion failed: busy retry left a DMG behind" >&2
+  exit 1
+fi
 echo "ok: hdiutil create keeps failing with original exit 7 after bounded 3 attempts"
 
 export FAKE_HDIUTIL_MODE=fatal
@@ -226,15 +262,26 @@ rc=0
 "$HDIUTIL_RETRY_SHELL" "$HDIUTIL_TEST_DIR/run-retry.sh" \
   "$RETRY_HELPER" "$HDIUTIL_TEST_DIR/fatal.dmg" "$HDIUTIL_TEST_DIR" \
   >"$HDIUTIL_TEST_DIR/fatal.out" 2>&1 || rc=$?
-[[ "$rc" -eq 42 ]]
-[[ "$(cat "$FAKE_HDIUTIL_COUNTER")" -eq 1 ]]
-grep -q "No space left on device" "$HDIUTIL_TEST_DIR/fatal.out"
+assert_equals 42 "$rc" "fatal hdiutil exit code"
+assert_equals 1 "$(cat "$FAKE_HDIUTIL_COUNTER")" "fatal hdiutil attempt count"
+assert_log_contains "No space left on device" "$HDIUTIL_TEST_DIR/fatal.out" "fatal failure output"
+if [[ -e "$HDIUTIL_TEST_DIR/fatal.dmg" ]]; then
+  echo "assertion failed: fatal hdiutil failure left a DMG behind" >&2
+  exit 1
+fi
 echo "ok: hdiutil create does not retry fatal failure and propagates exit 42"
 
-grep -q 'hdiutil_create_with_retry' "$BUILD_SCRIPT"
+if ! grep -Fq 'hdiutil_create_with_retry' "$BUILD_SCRIPT"; then
+  echo "assertion failed: build script does not call hdiutil_create_with_retry" >&2
+  exit 1
+fi
 if grep -Eq '^[[:space:]]*hdiutil create' "$BUILD_SCRIPT"; then
   echo "build script must call the bounded retry helper, not hdiutil create directly" >&2
   exit 1
+fi
+
+if [[ "${LITCHI_SKIP_GATE_MUTATION:-0}" != "1" && -x "$DESKTOP_DIR/scripts/test-macos-release-gates-mutation.sh" ]]; then
+  LITCHI_SKIP_GATE_MUTATION=1 "$DESKTOP_DIR/scripts/test-macos-release-gates-mutation.sh"
 fi
 
 echo "ok: static shell syntax and release workflow dependency checks"
