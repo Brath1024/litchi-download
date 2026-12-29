@@ -7,7 +7,42 @@ const SRC = path.join(ROOT, 'website', 'src');
 const OUT = path.join(ROOT, 'website', 'public');
 const BASE_URL = (process.env.SITE_BASE_URL || 'https://litchi-download.litchiuniverse.com').replace(/\/+$/, '');
 const REPO_URL = 'https://github.com/Brath1024/litchi-download';
-const LAST_MOD = '2026-12-28';
+const RELEASE = JSON.parse(fs.readFileSync(path.join(ROOT, 'website', 'release.json'), 'utf8'));
+const LAST_MOD = RELEASE.checkedAt;
+
+if (RELEASE.tag !== `v${RELEASE.version}`) {
+  throw new Error('website/release.json: tag must match v{version}');
+}
+if (!RELEASE.macos.asset.includes(RELEASE.version) || !RELEASE.macos.asset.endsWith('.dmg')) {
+  throw new Error('website/release.json: macOS asset must name the current version and end in .dmg');
+}
+if (!/^[0-9a-f]{64}$/.test(RELEASE.macos.sha256)) {
+  throw new Error('website/release.json: macOS sha256 must be 64 lowercase hex characters');
+}
+
+const RELEASE_TOKENS = {
+  release_version: RELEASE.version,
+  release_tag: RELEASE.tag,
+  release_url: `${REPO_URL}/releases/tag/${RELEASE.tag}`,
+  download_url: `${REPO_URL}/releases/download/${RELEASE.tag}/${RELEASE.macos.asset}`,
+  checksum_url: `${REPO_URL}/releases/download/${RELEASE.tag}/${RELEASE.macos.checksumAsset}`,
+  release_asset: RELEASE.macos.asset,
+  release_sha256: RELEASE.macos.sha256,
+  release_size_bytes: RELEASE.macos.sizeBytes.toLocaleString('en-US'),
+  macos_min: RELEASE.macos.minimumMacOS,
+  macos_arch: RELEASE.macos.arch,
+  publish_date: RELEASE.publishedAt,
+  checked_date: RELEASE.checkedAt,
+  next_version: RELEASE.nextVersion,
+};
+
+function applyReleaseTokens(value) {
+  let text = value;
+  for (const [key, replacement] of Object.entries(RELEASE_TOKENS)) {
+    text = text.replaceAll(`{{${key}}}`, replacement);
+  }
+  return text;
+}
 
 if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(BASE_URL)) {
   throw new Error(`SITE_BASE_URL must be an https origin without path: ${BASE_URL}`);
@@ -25,47 +60,47 @@ const ROUTES = {
 const PAGE_LABELS = {
   zh: {
     home: '首页',
-    start: '快速开始',
-    macos: 'macOS 安装',
+    start: '使用帮助',
+    macos: '下载与安装',
     mcp: 'MCP 快速入门',
     architecture: '架构总览',
-    platforms: '平台实测矩阵',
+    platforms: '平台与边界',
   },
   en: {
     home: 'Home',
-    start: 'Quick start',
-    macos: 'macOS install',
+    start: 'Help',
+    macos: 'Download & install',
     mcp: 'MCP quick start',
     architecture: 'Architecture',
-    platforms: 'Platform matrix',
+    platforms: 'Platform limits',
   },
 };
 
-const DOC_ORDER = ['start', 'macos', 'mcp', 'architecture', 'platforms'];
+const DOC_ORDER = ['macos', 'start', 'platforms', 'mcp', 'architecture'];
 
 const DOC_GROUPS = {
   zh: [
-    { title: '开始使用', ids: ['start', 'macos', 'mcp'] },
-    { title: '参考', ids: ['architecture', 'platforms'] },
+    { title: '下载与使用', ids: ['macos', 'start'] },
+    { title: '平台与开发', ids: ['platforms', 'mcp', 'architecture'] },
   ],
   en: [
-    { title: 'GET STARTED', ids: ['start', 'macos', 'mcp'] },
-    { title: 'REFERENCE', ids: ['architecture', 'platforms'] },
+    { title: 'DOWNLOAD & USE', ids: ['macos', 'start'] },
+    { title: 'PLATFORMS & DEVELOPERS', ids: ['platforms', 'mcp', 'architecture'] },
   ],
 };
 
 const NAV = {
   zh: [
-    ['start', '快速开始', '/zh/start/'],
-    ['architecture', '架构', '/zh/architecture/'],
-    ['mcp', 'Agent 接入', '/zh/mcp/'],
-    ['platforms', '平台矩阵', '/zh/platforms/'],
+    ['macos', '下载', '/zh/macos/'],
+    ['start', '帮助', '/zh/start/'],
+    ['platforms', '平台边界', '/zh/platforms/'],
+    ['architecture', '开发者', '/zh/architecture/'],
   ],
   en: [
-    ['start', 'Quick start', '/en/start/'],
-    ['architecture', 'Architecture', '/en/architecture/'],
-    ['mcp', 'Agent', '/en/mcp/'],
-    ['platforms', 'Platform matrix', '/en/platforms/'],
+    ['macos', 'Download', '/en/macos/'],
+    ['start', 'Help', '/en/start/'],
+    ['platforms', 'Platform limits', '/en/platforms/'],
+    ['architecture', 'Developers', '/en/architecture/'],
   ],
 };
 
@@ -131,10 +166,14 @@ function buildNav(lang, activeId) {
 }
 
 function buildMobileLinks(lang, activeId) {
-  const items = DOC_ORDER.map((id) => {
+  const downloadLabel = lang === 'zh'
+    ? `下载 v${RELEASE.version} · Apple Silicon`
+    : `Download v${RELEASE.version} · Apple Silicon`;
+  const items = [`<a class="mobile-download" href="${RELEASE_TOKENS.download_url}">${downloadLabel}</a>`];
+  items.push(...DOC_ORDER.map((id) => {
     const current = id === activeId ? ' aria-current="page"' : '';
     return `<a href="${ROUTES[id][lang]}"${current}>${escapeHtml(PAGE_LABELS[lang][id])}</a>`;
-  });
+  }));
   items.push(`<a href="${REPO_URL}">GitHub</a>`);
   return items.join('\n    ');
 }
@@ -153,8 +192,8 @@ function buildSidebar(lang, activeId) {
     </div>`;
   }).join('\n    ');
   const foot = lang === 'zh'
-    ? `技术预览 · 状态核对 2026-12-28<br><a href="${REPO_URL}">github.com/Brath1024/litchi-download</a>`
-    : `Technical preview · status checked 2026-12-28<br><a href="${REPO_URL}">github.com/Brath1024/litchi-download</a>`;
+    ? `技术预览 · 状态核对 ${RELEASE.checkedAt}<br><a href="${REPO_URL}">github.com/Brath1024/litchi-download</a>`
+    : `Technical preview · status checked ${RELEASE.checkedAt}<br><a href="${REPO_URL}">github.com/Brath1024/litchi-download</a>`;
   return `<div class="docs-sidebar-head">
       <p class="sidebar-label">${lang === 'zh' ? '文档目录' : 'DOCS INDEX'}</p>
       <button class="docs-sidebar-close" type="button" data-docs-close aria-label="${lang === 'zh' ? '关闭目录' : 'Close docs navigation'}">×</button>
@@ -212,10 +251,10 @@ function buildBreadcrumbs(lang, id) {
   return `<nav class="breadcrumbs" aria-label="${t('面包屑', 'Breadcrumbs')}">
       <ol>
         <li><a href="${ROUTES.home[lang]}">${escapeHtml(PAGE_LABELS[lang].home)}</a></li>
-        <li><a href="${ROUTES.start[lang]}">${t('文档', 'Docs')}</a></li>
+        <li><a href="${ROUTES.macos[lang]}">${t('文档', 'Docs')}</a></li>
         <li aria-current="page">${escapeHtml(PAGE_LABELS[lang][id])}</li>
       </ol>
-      <span class="doc-updated">${t('更新于 2026-12-28', 'Updated 2026-12-28')}</span>
+      <span class="doc-updated">${t(`更新于 ${RELEASE.checkedAt}`, `Updated ${RELEASE.checkedAt}`)}</span>
     </nav>`;
 }
 
@@ -230,21 +269,21 @@ function buildPrevNext(lang, id) {
     const label = dir === 'prev' ? t('← 上一页', '← Previous') : t('下一页 →', 'Next →');
     return `<a class="page-nav-link ${dir}" href="${ROUTES[target][lang]}"><span>${label}</span><strong>${escapeHtml(PAGE_LABELS[lang][target])}</strong></a>`;
   };
+  const links = [link(prev, 'prev'), link(next, 'next')].filter(Boolean).join('\n      ');
   return `<nav class="page-nav" aria-label="${t('文档翻页', 'Docs pagination')}">
-      ${link(prev, 'prev')}
-      ${link(next, 'next')}
+      ${links}
     </nav>`;
 }
 
 function buildFooter(lang) {
   const t = (zh, en) => (lang === 'zh' ? zh : en);
   const brandLine = t(
-    '面向合法、获授权内容工作流的开源技术参考实现。Python 统一核心，薄适配器，默认收紧。',
-    'An open-source technical reference for lawful, authorized content workflows. One Python core, thin adapters, strict defaults.',
+    '面向合法、获授权内容的开源 macOS 下载器。解析、格式、队列与本地文件，一套清晰流程。',
+    'An open-source macOS downloader for lawful, authorized content. Resolve, choose a format, queue, and save locally in one clear flow.',
   );
   const legal = t(
-    '仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。',
-    'For lawful, authorized content and technical research only. Based on repository docs and release status checked 2026-12-28.',
+    `仅用于合法、获授权的内容与技术研究。发布状态与校验值核对至 ${RELEASE.checkedAt}。`,
+    `For lawful, authorized content and technical research only. Release status and checksums checked ${RELEASE.checkedAt}.`,
   );
   return `<footer class="site-footer">
   <div class="container footer-grid">
@@ -256,20 +295,20 @@ function buildFooter(lang) {
       <p>${brandLine}</p>
     </div>
     <div class="footer-col">
-      <h4>${t('文档', 'DOCS')}</h4>
-      <a href="${ROUTES.start[lang]}">${escapeHtml(PAGE_LABELS[lang].start)}</a>
+      <h4>${t('使用', 'USE')}</h4>
       <a href="${ROUTES.macos[lang]}">${escapeHtml(PAGE_LABELS[lang].macos)}</a>
-      <a href="${ROUTES.mcp[lang]}">${escapeHtml(PAGE_LABELS[lang].mcp)}</a>
+      <a href="${ROUTES.start[lang]}">${escapeHtml(PAGE_LABELS[lang].start)}</a>
+      <a href="${ROUTES.platforms[lang]}">${escapeHtml(PAGE_LABELS[lang].platforms)}</a>
     </div>
     <div class="footer-col">
-      <h4>${t('参考', 'REFERENCE')}</h4>
+      <h4>${t('开发', 'DEVELOPERS')}</h4>
+      <a href="${ROUTES.mcp[lang]}">${escapeHtml(PAGE_LABELS[lang].mcp)}</a>
       <a href="${ROUTES.architecture[lang]}">${escapeHtml(PAGE_LABELS[lang].architecture)}</a>
-      <a href="${ROUTES.platforms[lang]}">${escapeHtml(PAGE_LABELS[lang].platforms)}</a>
       <a href="${REPO_URL}">GitHub</a>
     </div>
     <div class="footer-col">
       <h4>${t('项目', 'PROJECT')}</h4>
-      <a href="${REPO_URL}/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="${REPO_URL}/releases/tag/${RELEASE.tag}">${RELEASE.tag} Release</a>
       <a href="${REPO_URL}/blob/main/LICENSE">Apache-2.0</a>
       <a href="${REPO_URL}/blob/main/SECURITY.md">${t('安全策略', 'Security')}</a>
     </div>
@@ -284,7 +323,8 @@ function buildFooter(lang) {
 const searchIndex = [];
 
 function renderPage(id, lang) {
-  const { meta, body } = readPage(id, lang);
+  const { meta, body: sourceBody } = readPage(id, lang);
+  const body = applyReleaseTokens(sourceBody);
   const other = lang === 'zh' ? 'en' : 'zh';
   const canonical = `${BASE_URL}${ROUTES[id][lang]}`;
   let main = body;
@@ -365,8 +405,8 @@ function renderPage(id, lang) {
     lang_hreflang: other === 'zh' ? 'zh-CN' : 'en',
     lang_html_lang: other === 'zh' ? 'zh-CN' : 'en',
     lang_label: other === 'zh' ? '简体中文' : 'English',
-    start_url: ROUTES.start[lang],
-    start_label: lang === 'zh' ? '开始使用' : 'Get started',
+    cta_url: ROUTES.macos[lang],
+    cta_label: lang === 'zh' ? '下载' : 'Download',
     menu_label: lang === 'zh' ? '打开菜单' : 'Open menu',
     skip_label: lang === 'zh' ? '跳到正文' : 'Skip to content',
     mobile_links: buildMobileLinks(lang, id),

@@ -2,9 +2,9 @@
 
 面向 `https://litchi-download.litchiuniverse.com/` 的官方站点与文档站，零第三方依赖、沿用现有静态构建与 Cloudflare Pages 项目 `litchi-download-docs`。
 
-- 首页：产品 hero 与抽象核心地图预览（不伪造界面/能力）、新荔枝品牌图标、双 CTA（开始使用 / GitHub）、能力与限制、架构 / Agent / 平台矩阵入口、发布状态。
+- 首页：产品用途与真实应用界面、直接下载入口、Apple Silicon / macOS 版本、未签名未公证提示、首次使用 / 排查 / 隐私 / 平台边界摘要与发布状态。
 - 文档：持久侧栏、本页目录（滚动高亮）、搜索（侧栏按钮或 `⌘K` / `Ctrl+K`，索引为 `/assets/search-index.json`）、代码复制按钮、移动端抽屉导航与本页目录、面包屑、上一页 / 下一页。
-- 页面（中英一致）：首页 `/zh/` `/en/`、快速开始 `/zh/start/` `/en/start/`、macOS 安装 `/zh/macos/` `/en/macos/`、MCP 快速入门 `/zh/mcp/` `/en/mcp/`、架构总览 `/zh/architecture/` `/en/architecture/`、平台实测矩阵 `/zh/platforms/` `/en/platforms/`；含 canonical / hreflang / sitemap / robots（显式允许 `OAI-SearchBot`）。
+- 页面（中英一致）：首页 `/zh/` `/en/`、下载与安装 `/zh/macos/` `/en/macos/`、首次使用与排查 `/zh/start/` `/en/start/`、平台与实测边界 `/zh/platforms/` `/en/platforms/`、MCP 快速入门 `/zh/mcp/` `/en/mcp/`、架构总览 `/zh/architecture/` `/en/architecture/`；含 canonical / hreflang / sitemap / robots（显式允许 `OAI-SearchBot`）。
 - 视觉与 `/zh/` 一起保持荔枝珊瑚 / 青绿 / 石墨、暖纸阅读面板、宋体标题与零依赖系统字体；动效遵循 `prefers-reduced-motion`。
 
 ## 构建与检查
@@ -16,7 +16,7 @@ node scripts/build-site.mjs   # 生成 website/public/（含 assets/search-index
 node scripts/check-site.mjs   # 校验 SEO、hreflang、sitemap/robots、内部断链、文档组件、搜索索引与 CSP 约束
 ```
 
-- 源文件在 `website/src/`：`layout.html`、`pages/*.html`（顶部注释含 `title` / `description`）、`assets/style.css`、`assets/site.js`、`assets/mark.svg`、`assets/favicon.svg`、`robots.txt`、`headers.txt`（构建为 Pages `_headers`）。
+- 源文件在 `website/src/`：`layout.html`、`pages/*.html`（顶部注释含 `title` / `description`）、`assets/style.css`、`assets/site.js`、`assets/mark.svg`、`assets/favicon.svg`、`assets/app.png`、`robots.txt`、`headers.txt`（构建为 Pages `_headers`）；当前发布元数据在 `website/release.json`，页面中的版本、下载 URL、文件名、大小与 SHA-256 在构建时统一注入。
 - 目标域名默认 `https://litchi-download.litchiuniverse.com`；如需改用其他 origin，构建和检查时传同一个环境变量：
 
 ```bash
@@ -48,6 +48,8 @@ npx -y wrangler@3.114.17 pages deploy website/public --project-name litchi-downl
 
 ## 内容口径
 
-- 已发布：`v0.5.0` GitHub prerelease（unsigned/unnotarized macOS arm64 `.pkg`）。
-- 未发布：`v0.5.1` DMG 目前没有 GitHub Release，不得写成已发布或提供下载链接；仓库内仅为本机验证候选（非 Release）。
-- 平台矩阵只是 yt-dlp `2026.12.12` 只读登记 + 2026-12-27 合规探测快照；真实第三方平台 extractor / 下载未实测。
+- 当前已发布：`v0.5.3` GitHub **prerelease**（unsigned/unnotarized macOS 11.0+ arm64 `.dmg`）；下载只指向按标签固定的 Release。GitHub 的 `latest` 会跳过预发行，页面与检查脚本禁止用它代表当前版本。
+- 下一版本：`v0.5.4` 在发布前只能标记为开发中 / 未发布，不能提供 tag、Release 或下载链接；正式发布并完成公开目标、哈希与产物核验后，再统一更新 `website/release.json`。
+- 同步版本时：更新 `website/release.json` 的 version / tag / publishedAt / checkedAt / nextVersion、DMG 文件名 / 字节数 / SHA-256，按需替换 `assets/app.png`；如桌面行为或验证边界有变化，同步修改 macOS / 帮助 / 平台页面，再运行构建与检查。不要只改页面中的硬编码版本。
+- `assets/app.png` 是 2026-12-29 从已安装的 v0.5.3 真实窗口截取的本机合成媒体下载界面；仅裁去底部空白，未重绘界面或伪造结果。图片注明“本机合成媒体验收”，不用于暗示第三方平台实测。
+- 平台内容：yt-dlp `2026.12.12` 只读登记 + 2026-12-27 合规探测快照 + 本机合成媒体验收；真实平台只记录 1 条公开抖音分享视频的匿名成功样本，不构成覆盖、持续可用或统一无水印承诺。

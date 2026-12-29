@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>平台实测矩阵 — litchi-download 文档</title>
-<meta name="description" content="litchi-download 的 15 平台覆盖矩阵：yt-dlp 2026.12.12 只读登记与 2026-12-27 合规元数据探测快照（found 6 / missing 4 / skipped_robots 5）。未运行任何真实平台 extractor，不等同平台可用或覆盖。">
+<title>平台与实测边界 — litchi-download</title>
+<meta name="description" content="litchi-download 的 15 平台登记、2026-12-27 合规探测与有限实测边界；只读登记和单条公开样本都不等于平台覆盖或持续可用。">
 <link rel="canonical" href="https://litchi-download.litchiuniverse.com/zh/platforms/">
 <link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/platforms/">
 <link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/platforms/">
 <link rel="alternate" hreflang="x-default" href="https://litchi-download.litchiuniverse.com/zh/platforms/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="litchi-download">
-<meta property="og:title" content="平台实测矩阵 — litchi-download 文档">
-<meta property="og:description" content="litchi-download 的 15 平台覆盖矩阵：yt-dlp 2026.12.12 只读登记与 2026-12-27 合规元数据探测快照（found 6 / missing 4 / skipped_robots 5）。未运行任何真实平台 extractor，不等同平台可用或覆盖。">
+<meta property="og:title" content="平台与实测边界 — litchi-download">
+<meta property="og:description" content="litchi-download 的 15 平台登记、2026-12-27 合规探测与有限实测边界；只读登记和单条公开样本都不等于平台覆盖或持续可用。">
 <meta property="og:url" content="https://litchi-download.litchiuniverse.com/zh/platforms/">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary">
@@ -37,26 +37,27 @@
       <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
     </a>
     <div class="nav-links">
-<a href="/zh/start/">快速开始</a>
-      <a href="/zh/architecture/">架构</a>
-      <a href="/zh/mcp/">Agent 接入</a>
-      <a href="/zh/platforms/" aria-current="page">平台矩阵</a>
+<a href="/zh/macos/">下载</a>
+      <a href="/zh/start/">帮助</a>
+      <a href="/zh/platforms/" aria-current="page">平台边界</a>
+      <a href="/zh/architecture/">开发者</a>
     </div>
     <div class="nav-actions">
       <a class="lang-switch" href="/en/platforms/" hreflang="en" lang="en">English</a>
       <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
-      <a class="nav-cta" href="/zh/start/">开始使用</a>
+      <a class="nav-cta" href="/zh/macos/">下载</a>
       <button class="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="mobile-menu">
         <span></span><span></span>
       </button>
     </div>
   </nav>
   <div class="mobile-menu" id="mobile-menu" hidden>
-<a href="/zh/start/">快速开始</a>
-    <a href="/zh/macos/">macOS 安装</a>
+<a class="mobile-download" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.3/litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg">下载 v0.5.3 · Apple Silicon</a>
+    <a href="/zh/macos/">下载与安装</a>
+    <a href="/zh/start/">使用帮助</a>
+    <a href="/zh/platforms/" aria-current="page">平台与边界</a>
     <a href="/zh/mcp/">MCP 快速入门</a>
     <a href="/zh/architecture/">架构总览</a>
-    <a href="/zh/platforms/" aria-current="page">平台实测矩阵</a>
     <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
   </div>
 </header>
@@ -73,21 +74,21 @@
       <kbd>⌘K</kbd>
     </button>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">开始使用</p>
-      <nav class="docs-nav" aria-label="开始使用">
-        <a href="/zh/start/">快速开始</a>
-        <a href="/zh/macos/">macOS 安装</a>
-        <a href="/zh/mcp/">MCP 快速入门</a>
+      <p class="docs-nav-title">下载与使用</p>
+      <nav class="docs-nav" aria-label="下载与使用">
+        <a href="/zh/macos/">下载与安装</a>
+        <a href="/zh/start/">使用帮助</a>
       </nav>
     </div>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">参考</p>
-      <nav class="docs-nav" aria-label="参考">
+      <p class="docs-nav-title">平台与开发</p>
+      <nav class="docs-nav" aria-label="平台与开发">
+        <a href="/zh/platforms/" aria-current="page">平台与边界</a>
+        <a href="/zh/mcp/">MCP 快速入门</a>
         <a href="/zh/architecture/">架构总览</a>
-        <a href="/zh/platforms/" aria-current="page">平台实测矩阵</a>
       </nav>
     </div>
-    <div class="docs-sidebar-foot">技术预览 · 状态核对 2026-12-28<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+    <div class="docs-sidebar-foot">技术预览 · 状态核对 2026-12-29<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
   </aside>
   <div class="docs-content">
     <div class="docs-mobile-bar">
@@ -103,136 +104,109 @@
     <article class="doc-sheet">
       <details class="toc-mobile">
         <summary>本页目录</summary>
-        <ul class="toc-list"><li><a href="#s1">15 平台登记与探测结果</a></li><li><a href="#s2">探测方法与合规边界</a></li><li><a href="#s3">补充阶段：抖音规范化与本机回环采集</a></li><li><a href="#s4">明确未测项</a></li></ul>
+        <ul class="toc-list"><li><a href="#s1">先说结论</a></li><li><a href="#s2">15 平台登记与探测</a></li><li><a href="#s3">哪些路径真正跑过</a><ul><li class="toc-h3"><a href="#s3-1">已验证</a></li><li class="toc-h3"><a href="#s3-2">未全面验证</a></li></ul></li><li><a href="#s4">登记与探测方法</a></li><li><a href="#s5">使用边界</a></li></ul>
       </details>
       <nav class="breadcrumbs" aria-label="面包屑">
       <ol>
         <li><a href="/zh/">首页</a></li>
-        <li><a href="/zh/start/">文档</a></li>
-        <li aria-current="page">平台实测矩阵</li>
+        <li><a href="/zh/macos/">文档</a></li>
+        <li aria-current="page">平台与边界</li>
       </ol>
-      <span class="doc-updated">更新于 2026-12-28</span>
+      <span class="doc-updated">更新于 2026-12-29</span>
     </nav>
       <section class="hero">
-  <p class="eyebrow">平台矩阵 · 合规探测快照</p>
-  <h1>平台实测矩阵</h1>
-  <p class="lead">下表来自 yt-dlp <code>2026.12.12</code> 的只读支持度登记与 <strong>2026-12-27（UTC）</strong>的一次性合规元数据探测。<strong>登记为 supported 不等于平台可用或已覆盖</strong>；项目没有运行任何真实平台 extractor，也没有下载任何第三方媒体。</p>
+  <p class="eyebrow">PLATFORMS · TESTED LIMITS</p>
+  <h1>平台与实测边界</h1>
+  <p class="lead">litchi-download 基于锁定版本 yt-dlp <code>2026.12.12</code>，并为抖音公开分享视频提供匿名页面前置。下表是 <strong>15 个平台的只读登记与合规探测快照</strong>，不是“支持清单”；真实账户、登录态、批量和持续可用性仍需逐项验证。</p>
+  <p class="actions">
+    <a class="button primary" href="/zh/macos/">下载当前版本</a>
+    <a class="button" href="/zh/start/#troubleshooting">失败排查</a>
+    <a class="button" href="https://github.com/Brath1024/litchi-download/blob/main/docs/platform-coverage.md">探测数据与证据</a>
+  </p>
 </section>
 
 <div class="callout warn">
-  <p><strong>汇总（15 个平台）：</strong><code>metadata_found</code> 6（youku、iqiyi、tencent、tiktok、vimeo、twitch）；<code>metadata_missing</code> 4（bilibili、xigua、douyin、youtube）；<code>skipped_robots</code> 5（xiaohongshu、weibo、kuaishou、x、instagram）；<code>blocked</code> / <code>http_error</code> / <code>error</code> / <code>untested</code> 均为 0。</p>
+  <p><strong>没有“全平台可用”的承诺。</strong>已记录一条公开抖音分享视频的匿名路径成功样本，临时媒体核验后删除；这不代表其他抖音内容或其他平台可用，也不承诺无损、永久可用或统一去水印。</p>
 </div>
 
-<section>
-<h2 id="s1">15 平台登记与探测结果<a class="heading-anchor" href="#s1" aria-label="链接到本节">#</a></h2>
+<section id="summary">
+<h2 id="s1">先说结论<a class="heading-anchor" href="#s1" aria-label="链接到本节">#</a></h2>
+<ul class="list">
+  <li><strong>本机路径已验证：</strong>本机合成媒体经 <code>127.0.0.1</code> 回环源解析、下载、进度、取消、错误与 SHA-256 manifest；应用启动、核心连接和队列在隐藏原生 WKWebView 中验收。</li>
+  <li><strong>真实平台仅有限样本：</strong>抖音记录过 1 条公开分享视频的匿名解析与下载，临时媒体已删除；其他作品、登录/账户态、图文、图集、直播、付费、私密和批量场景未全面验证。</li>
+  <li><strong>其余平台未逐项实测：</strong>锁定 yt-dlp 的 extractor 登记与本页合规探测只帮助说明风险，不证明当前可下载。</li>
+  <li><strong>不绕过访问限制：</strong>不支持或探测失败的场景保持失败；不提供验证码、DRM、付费墙、风控或登录态绕过。</li>
+</ul>
+</section>
+
+<section id="matrix">
+<h2 id="s2">15 平台登记与探测<a class="heading-anchor" href="#s2" aria-label="链接到本节">#</a></h2>
+<p>探测快照时间为 <strong>2026-12-27（UTC）</strong>。对允许访问的平台只读取匿名静态 HTML（每站 1 次、最多 512 KiB），不执行 JavaScript、不带 Cookie、不下载媒体；robots 拒绝的站点不请求目标页面。</p>
 <div class="table-wrap">
 <table>
-<thead><tr><th>平台</th><th>区域</th><th>yt-dlp 登记</th><th>合规探测结果</th><th>说明 / 边界</th></tr></thead>
+<thead><tr><th>平台</th><th>yt-dlp 登记</th><th>静态探测</th><th>实际边界</th></tr></thead>
 <tbody>
-<tr>
-  <td>B 站 <code>bilibili</code></td><td>cn</td><td>supported</td><td><code>metadata_missing</code></td>
-  <td>公开视频页 200 / 51,037 B，匿名静态 HTML 未解析到标题或 OpenGraph；<code>b23.tv</code> 短链需先解析；未运行 extractor。</td>
-</tr>
-<tr>
-  <td>小红书 <code>xiaohongshu</code></td><td>cn</td><td>supported</td><td><code>skipped_robots</code></td>
-  <td>robots.txt 对 <code>*</code> 为 <code>Disallow: /</code>，未请求页面；仅匹配 <code>/explore/&lt;id&gt;</code> 与 <code>/discovery/item/&lt;id&gt;</code>；<code>xhslink.com</code> 短链需先解析。</td>
-</tr>
-<tr>
-  <td>微博 <code>weibo</code></td><td>cn</td><td>supported</td><td><code>skipped_robots</code></td>
-  <td>robots 拒绝，未请求页面；登录态 / 风控内容不在范围。</td>
-</tr>
-<tr>
-  <td>西瓜视频 <code>xigua</code></td><td>cn</td><td>supported</td><td><code>metadata_missing</code></td>
-  <td>首页探测 200 / 7,765 B，未解析到静态标题或 OpenGraph；登录 / 会员内容不在范围。</td>
-</tr>
-<tr>
-  <td>优酷 <code>youku</code></td><td>cn</td><td>supported</td><td><code>metadata_found</code></td>
-  <td>首页重定向后读取 512 KiB 触顶截断，解析到标题、description 与 og；会员 / 付费内容不在范围。</td>
-</tr>
-<tr>
-  <td>爱奇艺 <code>iqiyi</code></td><td>cn</td><td>supported</td><td><code>metadata_found</code></td>
-  <td>首页 9,122 B，解析到标题、description 与 1 段 JSON-LD；含 iq.com 国际版，部分内容需 VIP 登录。</td>
-</tr>
-<tr>
-  <td>腾讯视频 <code>tencent</code></td><td>cn</td><td>supported</td><td><code>metadata_found</code></td>
-  <td><code>v.qq.com</code> 141,898 B，解析到 og / twitter / description / JSON-LD；VIP 内容不在范围。</td>
-</tr>
-<tr>
-  <td>抖音 <code>douyin</code></td><td>cn</td><td><strong>partial</strong></td><td><code>metadata_missing</code></td>
-  <td>上游仅匹配 <code>douyin.com/video/&lt;id&gt;</code>；不支持短链、图文 note、用户主页批量。公开页 200 / 72,914 B 未解析到静态元数据；P2 增加离线 fixture 级分享文本/短链规范化插件与安全跳转限制，<strong>未做真实短链在线跳转</strong>；图文 note 返回 <code>unsupported_note</code>，在请求前拒绝；媒体 CDN 直链未提取、未验证。</td>
-</tr>
-<tr>
-  <td>快手 <code>kuaishou</code></td><td>cn</td><td><strong>not_supported</strong></td><td><code>skipped_robots</code></td>
-  <td>yt-dlp <code>2026.12.12</code> 无快手 extractor；robots 拒绝探测；后续方案仅记录、未实现。</td>
-</tr>
-<tr>
-  <td>YouTube <code>youtube</code></td><td>global</td><td>supported</td><td><code>metadata_missing</code></td>
-  <td>读取上限 512 KiB 内未出现静态标题/OpenGraph（已触顶截断），不能据此断言页面无元数据；extractor 未实测。</td>
-</tr>
-<tr>
-  <td>TikTok <code>tiktok</code></td><td>global</td><td>supported</td><td><code>metadata_found</code></td>
-  <td>官方账号页 402,463 B，仅有静态标题，无 OpenGraph/meta；extractor 未实测。</td>
-</tr>
-<tr>
-  <td>X <code>x</code></td><td>global</td><td>supported</td><td><code>skipped_robots</code></td>
-  <td>robots 拒绝，未请求页面；未登录访问常受限，不绕过；extractor 未实测。</td>
-</tr>
-<tr>
-  <td>Instagram <code>instagram</code></td><td>global</td><td>supported</td><td><code>skipped_robots</code></td>
-  <td>robots.txt 声明未经许可禁止自动化数据采集，规则拒绝探测 UA；未请求页面；extractor 未实测。</td>
-</tr>
-<tr>
-  <td>Vimeo <code>vimeo</code></td><td>global</td><td>supported</td><td><code>metadata_found</code></td>
-  <td>已按 crawl-delay 等待 2 秒；13,437 B，解析到标题、og / twitter / description / og:image；extractor 未实测。</td>
-</tr>
-<tr>
-  <td>Twitch <code>twitch</code></td><td>global</td><td>supported</td><td><code>metadata_found</code></td>
-  <td>官方频道页 237,884 B，解析到标题、og / twitter / description / JSON-LD；extractor 未实测。</td>
-</tr>
+<tr><td>B 站 <code>bilibili</code></td><td>supported</td><td><code>metadata_missing</code></td><td>公开视频页 200，但匿名静态 HTML 未解析到标题或 OpenGraph；未运行真实 extractor。</td></tr>
+<tr><td>小红书 <code>xiaohongshu</code></td><td>supported</td><td><code>skipped_robots</code></td><td>robots 对 <code>*</code> 为 <code>Disallow: /</code>，未请求目标页面；登录或风控内容不在范围。</td></tr>
+<tr><td>微博 <code>weibo</code></td><td>supported</td><td><code>skipped_robots</code></td><td>robots 拒绝探测，未请求页面；登录态与风控内容不在范围。</td></tr>
+<tr><td>西瓜视频 <code>xigua</code></td><td>supported</td><td><code>metadata_missing</code></td><td>首页静态 HTML 未解析到标题或 OpenGraph；未运行真实 extractor。</td></tr>
+<tr><td>优酷 <code>youku</code></td><td>supported</td><td><code>metadata_found</code></td><td>首页解析到标题、description 与 OpenGraph；会员、付费内容不在范围。</td></tr>
+<tr><td>爱奇艺 <code>iqiyi</code></td><td>supported</td><td><code>metadata_found</code></td><td>首页解析到标题、description 与 JSON-LD；部分内容需要登录或会员。</td></tr>
+<tr><td>腾讯视频 <code>tencent</code></td><td>supported</td><td><code>metadata_found</code></td><td><code>v.qq.com</code> 页面解析到多项静态元数据；VIP 内容不在范围。</td></tr>
+<tr><td>抖音 <code>douyin</code></td><td><strong>partial</strong></td><td><code>有限样本</code></td><td>公开分享视频匿名解析有 1 条成功记录；图文、图集、直播、短链以外的页面形态、账户态与批量尚未验证；不保证持续可用。</td></tr>
+<tr><td>快手 <code>kuaishou</code></td><td><strong>not_supported</strong></td><td><code>skipped_robots</code></td><td>锁定 yt-dlp 无快手 extractor；robots 拒绝探测，未实现或承诺后续支持。</td></tr>
+<tr><td>YouTube <code>youtube</code></td><td>supported</td><td><code>metadata_missing</code></td><td>在 512 KiB 读取上限内未出现静态标题或 OpenGraph，可能被截断；未运行真实 extractor。</td></tr>
+<tr><td>TikTok <code>tiktok</code></td><td>supported</td><td><code>metadata_found</code></td><td>官方账号页只解析到静态标题，没有 OpenGraph；未运行真实 extractor。</td></tr>
+<tr><td>X <code>x</code></td><td>supported</td><td><code>skipped_robots</code></td><td>robots 拒绝探测，未请求页面；匿名访问限制不绕过。</td></tr>
+<tr><td>Instagram <code>instagram</code></td><td>supported</td><td><code>skipped_robots</code></td><td>robots 不允许自动化采集，未请求页面；登录态与风控内容不在范围。</td></tr>
+<tr><td>Vimeo <code>vimeo</code></td><td>supported</td><td><code>metadata_found</code></td><td>按 crawl-delay 等待后读取，解析到标题、description 与 OpenGraph；未运行真实 extractor。</td></tr>
+<tr><td>Twitch <code>twitch</code></td><td>supported</td><td><code>metadata_found</code></td><td>官方频道页解析到多项静态元数据；未运行真实 extractor。</td></tr>
 </tbody>
 </table>
 </div>
+<p><code>metadata_found</code> 只说明静态页面里有可读元数据，不代表 extractor 能提取媒体，更不代表已下载成功。</p>
 </section>
 
-<section>
-<h2 id="s2">探测方法与合规边界<a class="heading-anchor" href="#s2" aria-label="链接到本节">#</a></h2>
+<section id="tested">
+<h2 id="s3">哪些路径真正跑过<a class="heading-anchor" href="#s3" aria-label="链接到本节">#</a></h2>
+<h3 id="s3-1">已验证<a class="heading-anchor" href="#s3-1" aria-label="链接到本节">#</a></h3>
+<ul class="list">
+  <li>本机回环合成媒体的解析、格式选择、下载、进度、取消、错误、取消后清理与 manifest SHA-256。</li>
+  <li>抖音公开分享视频的 1 条匿名样本：解析、候选格式、临时下载、容器时长与抽帧检查；样本媒体未入库，已删除。</li>
+  <li>macOS v0.5.3 DMG 的公开下载目标、SHA-256、挂载/解包兼容、许可清单，以及隐藏原生 WKWebView 首启/健康/解析/合成下载/取消。</li>
+</ul>
+<h3 id="s3-2">未全面验证<a class="heading-anchor" href="#s3-2" aria-label="链接到本节">#</a></h3>
+<ul class="list">
+  <li>除上述抖音样本外的真实第三方 extractor 与媒体下载；所有平台账户、Cookie、批量、峰值、地区限制和私有内容。</li>
+  <li>抖音图文、图集、实况、直播、付费/私密、其他作品以及多次请求的限流与页面改版。</li>
+  <li>通用像素级水印检测。已有标记来自候选/最终 URL 元数据；样本抽帧/OCR 只用于该次核验，不能外推到所有视频。</li>
+  <li>YouTube、TikTok、Vimeo、Twitch 等平台的静态页面探测不等于下载测试；robots 拒绝的平台并未继续请求。</li>
+</ul>
+</section>
+
+<section id="method">
+<h2 id="s4">登记与探测方法<a class="heading-anchor" href="#s4" aria-label="链接到本节">#</a></h2>
 <ol class="list">
-  <li>每个平台先抓取 <code>robots.txt</code>，用探测 UA <code>litchi-download-probe/0.1</code> 调用标准 <code>urllib.robotparser</code> 判定是否允许访问目标 URL。</li>
-  <li>robots 不允许、不可达或返回 401/403 时：<strong>不请求目标页面</strong>，直接记为 <code>skipped_robots</code> / <code>skipped_robots_unreachable</code> 并写明原因。</li>
-  <li>robots 允许时按 <code>Crawl-delay</code> 等待（上限 5 秒），然后只发 <strong>1 次</strong>匿名 HTTPS GET：不带 Cookie、不带登录态、不带 Authorization、不执行 JavaScript、不安装 CA、不修改系统代理。</li>
-  <li>每站最多读取 512 KiB（<code>truncated</code> 标记是否触顶），超时 15 秒，TLS 证书正常校验；只解析静态 HTML 的 <code>&lt;title&gt;</code> 与少量 <code>meta</code>，<strong>不下载任何媒体</strong>。</li>
+  <li><code>supported</code> / <code>partial</code> / <code>not_supported</code> 来自锁定 yt-dlp <code>2026.12.12</code> 的只读源码与登记核对，不代表运行时一定可用。</li>
+  <li>合规探测先读取目标站 <code>robots.txt</code>；拒绝、不可达或 401/403 时不请求目标页。</li>
+  <li>允许访问时最多请求 1 次匿名 HTTPS GET，超时 15 秒，最多读取 512 KiB，不带 Cookie、Authorization 或登录态，不执行 JavaScript。</li>
+  <li>探测只解析静态标题与少量 <code>meta</code>，不下载媒体；结果只对当时页面结构有效。</li>
 </ol>
-<p><code>metadata_found</code> 只表示页面静态 HTML 中存在标题等页面级元数据，<strong>不等于</strong> yt-dlp extractor 可用，也不等于能拿到媒体流。</p>
+<p>完整数据与可复查证据：<a href="https://github.com/Brath1024/litchi-download/blob/main/docs/platform-coverage.md">docs/platform-coverage.md</a>、<a href="https://github.com/Brath1024/litchi-download/blob/main/core/src/litchi_download/data/platform_probes.json">platform_probes.json</a>。</p>
 </section>
 
-<section>
-<h2 id="s3">补充阶段：抖音规范化与本机回环采集<a class="heading-anchor" href="#s3" aria-label="链接到本节">#</a></h2>
-<ul class="list">
-  <li><strong>抖音（P2）</strong>：<code>normalize</code> 可从分享文本提取受允许域名下的抖音 URL；短链只用匿名 GET 读取 <code>Location</code>（仅 https、仅允许域名、最多 4 跳、拒绝循环与 URL 凭据）；插件 <code>LitchiDouyinShareIE</code> 委派给上游 <code>DouyinIE</code>。真实短链在线跳转、真实分享页、媒体 CDN 直链与图文 note 均未验证或未实现。</li>
-  <li><strong>快手（P2）</strong>：仅有后续方案记录（仅在自有/明确授权环境、用户主动开启，默认关闭，不安装 CA、不修改系统代理、不拦截/解密第三方 TLS）；<strong>未实现任何提取或采集</strong>。</li>
-  <li><strong>本机回环采集（P3）</strong>：Go 服务 <code>litchi-capture</code> 仅面向显式配置的自有回环 HTTP 测试源，验证了受限代理、会话令牌、Host/Origin 校验、限额、资源列表不泄露查询参数、下载 manifest、停止释放等；<strong>不代表第三方平台覆盖</strong>，HTTPS 上游、外部目标、CONNECT、第三方流量、长时压力与异常退出清理未测。</li>
-</ul>
-</section>
-
-<section>
-<h2 id="s4">明确未测项<a class="heading-anchor" href="#s4" aria-label="链接到本节">#</a></h2>
-<ul class="list">
-  <li>15 个平台均<strong>未调用 yt-dlp extractor 实测</strong>；<code>supported</code> / <code>partial</code> / <code>not_supported</code> 只是对锁定版本 <code>2026.12.12</code> 的只读源码核对，平台随时可能改版。</li>
-  <li>抖音短链真实在线跳转未测；抖音规范视频页仅验证到 URL 规范化/识别层，未下载或提取媒体；图文 note 未实现、未探测；快手未实现。</li>
-  <li>内容页覆盖不全：西瓜、优酷、爱奇艺、腾讯视频、抖音只探测了公开首页；小红书、微博、快手、X、Instagram 受 robots 限制未请求页面。</li>
-  <li>robots 是时点快照，站点更新后结果可能失效；每次探测前重新检查，不复用历史放行结论。</li>
-  <li>未绕过任何验证码、付费墙、DRM 或风控；未下载第三方媒体；不承诺全平台覆盖、原画/无损或无水印。</li>
-</ul>
-<p class="muted">完整证据与机器可读数据：<a href="https://github.com/Brath1024/litchi-download/blob/main/docs/platform-coverage.md">docs/platform-coverage.md</a>、<a href="https://github.com/Brath1024/litchi-download/blob/main/core/src/litchi_download/data/platform_probes.json">platform_probes.json</a>。</p>
+<section id="policy">
+<h2 id="s5">使用边界<a class="heading-anchor" href="#s5" aria-label="链接到本节">#</a></h2>
+<p>只处理合法、获授权的内容。项目不绕过验证码、付费墙、DRM、地区限制、登录态或风控，也不承诺全平台覆盖、原画/无损、永久可用或统一无水印。未支持场景应明确失败，而不是伪装成功。更多说明见 <a href="/zh/start/#troubleshooting">失败排查</a> 与 <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">SECURITY.md</a>。</p>
 </section>
       <nav class="page-nav" aria-label="文档翻页">
-      <a class="page-nav-link prev" href="/zh/architecture/"><span>← 上一页</span><strong>架构总览</strong></a>
-      
+      <a class="page-nav-link prev" href="/zh/start/"><span>← 上一页</span><strong>使用帮助</strong></a>
+      <a class="page-nav-link next" href="/zh/mcp/"><span>下一页 →</span><strong>MCP 快速入门</strong></a>
     </nav>
     </article>
   </div>
   <aside class="docs-toc" aria-label="本页目录">
-    <p class="toc-title">本页目录</p><ul class="toc-list"><li><a href="#s1">15 平台登记与探测结果</a></li><li><a href="#s2">探测方法与合规边界</a></li><li><a href="#s3">补充阶段：抖音规范化与本机回环采集</a></li><li><a href="#s4">明确未测项</a></li></ul>
+    <p class="toc-title">本页目录</p><ul class="toc-list"><li><a href="#s1">先说结论</a></li><li><a href="#s2">15 平台登记与探测</a></li><li><a href="#s3">哪些路径真正跑过</a><ul><li class="toc-h3"><a href="#s3-1">已验证</a></li><li class="toc-h3"><a href="#s3-2">未全面验证</a></li></ul></li><li><a href="#s4">登记与探测方法</a></li><li><a href="#s5">使用边界</a></li></ul>
   </aside>
 </div>
 <div class="docs-scrim" data-docs-scrim hidden></div>
@@ -244,30 +218,30 @@
         <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
         <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
       </a>
-      <p>面向合法、获授权内容工作流的开源技术参考实现。Python 统一核心，薄适配器，默认收紧。</p>
+      <p>面向合法、获授权内容的开源 macOS 下载器。解析、格式、队列与本地文件，一套清晰流程。</p>
     </div>
     <div class="footer-col">
-      <h4>文档</h4>
-      <a href="/zh/start/">快速开始</a>
-      <a href="/zh/macos/">macOS 安装</a>
+      <h4>使用</h4>
+      <a href="/zh/macos/">下载与安装</a>
+      <a href="/zh/start/">使用帮助</a>
+      <a href="/zh/platforms/">平台与边界</a>
+    </div>
+    <div class="footer-col">
+      <h4>开发</h4>
       <a href="/zh/mcp/">MCP 快速入门</a>
-    </div>
-    <div class="footer-col">
-      <h4>参考</h4>
       <a href="/zh/architecture/">架构总览</a>
-      <a href="/zh/platforms/">平台实测矩阵</a>
       <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
     </div>
     <div class="footer-col">
       <h4>项目</h4>
-      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.3">v0.5.3 Release</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">安全策略</a>
     </div>
   </div>
   <div class="container footer-bottom">
     <span>© 2026 litchi-download · Apache-2.0</span>
-    <span class="footer-legal">仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。</span>
+    <span class="footer-legal">仅用于合法、获授权的内容与技术研究。发布状态与校验值核对至 2026-12-29。</span>
   </div>
 </footer>
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">

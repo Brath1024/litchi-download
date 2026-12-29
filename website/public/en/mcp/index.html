@@ -37,26 +37,27 @@
       <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
     </a>
     <div class="nav-links">
-<a href="/en/start/">Quick start</a>
-      <a href="/en/architecture/">Architecture</a>
-      <a href="/en/mcp/" aria-current="page">Agent</a>
-      <a href="/en/platforms/">Platform matrix</a>
+<a href="/en/macos/">Download</a>
+      <a href="/en/start/">Help</a>
+      <a href="/en/platforms/">Platform limits</a>
+      <a href="/en/architecture/">Developers</a>
     </div>
     <div class="nav-actions">
       <a class="lang-switch" href="/zh/mcp/" hreflang="zh-CN" lang="zh-CN">简体中文</a>
       <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
-      <a class="nav-cta" href="/en/start/">Get started</a>
+      <a class="nav-cta" href="/en/macos/">Download</a>
       <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
         <span></span><span></span>
       </button>
     </div>
   </nav>
   <div class="mobile-menu" id="mobile-menu" hidden>
-<a href="/en/start/">Quick start</a>
-    <a href="/en/macos/">macOS install</a>
+<a class="mobile-download" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.3/litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg">Download v0.5.3 · Apple Silicon</a>
+    <a href="/en/macos/">Download &amp; install</a>
+    <a href="/en/start/">Help</a>
+    <a href="/en/platforms/">Platform limits</a>
     <a href="/en/mcp/" aria-current="page">MCP quick start</a>
     <a href="/en/architecture/">Architecture</a>
-    <a href="/en/platforms/">Platform matrix</a>
     <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
   </div>
 </header>
@@ -73,21 +74,21 @@
       <kbd>⌘K</kbd>
     </button>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">GET STARTED</p>
-      <nav class="docs-nav" aria-label="GET STARTED">
-        <a href="/en/start/">Quick start</a>
-        <a href="/en/macos/">macOS install</a>
-        <a href="/en/mcp/" aria-current="page">MCP quick start</a>
+      <p class="docs-nav-title">DOWNLOAD &amp; USE</p>
+      <nav class="docs-nav" aria-label="DOWNLOAD &amp; USE">
+        <a href="/en/macos/">Download &amp; install</a>
+        <a href="/en/start/">Help</a>
       </nav>
     </div>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">REFERENCE</p>
-      <nav class="docs-nav" aria-label="REFERENCE">
+      <p class="docs-nav-title">PLATFORMS &amp; DEVELOPERS</p>
+      <nav class="docs-nav" aria-label="PLATFORMS &amp; DEVELOPERS">
+        <a href="/en/platforms/">Platform limits</a>
+        <a href="/en/mcp/" aria-current="page">MCP quick start</a>
         <a href="/en/architecture/">Architecture</a>
-        <a href="/en/platforms/">Platform matrix</a>
       </nav>
     </div>
-    <div class="docs-sidebar-foot">Technical preview · status checked 2026-12-28<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+    <div class="docs-sidebar-foot">Technical preview · status checked 2026-12-29<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
   </aside>
   <div class="docs-content">
     <div class="docs-mobile-bar">
@@ -108,10 +109,10 @@
       <nav class="breadcrumbs" aria-label="Breadcrumbs">
       <ol>
         <li><a href="/en/">Home</a></li>
-        <li><a href="/en/start/">Docs</a></li>
+        <li><a href="/en/macos/">Docs</a></li>
         <li aria-current="page">MCP quick start</li>
       </ol>
-      <span class="doc-updated">Updated 2026-12-28</span>
+      <span class="doc-updated">Updated 2026-12-29</span>
     </nav>
       <section class="hero">
   <p class="eyebrow">Agent integration · stdio MCP</p>
@@ -120,7 +121,7 @@
 </section>
 
 <div class="callout warn">
-  <p><strong>Defaults first:</strong> URL resolve, formats, and download tools are disabled by default (returning <code>network_disabled</code>) and require explicit <code>--allow-network</code> at startup for trusted local/desktop flows; <code>push_to_aihot</code> is forced to dry-run only; <code>sniff_start</code> takes no arguments and uses only the operator-configured loopback upstream. <strong>Real third-party platforms remain untested.</strong></p>
+  <p><strong>Defaults first:</strong> URL resolve, formats, and download tools are disabled by default (returning <code>network_disabled</code>) and require explicit <code>--allow-network</code> at startup for trusted local/desktop flows; <code>push_to_aihot</code> is forced to dry-run only; <code>sniff_start</code> takes no arguments and uses only the operator-configured loopback upstream. <strong>Real third-party platform coverage has only limited sample testing, not a general availability claim.</strong></p>
 </div>
 
 <section>
@@ -199,7 +200,7 @@ env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
 <p class="muted">Contracts and full details: <a href="https://github.com/Brath1024/litchi-download/blob/main/contracts/openapi.json">contracts/openapi.json</a>, <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/agent-integration.md">docs/agent-integration.md</a>, <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">SECURITY.md</a>.</p>
 </section>
       <nav class="page-nav" aria-label="Docs pagination">
-      <a class="page-nav-link prev" href="/en/macos/"><span>← Previous</span><strong>macOS install</strong></a>
+      <a class="page-nav-link prev" href="/en/platforms/"><span>← Previous</span><strong>Platform limits</strong></a>
       <a class="page-nav-link next" href="/en/architecture/"><span>Next →</span><strong>Architecture</strong></a>
     </nav>
     </article>
@@ -217,30 +218,30 @@ env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
         <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
         <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
       </a>
-      <p>An open-source technical reference for lawful, authorized content workflows. One Python core, thin adapters, strict defaults.</p>
+      <p>An open-source macOS downloader for lawful, authorized content. Resolve, choose a format, queue, and save locally in one clear flow.</p>
     </div>
     <div class="footer-col">
-      <h4>DOCS</h4>
-      <a href="/en/start/">Quick start</a>
-      <a href="/en/macos/">macOS install</a>
+      <h4>USE</h4>
+      <a href="/en/macos/">Download &amp; install</a>
+      <a href="/en/start/">Help</a>
+      <a href="/en/platforms/">Platform limits</a>
+    </div>
+    <div class="footer-col">
+      <h4>DEVELOPERS</h4>
       <a href="/en/mcp/">MCP quick start</a>
-    </div>
-    <div class="footer-col">
-      <h4>REFERENCE</h4>
       <a href="/en/architecture/">Architecture</a>
-      <a href="/en/platforms/">Platform matrix</a>
       <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
     </div>
     <div class="footer-col">
       <h4>PROJECT</h4>
-      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.3">v0.5.3 Release</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">Security</a>
     </div>
   </div>
   <div class="container footer-bottom">
     <span>© 2026 litchi-download · Apache-2.0</span>
-    <span class="footer-legal">For lawful, authorized content and technical research only. Based on repository docs and release status checked 2026-12-28.</span>
+    <span class="footer-legal">For lawful, authorized content and technical research only. Release status and checksums checked 2026-12-29.</span>
   </div>
 </footer>
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">

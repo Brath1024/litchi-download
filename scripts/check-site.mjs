@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'website', 'public');
 const BASE_URL = (process.env.SITE_BASE_URL || 'https://litchi-download.litchiuniverse.com').replace(/\/+$/, '');
+const REPO_URL = 'https://github.com/Brath1024/litchi-download';
+const RELEASE = JSON.parse(fs.readFileSync(path.join(ROOT, 'website', 'release.json'), 'utf8'));
+const RELEASE_URL = `${REPO_URL}/releases/tag/${RELEASE.tag}`;
+const DOWNLOAD_URL = `${REPO_URL}/releases/download/${RELEASE.tag}/${RELEASE.macos.asset}`;
 
 const ROUTES = {
   home: { zh: '/zh/', en: '/en/' },
@@ -108,12 +112,24 @@ for (const [id, routes] of Object.entries(ROUTES)) {
     if (/\son[a-z]+\s*=\s*["']/i.test(html)) warnings.push(`${label}: inline event handler found; verify CSP`);
     if (/href="javascript:/i.test(html)) fail(`${label}: javascript: link not allowed`);
 
+    if (id === 'home' || id === 'macos') {
+      if (!html.includes(`href="${DOWNLOAD_URL}"`)) fail(`${label}: missing current DMG download link`);
+      if (!html.includes(`href="${RELEASE_URL}"`)) fail(`${label}: missing current explicit release tag link`);
+    }
+
     for (const m of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       const raw = decode(m[1]);
       if (raw.startsWith('http://') || raw.startsWith('https://')) {
         externalLinks += 1;
-        if (/releases\/(tag|download)\/v0\.5\.1/.test(raw) || /\.dmg(\?|$)/i.test(raw)) {
-          fail(`${label}: links to unpublished v0.5.1 DMG or release: ${raw}`);
+        if (/\/releases\/latest(?:\/|$)/.test(raw)) {
+          fail(`${label}: release link must name the pre-release tag, not releases/latest: ${raw}`);
+        }
+        const releaseVersion = raw.match(/\/releases\/(?:tag|download)\/(v[^/#?]+)/);
+        if (releaseVersion && releaseVersion[1] !== RELEASE.tag) {
+          fail(`${label}: release link version ${releaseVersion[1]} does not match ${RELEASE.tag}: ${raw}`);
+        }
+        if (/\.dmg(\?|$)/i.test(raw) && raw !== DOWNLOAD_URL) {
+          fail(`${label}: DMG link does not match website/release.json: ${raw}`);
         }
         continue;
       }
@@ -137,7 +153,7 @@ for (const [id, routes] of Object.entries(ROUTES)) {
     }
 
     if (id === 'home') {
-      for (const cls of ['home-hero', 'hero-visual', 'orbit-stage', 'manifesto', 'bento', 'doc-entries', 'status-panel', 'cta-band']) {
+      for (const cls of ['home-hero', 'hero-visual', 'product-shot', 'manifesto', 'bento', 'doc-entries', 'status-panel', 'cta-band']) {
         if (!html.includes(`class="${cls}`) && !html.includes(` ${cls}"`)) fail(`${label}: home page missing ${cls}`);
       }
     } else {
@@ -209,7 +225,7 @@ else {
   }
 }
 
-for (const name of ['style.css', 'site.js', 'mark.svg', 'favicon.svg', 'search-index.json']) {
+for (const name of ['style.css', 'site.js', 'mark.svg', 'favicon.svg', 'app.png', 'search-index.json']) {
   if (!fs.existsSync(path.join(OUT, 'assets', name))) fail(`missing assets/${name}`);
 }
 const favicon = fs.existsSync(path.join(OUT, 'assets', 'favicon.svg')) ? fs.readFileSync(path.join(OUT, 'assets', 'favicon.svg'), 'utf8') : '';

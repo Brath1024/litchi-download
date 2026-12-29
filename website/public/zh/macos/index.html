@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>macOS 安装与发布状态 — litchi-download 文档</title>
-<meta name="description" content="已发布的 litchi-download v0.5.0 unsigned/unnotarized macOS arm64 .pkg 技术预览说明；v0.5.1 DMG 尚未发布；系统可能阻止运行，不提供 Gatekeeper 绕过指引。">
+<title>下载与安装 — litchi-download</title>
+<meta name="description" content="下载 litchi-download v0.5.3 macOS Apple Silicon 预发行版，核对 SHA-256，了解未签名未公证提示、首次启动、隐私与失败排查。">
 <link rel="canonical" href="https://litchi-download.litchiuniverse.com/zh/macos/">
 <link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/macos/">
 <link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/macos/">
 <link rel="alternate" hreflang="x-default" href="https://litchi-download.litchiuniverse.com/zh/macos/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="litchi-download">
-<meta property="og:title" content="macOS 安装与发布状态 — litchi-download 文档">
-<meta property="og:description" content="已发布的 litchi-download v0.5.0 unsigned/unnotarized macOS arm64 .pkg 技术预览说明；v0.5.1 DMG 尚未发布；系统可能阻止运行，不提供 Gatekeeper 绕过指引。">
+<meta property="og:title" content="下载与安装 — litchi-download">
+<meta property="og:description" content="下载 litchi-download v0.5.3 macOS Apple Silicon 预发行版，核对 SHA-256，了解未签名未公证提示、首次启动、隐私与失败排查。">
 <meta property="og:url" content="https://litchi-download.litchiuniverse.com/zh/macos/">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary">
@@ -37,26 +37,27 @@
       <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
     </a>
     <div class="nav-links">
-<a href="/zh/start/">快速开始</a>
-      <a href="/zh/architecture/">架构</a>
-      <a href="/zh/mcp/">Agent 接入</a>
-      <a href="/zh/platforms/">平台矩阵</a>
+<a href="/zh/macos/" aria-current="page">下载</a>
+      <a href="/zh/start/">帮助</a>
+      <a href="/zh/platforms/">平台边界</a>
+      <a href="/zh/architecture/">开发者</a>
     </div>
     <div class="nav-actions">
       <a class="lang-switch" href="/en/macos/" hreflang="en" lang="en">English</a>
       <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
-      <a class="nav-cta" href="/zh/start/">开始使用</a>
+      <a class="nav-cta" href="/zh/macos/">下载</a>
       <button class="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="mobile-menu">
         <span></span><span></span>
       </button>
     </div>
   </nav>
   <div class="mobile-menu" id="mobile-menu" hidden>
-<a href="/zh/start/">快速开始</a>
-    <a href="/zh/macos/" aria-current="page">macOS 安装</a>
+<a class="mobile-download" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.3/litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg">下载 v0.5.3 · Apple Silicon</a>
+    <a href="/zh/macos/" aria-current="page">下载与安装</a>
+    <a href="/zh/start/">使用帮助</a>
+    <a href="/zh/platforms/">平台与边界</a>
     <a href="/zh/mcp/">MCP 快速入门</a>
     <a href="/zh/architecture/">架构总览</a>
-    <a href="/zh/platforms/">平台实测矩阵</a>
     <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
   </div>
 </header>
@@ -73,21 +74,21 @@
       <kbd>⌘K</kbd>
     </button>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">开始使用</p>
-      <nav class="docs-nav" aria-label="开始使用">
-        <a href="/zh/start/">快速开始</a>
-        <a href="/zh/macos/" aria-current="page">macOS 安装</a>
-        <a href="/zh/mcp/">MCP 快速入门</a>
+      <p class="docs-nav-title">下载与使用</p>
+      <nav class="docs-nav" aria-label="下载与使用">
+        <a href="/zh/macos/" aria-current="page">下载与安装</a>
+        <a href="/zh/start/">使用帮助</a>
       </nav>
     </div>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">参考</p>
-      <nav class="docs-nav" aria-label="参考">
+      <p class="docs-nav-title">平台与开发</p>
+      <nav class="docs-nav" aria-label="平台与开发">
+        <a href="/zh/platforms/">平台与边界</a>
+        <a href="/zh/mcp/">MCP 快速入门</a>
         <a href="/zh/architecture/">架构总览</a>
-        <a href="/zh/platforms/">平台实测矩阵</a>
       </nav>
     </div>
-    <div class="docs-sidebar-foot">技术预览 · 状态核对 2026-12-28<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+    <div class="docs-sidebar-foot">技术预览 · 状态核对 2026-12-29<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
   </aside>
   <div class="docs-content">
     <div class="docs-mobile-bar">
@@ -103,76 +104,129 @@
     <article class="doc-sheet">
       <details class="toc-mobile">
         <summary>本页目录</summary>
-        <ul class="toc-list"><li><a href="#s1">已发布产物（v0.5.0）</a></li><li><a href="#s2">未发布 / 不要当作已发布</a></li><li><a href="#s3">使用边界与未验证项</a></li><li><a href="#s4">从源码了解与构建</a></li></ul>
+        <ul class="toc-list"><li><a href="#s1">当前下载</a></li><li><a href="#s2">下载后先校验</a></li><li><a href="#s3">打开与首次启动</a></li><li><a href="#s4">常见问题与失败排查</a><ul><li class="toc-h3"><a href="#s4-1">macOS 提示无法验证或阻止打开</a></li><li class="toc-h3"><a href="#s4-2">顶部没有显示“核心已连接”</a></li><li class="toc-h3"><a href="#s4-3">下载完成但没有合并音视频</a></li><li class="toc-h3"><a href="#s4-4">需要登录或提示 Cookie 权限不足</a></li><li class="toc-h3"><a href="#s4-5">解析或下载失败</a></li></ul></li><li><a href="#s5">隐私与数据边界</a></li><li><a href="#s6">实测范围与平台边界</a></li><li><a href="#s7">从源码了解构建</a></li></ul>
       </details>
       <nav class="breadcrumbs" aria-label="面包屑">
       <ol>
         <li><a href="/zh/">首页</a></li>
-        <li><a href="/zh/start/">文档</a></li>
-        <li aria-current="page">macOS 安装</li>
+        <li><a href="/zh/macos/">文档</a></li>
+        <li aria-current="page">下载与安装</li>
       </ol>
-      <span class="doc-updated">更新于 2026-12-28</span>
+      <span class="doc-updated">更新于 2026-12-29</span>
     </nav>
       <section class="hero">
-  <p class="eyebrow">macOS · Apple Silicon</p>
-  <h1>macOS 安装与发布状态</h1>
-  <p class="lead">litchi-download 目前只面向 macOS arm64 发布<strong>未签名、未公证</strong>的技术预览安装包。请以下方实际发布状态为准，不要把尚未发布的产物当作可用安装包。</p>
+  <p class="eyebrow">MACOS · APPLE SILICON · v0.5.3</p>
+  <h1>下载与安装</h1>
+  <p class="lead">当前公开版本是 <strong>v0.5.3 预发行版</strong>，提供 macOS 11.0+ Apple Silicon（arm64）DMG。应用是开源的合法、获授权内容下载器；安装包<strong>未签名、未公证</strong>，macOS 可能阻止运行。</p>
+  <p class="actions">
+    <a class="button primary" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.3/litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg">下载 v0.5.3 DMG</a>
+    <a class="button" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.3/SHA256SUMS.txt">下载 SHA256SUMS.txt</a>
+    <a class="button" href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.3">GitHub pre-release</a>
+  </p>
 </section>
 
-<div class="callout ok">
-  <p><strong>当前已发布：v0.5.0 GitHub prerelease</strong>（2026-12-28 核对）。附件为 unsigned/unnotarized macOS arm64 <code>.pkg</code>，系统可能阻止运行。下载与说明见 <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">Releases · v0.5.0</a>。</p>
+<div class="callout warn">
+  <p><strong>v0.5.3 是 GitHub 预发行，不是稳定版。</strong>没有 Developer ID 签名，也没有 Apple 公证。若 macOS 警告或阻止打开，请先停止操作并核对来源与 SHA-256；本项目不提供 Gatekeeper 绕过步骤。</p>
 </div>
 
-<section>
-<h2 id="s1">已发布产物（v0.5.0）<a class="heading-anchor" href="#s1" aria-label="链接到本节">#</a></h2>
+<section id="download">
+<h2 id="s1">当前下载<a class="heading-anchor" href="#s1" aria-label="链接到本节">#</a></h2>
 <div class="table-wrap">
 <table>
 <thead><tr><th>项目</th><th>内容</th></tr></thead>
 <tbody>
-<tr><td>发布类型</td><td>GitHub prerelease（技术预览，非正式稳定版）</td></tr>
-<tr><td>文件名</td><td><code>litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg</code></td></tr>
-<tr><td>大小</td><td>14,919,198 bytes</td></tr>
-<tr><td>SHA-256</td><td><code>15c1f6397bfa083e1dcc237536a4a5b5929f95f3a76ed2ff65e7a34cada123aa</code></td></tr>
-<tr><td>校验文件</td><td>Release 附件 <code>SHA256SUMS.txt</code></td></tr>
-<tr><td>平台</td><td>仅 macOS arm64（Apple Silicon）；未提供 x86_64 / universal / Windows / Linux 安装包</td></tr>
-<tr><td>签名 / 公证</td><td><span class="pill warn">unsigned / unnotarized</span> 系统可能阻止运行；Gatekeeper 会拒绝未签名包</td></tr>
+<tr><td>版本</td><td><strong>v0.5.3</strong> · GitHub pre-release（2026-12-29 发布）</td></tr>
+<tr><td>文件名</td><td><code>litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg</code></td></tr>
+<tr><td>大小</td><td>30,122,473 bytes</td></tr>
+<tr><td>SHA-256</td><td><code>01405f47910bef0a1763baffd85e0dd48e6f263d735f5539fc0c71fd1a7a0b99</code></td></tr>
+<tr><td>校验文件</td><td><code>SHA256SUMS.txt</code>，来自同一个 Release</td></tr>
+<tr><td>系统</td><td>macOS 11.0+，仅 Apple Silicon（arm64）；没有 x86_64、universal、Windows 或 Linux 安装包</td></tr>
+<tr><td>签名 / 公证</td><td><span class="pill warn">unsigned / unnotarized</span>；系统可能阻止运行</td></tr>
+<tr><td>随包组件</td><td>CPython 3.12.16 与 yt-dlp 2026.12.12；不捆绑 ffmpeg / ffprobe</td></tr>
 </tbody>
 </table>
 </div>
-<p>发布页还包含随包许可与源码获取指引（项目 Apache-2.0、CPython PSF-2.0、yt-dlp Unlicense 等）。</p>
+<p>下载入口明确指向 <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.3">v0.5.3 Release</a> 的附件；不要依据会自动跳过预发行的“最新版”入口判断当前版本。</p>
 </section>
 
-<section>
-<h2 id="s2">未发布 / 不要当作已发布<a class="heading-anchor" href="#s2" aria-label="链接到本节">#</a></h2>
-<div class="callout warn">
-  <p><strong>v0.5.1 DMG 尚未发布。</strong>该产物只在仓库内完成本机无凭据验证（只读挂载/解包 + 隐藏原生 WKWebView 验收），截至 2026-12-28 <strong>没有 v0.5.1 GitHub Release，也没有公开下载链接</strong>。在正式发布前请继续使用上面已发布的 v0.5.0 prerelease，或从源码构建。</p>
+<section id="verify">
+<h2 id="s2">下载后先校验<a class="heading-anchor" href="#s2" aria-label="链接到本节">#</a></h2>
+<p>把 DMG 与 <code>SHA256SUMS.txt</code> 放在同一目录（浏览器通常保存到 <code>~/Downloads</code>），然后运行：</p>
+<pre><code>cd ~/Downloads
+shasum -a 256 -c SHA256SUMS.txt</code></pre>
+<p>预期输出为：</p>
+<pre><code>litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg: OK</code></pre>
+<p>也可以单独计算并比对完整值。若结果不一致，不要打开安装包，删除后从上面的正式入口重新下载。</p>
+<pre><code>shasum -a 256 litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg
+# 应得到
+01405f47910bef0a1763baffd85e0dd48e6f263d735f5539fc0c71fd1a7a0b99</code></pre>
+<p>还可检查磁盘映像本身的容器完整性：<code>hdiutil verify litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg</code>。它验证 DMG 结构，不替代 SHA-256 与来源核对。</p>
+</section>
+
+<section id="install">
+<h2 id="s3">打开与首次启动<a class="heading-anchor" href="#s3" aria-label="链接到本节">#</a></h2>
+<ol class="list">
+  <li>双击 DMG。由于未签名、未公证，macOS 可能警告或阻止打开；不要在此时关闭 Gatekeeper 或修改系统安全设置。</li>
+  <li>若系统允许打开，将 <code>litchi-download.app</code> 复制到“应用程序”，再从那里启动。</li>
+  <li>确认窗口顶部显示<strong>核心已连接 · v0.5.3</strong>。应用会自动启动随包核心，界面只连接固定 <code>127.0.0.1</code> 接口。</li>
+  <li>粘贴合法、获授权的 http(s) 链接。Cookie 默认匿名；点击<strong>解析链接</strong>只读取元数据，不会自动下载。</li>
+  <li>选择格式并点击<strong>下载所选格式</strong>，在队列中查看进度或取消。完成后文件与 <code>manifest.json</code> 位于 <code>~/Downloads/litchi-download/&lt;taskId&gt;</code>。</li>
+</ol>
+<div class="callout">
+  <p><strong>ffmpeg 是可选项，但不是对所有格式都可省略。</strong>单文件下载无需 ffmpeg；需要合并独立音视频流时，应用使用你自行安装的 ffmpeg。应用不会静默安装它。</p>
 </div>
-<p>已发布 v0.5.0 保留不覆盖；后续版本的 DMG 必须经过合并、tag、CI 构建与哈希/许可复核后再以 GitHub prerelease 发布。</p>
+<p>更完整的首次使用步骤见 <a href="/zh/start/#first-run">首次使用指南</a>。</p>
 </section>
 
-<section>
-<h2 id="s3">使用边界与未验证项<a class="heading-anchor" href="#s3" aria-label="链接到本节">#</a></h2>
+<section id="troubleshooting">
+<h2 id="s4">常见问题与失败排查<a class="heading-anchor" href="#s4" aria-label="链接到本节">#</a></h2>
+<h3 id="s4-1">macOS 提示无法验证或阻止打开<a class="heading-anchor" href="#s4-1" aria-label="链接到本节">#</a></h3>
+<p>这是未签名、未公证预发行版的已知边界，不代表下载正确性已经验证。先核对来源与 SHA-256；若系统仍然阻止，不要绕过或关闭安全保护。需要受系统完整信任的安装包时，请等待签名版本或从源码了解构建。</p>
+<h3 id="s4-2">顶部没有显示“核心已连接”<a class="heading-anchor" href="#s4-2" aria-label="链接到本节">#</a></h3>
+<p>先退出并重新打开应用。若仍失败，说明随包安装或本机启动出现问题；重新核对 DMG 哈希后重新复制应用，不要用未经验证的文件替换随包组件。</p>
+<h3 id="s4-3">下载完成但没有合并音视频<a class="heading-anchor" href="#s4-3" aria-label="链接到本节">#</a></h3>
+<p>确认本机已安装 ffmpeg 并让应用能够找到它，或改选单文件格式。ffmpeg / ffprobe 不在安装包内，单文件下载不依赖它们。</p>
+<h3 id="s4-4">需要登录或提示 Cookie 权限不足<a class="heading-anchor" href="#s4-4" aria-label="链接到本节">#</a></h3>
+<p>默认使用匿名请求。只有在需要时，才在 Cookie 来源中显式选择本机浏览器或 cookie 文件；若 macOS 钥匙串拒绝访问，按系统提示决定是否授权，或改用你自己选择的 cookie 文件。</p>
+<h3 id="s4-5">解析或下载失败<a class="heading-anchor" href="#s4-5" aria-label="链接到本节">#</a></h3>
+<p>先在浏览器确认链接可访问且你有权处理该内容，再检查页面错误信息（例如不支持的链接、已取消、提取器变化或格式不可用）。不要用登录态绕过访问控制或 DRM。</p>
+<p>完整排查见 <a href="/zh/start/#troubleshooting">使用帮助</a>；历史版本与源码说明见 <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a>。</p>
+</section>
+
+<section id="privacy">
+<h2 id="s5">隐私与数据边界<a class="heading-anchor" href="#s5" aria-label="链接到本节">#</a></h2>
 <ul class="list">
-  <li><strong>unsigned / unnotarized</strong>：不提供任何绕过 Gatekeeper 的指引，也不建议修改系统安全设置；安装包可能被系统阻止，请仅在你明确信任来源并自行评估风险时使用。</li>
-  <li><strong>桌面端已验证范围</strong>：无头构建/测试、隐藏窗口原生 WKWebView 真实 IPC 验证（首启健康、解析、本机合成媒体下载与取消、错误路径、10k 队列）。</li>
-  <li><strong>桌面端未验证</strong>：可见前台窗口、真实 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU、服务端完全停滞时的协作取消；未做真实双击安装/可见首次启动；未捆绑 ffmpeg；无 <code>.icns</code> 图标；无自动更新。</li>
-  <li><strong>能力边界</strong>：真实第三方平台 extractor / 下载尚未实测；不承诺全平台覆盖、原画/无损、无水印或任何受保护内容绕过。</li>
-  <li><strong>许可与安全</strong>：仅用于合法、获授权的内容与技术研究；仓库不含任何账号、Cookie 或密钥。</li>
+  <li><strong>本机队列：</strong>界面通过固定 <code>http://127.0.0.1</code> 回环接口调用随包核心，不开放 shell、任意路径、任意远端 UI 或任意本机请求。</li>
+  <li><strong>Cookie 默认匿名：</strong>不会自动读取默认浏览器。只有你显式选择浏览器或 cookie 文件后，内容才在本机交给 yt-dlp；不打印、保存、上传，也不写入 payload、manifest 或日志。</li>
+  <li><strong>不内置账号或密钥：</strong>仓库与安装包不包含账号、Cookie 或服务令牌；下载文件和清单保存在本机。</li>
+  <li><strong>不接管网络：</strong>不安装 CA、不做 TLS 拦截或解密、不修改系统代理、不采集第三方流量。</li>
+  <li><strong>使用边界：</strong>仅处理合法、获授权的内容；不绕过 DRM、付费墙、验证码、风控或访问控制。</li>
 </ul>
+<p>完整说明见 <a href="/zh/start/#privacy">隐私与数据</a> 与 <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">SECURITY.md</a>。</p>
+</section>
+
+<section id="boundaries">
+<h2 id="s6">实测范围与平台边界<a class="heading-anchor" href="#s6" aria-label="链接到本节">#</a></h2>
+<ul class="list">
+  <li><strong>已验证：</strong>公开下载目标的字节数与 SHA-256、DMG 容器/挂载、未签名标签与许可清单；隐藏原生 WKWebView 中的首启健康、解析、本机合成媒体下载、取消与错误路径。制作本页界面截图时，也已用已安装的 v0.5.3 真实窗口完成一次本机合成媒体解析与下载。</li>
+  <li><strong>未做全面验证：</strong>可见前台的长时稳定性、真实帧时间、长时间空闲资源占用，以及所有第三方平台的 extractor / 下载。</li>
+  <li><strong>平台覆盖：</strong>15 个平台只有只读登记与合规探测快照；已记录的 1 条公开抖音分享视频匿名路径不代表其他作品、账号或平台可用。</li>
+  <li><strong>不承诺：</strong>全平台覆盖、原画 / 无损、永久可用、统一去水印或任何受保护内容绕过。</li>
+</ul>
+<p>详细边界见 <a href="/zh/platforms/">平台实测矩阵</a>。</p>
 </section>
 
 <section>
-<h2 id="s4">从源码了解与构建<a class="heading-anchor" href="#s4" aria-label="链接到本节">#</a></h2>
-<p>开发者的隔离工具链安装、无头构建/测试、手动运行步骤与完整未测项见 <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a>；签名/公证策略与发布闸门见 <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/macos-release-signing.md">docs/macos-release-signing.md</a>。源代码与问题反馈在 <a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a>。</p>
+<h2 id="s7">从源码了解构建<a class="heading-anchor" href="#s7" aria-label="链接到本节">#</a></h2>
+<p>桌面端实现、隐藏原生 WKWebView 验收与工具链见 <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a>；签名与发布策略见 <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/macos-release-signing.md">docs/macos-release-signing.md</a>。源代码与问题反馈在 <a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a>。</p>
 </section>
       <nav class="page-nav" aria-label="文档翻页">
-      <a class="page-nav-link prev" href="/zh/start/"><span>← 上一页</span><strong>快速开始</strong></a>
-      <a class="page-nav-link next" href="/zh/mcp/"><span>下一页 →</span><strong>MCP 快速入门</strong></a>
+      <a class="page-nav-link next" href="/zh/start/"><span>下一页 →</span><strong>使用帮助</strong></a>
     </nav>
     </article>
   </div>
   <aside class="docs-toc" aria-label="本页目录">
-    <p class="toc-title">本页目录</p><ul class="toc-list"><li><a href="#s1">已发布产物（v0.5.0）</a></li><li><a href="#s2">未发布 / 不要当作已发布</a></li><li><a href="#s3">使用边界与未验证项</a></li><li><a href="#s4">从源码了解与构建</a></li></ul>
+    <p class="toc-title">本页目录</p><ul class="toc-list"><li><a href="#s1">当前下载</a></li><li><a href="#s2">下载后先校验</a></li><li><a href="#s3">打开与首次启动</a></li><li><a href="#s4">常见问题与失败排查</a><ul><li class="toc-h3"><a href="#s4-1">macOS 提示无法验证或阻止打开</a></li><li class="toc-h3"><a href="#s4-2">顶部没有显示“核心已连接”</a></li><li class="toc-h3"><a href="#s4-3">下载完成但没有合并音视频</a></li><li class="toc-h3"><a href="#s4-4">需要登录或提示 Cookie 权限不足</a></li><li class="toc-h3"><a href="#s4-5">解析或下载失败</a></li></ul></li><li><a href="#s5">隐私与数据边界</a></li><li><a href="#s6">实测范围与平台边界</a></li><li><a href="#s7">从源码了解构建</a></li></ul>
   </aside>
 </div>
 <div class="docs-scrim" data-docs-scrim hidden></div>
@@ -184,30 +238,30 @@
         <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
         <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
       </a>
-      <p>面向合法、获授权内容工作流的开源技术参考实现。Python 统一核心，薄适配器，默认收紧。</p>
+      <p>面向合法、获授权内容的开源 macOS 下载器。解析、格式、队列与本地文件，一套清晰流程。</p>
     </div>
     <div class="footer-col">
-      <h4>文档</h4>
-      <a href="/zh/start/">快速开始</a>
-      <a href="/zh/macos/">macOS 安装</a>
+      <h4>使用</h4>
+      <a href="/zh/macos/">下载与安装</a>
+      <a href="/zh/start/">使用帮助</a>
+      <a href="/zh/platforms/">平台与边界</a>
+    </div>
+    <div class="footer-col">
+      <h4>开发</h4>
       <a href="/zh/mcp/">MCP 快速入门</a>
-    </div>
-    <div class="footer-col">
-      <h4>参考</h4>
       <a href="/zh/architecture/">架构总览</a>
-      <a href="/zh/platforms/">平台实测矩阵</a>
       <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
     </div>
     <div class="footer-col">
       <h4>项目</h4>
-      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.3">v0.5.3 Release</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">安全策略</a>
     </div>
   </div>
   <div class="container footer-bottom">
     <span>© 2026 litchi-download · Apache-2.0</span>
-    <span class="footer-legal">仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。</span>
+    <span class="footer-legal">仅用于合法、获授权的内容与技术研究。发布状态与校验值核对至 2026-12-29。</span>
   </div>
 </footer>
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">
