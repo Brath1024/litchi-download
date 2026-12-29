@@ -1,0 +1,20 @@
+{
+  "release": {
+    "version": "0.5.3",
+    "tag": "v0.5.3",
+    "publishedAt": "2026-12-29",
+    "checkedAt": "2026-12-29",
+    "nextVersion": "0.5.4",
+    "asset": "litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg",
+    "checksumAsset": "SHA256SUMS.txt",
+    "sizeBytes": 30122473,
+    "sha256": "01405f47910bef0a1763baffd85e0dd48e6f263d735f5539fc0c71fd1a7a0b99",
+    "minimumMacOS": "11.0",
+    "arch": "arm64"
+  },
+  "screenshot": {
+    "version": "0.5.3",
+    "capturedAt": "2026-12-29",
+    "sha256": "9eef7cf3e5fbe148aba31ad1876ab9f2a0ff71651f82bd1c242bbb68289bdeea"
+  }
+}

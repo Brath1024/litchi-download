@@ -1,47 +1,25 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { applySiteTokens, loadSiteData } from './site-config.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'website', 'src');
 const OUT = path.join(ROOT, 'website', 'public');
 const BASE_URL = (process.env.SITE_BASE_URL || 'https://litchi-download.litchiuniverse.com').replace(/\/+$/, '');
 const REPO_URL = 'https://github.com/Brath1024/litchi-download';
-const RELEASE = JSON.parse(fs.readFileSync(path.join(ROOT, 'website', 'release.json'), 'utf8'));
+let SITE;
+try {
+  SITE = loadSiteData(ROOT);
+} catch (error) {
+  console.error(`CONFIG FAIL ${error.message}`);
+  process.exit(1);
+}
+const RELEASE = SITE.release;
 const LAST_MOD = RELEASE.checkedAt;
 
-if (RELEASE.tag !== `v${RELEASE.version}`) {
-  throw new Error('website/release.json: tag must match v{version}');
-}
-if (!RELEASE.macos.asset.includes(RELEASE.version) || !RELEASE.macos.asset.endsWith('.dmg')) {
-  throw new Error('website/release.json: macOS asset must name the current version and end in .dmg');
-}
-if (!/^[0-9a-f]{64}$/.test(RELEASE.macos.sha256)) {
-  throw new Error('website/release.json: macOS sha256 must be 64 lowercase hex characters');
-}
-
-const RELEASE_TOKENS = {
-  release_version: RELEASE.version,
-  release_tag: RELEASE.tag,
-  release_url: `${REPO_URL}/releases/tag/${RELEASE.tag}`,
-  download_url: `${REPO_URL}/releases/download/${RELEASE.tag}/${RELEASE.macos.asset}`,
-  checksum_url: `${REPO_URL}/releases/download/${RELEASE.tag}/${RELEASE.macos.checksumAsset}`,
-  release_asset: RELEASE.macos.asset,
-  release_sha256: RELEASE.macos.sha256,
-  release_size_bytes: RELEASE.macos.sizeBytes.toLocaleString('en-US'),
-  macos_min: RELEASE.macos.minimumMacOS,
-  macos_arch: RELEASE.macos.arch,
-  publish_date: RELEASE.publishedAt,
-  checked_date: RELEASE.checkedAt,
-  next_version: RELEASE.nextVersion,
-};
-
 function applyReleaseTokens(value) {
-  let text = value;
-  for (const [key, replacement] of Object.entries(RELEASE_TOKENS)) {
-    text = text.replaceAll(`{{${key}}}`, replacement);
-  }
-  return text;
+  return applySiteTokens(value, SITE, REPO_URL);
 }
 
 if (!/^https:\/\/[A-Za-z0-9.-]+(:\d+)?$/.test(BASE_URL)) {
@@ -154,6 +132,7 @@ function readPage(id, lang) {
   }
   for (const key of ['title', 'description']) {
     if (!meta[key]) throw new Error(`Missing ${key} in ${file}`);
+    meta[key] = applyReleaseTokens(meta[key]);
   }
   return { meta, body: raw.slice(match[0].length).trim() };
 }
@@ -169,7 +148,7 @@ function buildMobileLinks(lang, activeId) {
   const downloadLabel = lang === 'zh'
     ? `下载 v${RELEASE.version} · Apple Silicon`
     : `Download v${RELEASE.version} · Apple Silicon`;
-  const items = [`<a class="mobile-download" href="${RELEASE_TOKENS.download_url}">${downloadLabel}</a>`];
+  const items = [`<a class="mobile-download" href="${applyReleaseTokens('{{download_url}}')}">${downloadLabel}</a>`];
   items.push(...DOC_ORDER.map((id) => {
     const current = id === activeId ? ' aria-current="page"' : '';
     return `<a href="${ROUTES[id][lang]}"${current}>${escapeHtml(PAGE_LABELS[lang][id])}</a>`;
@@ -234,6 +213,14 @@ function enhanceHeadings(body, lang) {
     return `<${tag}${attrs} id="${id}">${inner}<a class="heading-anchor" href="#${id}" aria-label="${anchorLabel}">#</a></${tag}>`;
   });
   return { html, items };
+}
+
+function enhanceScrollableTables(body, lang) {
+  const label = lang === 'zh' ? '数据表格，可横向滚动' : 'Data table, scroll horizontally';
+  return body.replace(
+    /<div class="table-wrap">/g,
+    `<div class="table-wrap" role="region" aria-label="${label}" tabindex="0">`,
+  );
 }
 
 function buildTocList(items) {
@@ -324,7 +311,7 @@ const searchIndex = [];
 
 function renderPage(id, lang) {
   const { meta, body: sourceBody } = readPage(id, lang);
-  const body = applyReleaseTokens(sourceBody);
+  const body = enhanceScrollableTables(applyReleaseTokens(sourceBody), lang);
   const other = lang === 'zh' ? 'en' : 'zh';
   const canonical = `${BASE_URL}${ROUTES[id][lang]}`;
   let main = body;
@@ -501,6 +488,7 @@ fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true });
 for (const name of fs.readdirSync(path.join(SRC, 'assets'))) {
   fs.copyFileSync(path.join(SRC, 'assets', name), path.join(OUT, 'assets', name));
 }
+write('assets/build-state.json', `${JSON.stringify(SITE.state, null, 2)}\n`);
 
 const robots = fs.readFileSync(path.join(SRC, 'robots.txt'), 'utf8').replaceAll('{{BASE_URL}}', BASE_URL);
 write('robots.txt', robots);

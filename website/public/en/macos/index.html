@@ -131,7 +131,7 @@
 
 <section id="download">
 <h2 id="s1">Current download<a class="heading-anchor" href="#s1" aria-label="Link to this section">#</a></h2>
-<div class="table-wrap">
+<div class="table-wrap" role="region" aria-label="Data table, scroll horizontally" tabindex="0">
 <table>
 <thead><tr><th>Item</th><th>Details</th></tr></thead>
 <tbody>
@@ -208,7 +208,7 @@ shasum -a 256 -c SHA256SUMS.txt</code></pre>
 <section id="boundaries">
 <h2 id="s6">Tested scope and platform limits<a class="heading-anchor" href="#s6" aria-label="Link to this section">#</a></h2>
 <ul class="list">
-  <li><strong>Verified:</strong> byte count and SHA-256 of the public download, DMG container/mount, unsigned label and license manifest; hidden native WKWebView first-launch health, resolve, local synthetic-media download, cancel, and error paths. When the product image on this site was captured, the installed v0.5.3 also completed one synthetic local resolve and download in a real window.</li>
+  <li><strong>Verified:</strong> byte count and SHA-256 of the public download, DMG container/mount, unsigned label and license manifest; hidden native WKWebView first-launch health, resolve, local synthetic-media download, cancel, and error paths. When the product image on this site was captured, the public build shown there also completed one synthetic local resolve and download in a real window.</li>
   <li><strong>Not comprehensively verified:</strong> long-running visible foreground stability, real frame time, long-idle resource use, and every third-party platform extractor/download.</li>
   <li><strong>Platform coverage:</strong> the 15-platform list is a read-only registry and compliance-probe snapshot. One recorded anonymous public Douyin share-video path does not establish availability for other videos, accounts, or platforms.</li>
   <li><strong>Not promised:</strong> universal platform coverage, lossless quality, permanent availability, universal watermark removal, or any protected-content bypass.</li>

@@ -1,6 +1,6 @@
 <!--
 title: Download & install — litchi-download
-description: Download litchi-download v0.5.3 for Apple Silicon, verify its SHA-256, and review the unsigned status, first launch, privacy, and troubleshooting notes.
+description: Download litchi-download v{{release_version}} for Apple Silicon, verify its SHA-256, and review the unsigned status, first launch, privacy, and troubleshooting notes.
 -->
 <section class="hero">
   <p class="eyebrow">MACOS · APPLE SILICON · {{release_tag}}</p>
@@ -96,7 +96,7 @@ shasum -a 256 -c SHA256SUMS.txt</code></pre>
 <section id="boundaries">
 <h2>Tested scope and platform limits</h2>
 <ul class="list">
-  <li><strong>Verified:</strong> byte count and SHA-256 of the public download, DMG container/mount, unsigned label and license manifest; hidden native WKWebView first-launch health, resolve, local synthetic-media download, cancel, and error paths. When the product image on this site was captured, the installed v{{release_version}} also completed one synthetic local resolve and download in a real window.</li>
+  <li><strong>Verified:</strong> byte count and SHA-256 of the public download, DMG container/mount, unsigned label and license manifest; hidden native WKWebView first-launch health, resolve, local synthetic-media download, cancel, and error paths. When the product image on this site was captured, the public build shown there also completed one synthetic local resolve and download in a real window.</li>
   <li><strong>Not comprehensively verified:</strong> long-running visible foreground stability, real frame time, long-idle resource use, and every third-party platform extractor/download.</li>
   <li><strong>Platform coverage:</strong> the 15-platform list is a read-only registry and compliance-probe snapshot. One recorded anonymous public Douyin share-video path does not establish availability for other videos, accounts, or platforms.</li>
   <li><strong>Not promised:</strong> universal platform coverage, lossless quality, permanent availability, universal watermark removal, or any protected-content bypass.</li>
