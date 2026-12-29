@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DESKTOP_DIR = path.resolve(__dirname, "..");
-const EXPECTED_VERSION = process.env.LITCHI_EXPECTED_VERSION || "0.5.3";
+const EXPECTED_VERSION = process.env.LITCHI_EXPECTED_VERSION || "0.5.4";
 const PKG_PATH = path.resolve(
   process.argv[2] ||
     process.env.LITCHI_PKG ||

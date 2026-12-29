@@ -187,7 +187,7 @@ const MOCK_BRIDGE = String.raw`
     invoke: async (cmd, args = {}) => {
         state.calls.push({ cmd, args: clone(args) });
         if (cmd === "core_health") {
-          return { status: "ok", name: "litchi-download", version: "0.5.3", stage: "P5-aihot-push" };
+          return { status: "ok", name: "litchi-download", version: "0.5.4", stage: "P5-aihot-push" };
         }
         if (cmd === "resolve_link") {
           await new Promise((r) => setTimeout(r, 5));
@@ -215,6 +215,11 @@ const MOCK_BRIDGE = String.raw`
           const job = updateJob(args.jobId, { status: "canceled", progress: 0.1 });
           if (!job) throw { code: "not_found", message: "job not found" };
           return clone(job);
+        }
+        if (cmd === "reveal_download") {
+          const job = state.jobs.find((item) => item.id === args.jobId);
+          if (!job) throw { code: "not_found", message: "未找到该下载任务，请刷新下载队列后重试。" };
+          return null;
         }
         if (cmd === "queue_page") {
           if (state.failQueue) throw { code: "core_unavailable", message: "fixture queue failure" };
@@ -378,7 +383,7 @@ async function main() {
     await cdp.send("Page.navigate", { url: `http://127.0.0.1:${staticPort}/index.html` });
     await waitFor(`document.readyState === "complete" && !!window.__TAURI_INTERNALS__`, "page load");
     await waitFor(
-      `document.getElementById("core-pill").textContent.includes("核心已连接 · v0.5.3")`,
+      `document.getElementById("core-pill").textContent.includes("核心已连接 · v0.5.4")`,
       "health pill"
     );
     results.initial = await evaluate(`({
@@ -412,7 +417,7 @@ async function main() {
       return true;
     })()`);
     await waitFor(
-      `!document.getElementById("resolve-error").hidden && document.getElementById("resolve-error").textContent.includes("链接无效（invalid_url）")`,
+      `!document.getElementById("resolve-error").hidden && document.getElementById("resolve-error").textContent.includes("链接格式无效")`,
       "empty input error"
     );
     results.emptyInputError = await evaluate(`document.getElementById("resolve-error").textContent`);
@@ -425,7 +430,7 @@ async function main() {
       return true;
     })()`);
     await waitFor(
-      `document.getElementById("resolve-error").textContent.includes("链接无效（invalid_url）")`,
+      `document.getElementById("resolve-error").textContent.includes("链接格式无效")`,
       "invalid scheme error"
     );
 
@@ -436,7 +441,7 @@ async function main() {
       return true;
     })()`);
     await waitFor(
-      `!document.getElementById("resolve-error").hidden && document.getElementById("resolve-error").textContent.includes("解析失败（resolve_failed）")`,
+      `!document.getElementById("resolve-error").hidden && document.getElementById("resolve-error").textContent.includes("解析失败")`,
       "resolve failure error"
     );
     assert(await evaluate(`document.getElementById("meta-card").hidden`), "meta card must stay hidden on resolve error");
@@ -452,7 +457,7 @@ async function main() {
       return true;
     })()`);
     await waitFor(
-      `!document.getElementById("resolve-error").hidden && document.getElementById("resolve-error").textContent.includes("需要本机浏览器 Cookie（cookies_required）")`,
+      `!document.getElementById("resolve-error").hidden && document.getElementById("resolve-error").textContent.includes("显式选择")`,
       "cookie required error"
     );
     results.cookieError = await evaluate(`document.getElementById("resolve-error").textContent`);
@@ -608,7 +613,9 @@ async function main() {
           createdAt: new Date().toISOString()
         }
       });
-      const failedJob = window.__mock.makeTask(91, "failed", 0.2, { error: "boom failure" });
+      const failedJob = window.__mock.makeTask(91, "failed", 0.2, {
+        error: "media_unavailable: 目标内容不存在、已删除或当前不可访问（HTTP 404）。请检查链接是否仍能在浏览器打开。"
+      });
       window.__mock.addJob(okJob);
       window.__mock.addJob(failedJob);
       return true;
@@ -620,13 +627,44 @@ async function main() {
       badge: row.querySelector(".badge")?.textContent,
       error: row.querySelector(".row-sub.error-text")?.textContent || null
     }))`);
-    assert(results.terminalStates.some((r) => r.badge === "失败" && r.error === "boom failure"), "failed state not rendered");
-    assert(results.terminalStates.some((r) => r.badge === "已完成" && r.text.includes("已保存 1 个文件 · /tmp/litchi/job-00090")), "succeeded manifest state not rendered");
+    assert(
+      results.terminalStates.some((r) => r.badge === "失败" && r.error.includes("目标内容不存在") && !r.error.includes("HTTP Error")),
+      "failed state not rendered as actionable Chinese"
+    );
+    assert(
+      results.terminalStates.some((r) => r.badge === "已完成" && r.text.includes("已保存 1 个文件 · /tmp/litchi/job-00090") && r.text.includes("在访达中显示")),
+      "succeeded manifest state not rendered"
+    );
+    assert(
+      results.terminalStates.some((r) => r.badge === "失败" && r.text.includes("重试下载")),
+      "failed row missing retry button"
+    );
+
+    // Reveal in Finder and retry failed download without re-resolving.
+    await evaluate(`Array.from(document.querySelectorAll("#queue-rows .queue-row")).find(r => r.querySelector(".badge")?.textContent === "已完成").querySelector(".reveal-btn").click(); true`);
+    await waitFor(
+      `window.__mock.state.calls.some(c => c.cmd === "reveal_download" && c.args.jobId === "job-00090")`,
+      "reveal_download call"
+    );
+    await waitFor(
+      `document.getElementById("download-status").textContent.includes("已在访达中显示保存位置")`,
+      "reveal notice"
+    );
+    await evaluate(`Array.from(document.querySelectorAll("#queue-rows .queue-row")).find(r => r.querySelector(".badge")?.textContent === "失败").querySelector(".retry-btn").click(); true`);
+    await waitFor(`document.getElementById("queue-count").textContent === "4"`, "retry queue count 4");
+    const retryCall = await evaluate(`window.__mock.state.calls.filter(c => c.cmd === "submit_download").slice(-1)[0]`);
+    assert(retryCall.args.url === "http://127.0.0.1:8000/clip-91.mp4", "retry did not reuse failed job URL");
+    assert(retryCall.args.format === "bestvideo*+bestaudio/best", "retry did not reuse failed job format");
+    assert(!("cookiesFromBrowser" in retryCall.args), "anonymous retry leaked cookie source");
+    await waitFor(
+      `document.getElementById("download-status").textContent.includes("已重新加入下载队列")`,
+      "retry notice"
+    );
 
     // Queue fetch error state and recovery.
     await evaluate(`window.__mock.state.failQueue = true; true`);
     await waitFor(
-      `!document.getElementById("queue-error").hidden && document.getElementById("queue-error").textContent.includes("核心不可用（core_unavailable）")`,
+      `!document.getElementById("queue-error").hidden && document.getElementById("queue-error").textContent.includes("无法连接到本机核心服务")`,
       "queue error state"
     );
     results.queueError = await evaluate(`document.getElementById("queue-error").textContent`);

@@ -336,6 +336,11 @@ impl QueueStore {
             .len()
     }
 
+    pub fn task(&self, job_id: &str) -> Option<Task> {
+        let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        inner.jobs.get(job_id).cloned()
+    }
+
     pub fn page(&self, offset: usize, limit: usize) -> Result<JobPage, BridgeError> {
         let (offset, limit) = task_query_offset(offset, limit)?;
         let inner = self.inner.lock().unwrap_or_else(|e| e.into_inner());

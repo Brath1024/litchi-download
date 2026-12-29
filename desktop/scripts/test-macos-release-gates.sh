@@ -134,5 +134,69 @@ if [[ -f "$workflow" ]]; then
     exit 1
   fi
 fi
+# Bounded hdiutil create retry: only transient "Resource busy" is retried.
+HDIUTIL_TEST_DIR="$TMP_DIR/hdiutil-retry"
+mkdir -p "$HDIUTIL_TEST_DIR"
+cat >"$HDIUTIL_TEST_DIR/fake-hdiutil" <<'FAKE'
+#!/usr/bin/env bash
+set -euo pipefail
+count=0
+if [[ -f "$FAKE_HDIUTIL_COUNTER" ]]; then
+  count="$(cat "$FAKE_HDIUTIL_COUNTER")"
+fi
+count=$((count + 1))
+printf '%s' "$count" >"$FAKE_HDIUTIL_COUNTER"
+case "$FAKE_HDIUTIL_MODE" in
+  flaky)
+    if [[ "$count" -lt 3 ]]; then
+      echo "hdiutil: create failed - Resource busy" >&2
+      exit 1
+    fi
+    touch "${@: -1}"
+    exit 0
+    ;;
+  busy)
+    echo "hdiutil: create failed - Resource busy" >&2
+    exit 1
+    ;;
+  fatal)
+    echo "hdiutil: create failed - No space left on device" >&2
+    exit 1
+    ;;
+  *)
+    echo "unexpected mode" >&2
+    exit 2
+    ;;
+esac
+FAKE
+chmod +x "$HDIUTIL_TEST_DIR/fake-hdiutil"
+# shellcheck source=desktop/scripts/hdiutil-retry.sh
+source "$DESKTOP_DIR/scripts/hdiutil-retry.sh"
+export LITCHI_HDIUTIL_BIN="$HDIUTIL_TEST_DIR/fake-hdiutil"
+export LITCHI_HDIUTIL_CREATE_ATTEMPTS=3
+export LITCHI_HDIUTIL_RETRY_DELAY_SECONDS=0
+
+export FAKE_HDIUTIL_MODE=flaky
+export FAKE_HDIUTIL_COUNTER="$HDIUTIL_TEST_DIR/count-flaky"
+hdiutil_create_with_retry "$HDIUTIL_TEST_DIR/flaky.dmg" "test" "$HDIUTIL_TEST_DIR"
+[[ "$(cat "$FAKE_HDIUTIL_COUNTER")" -eq 3 && -f "$HDIUTIL_TEST_DIR/flaky.dmg" ]]
+echo "ok: hdiutil create retries transient Resource busy and succeeds on attempt 3"
+
+export FAKE_HDIUTIL_MODE=busy
+export FAKE_HDIUTIL_COUNTER="$HDIUTIL_TEST_DIR/count-busy"
+rc=0
+hdiutil_create_with_retry "$HDIUTIL_TEST_DIR/busy.dmg" "test" "$HDIUTIL_TEST_DIR" >"$HDIUTIL_TEST_DIR/busy.out" 2>&1 || rc=$?
+[[ "$rc" -ne 0 && "$(cat "$FAKE_HDIUTIL_COUNTER")" -eq 3 ]]
+grep -q "Resource busy" "$HDIUTIL_TEST_DIR/busy.out"
+echo "ok: hdiutil create keeps failing after bounded 3 attempts"
+
+export FAKE_HDIUTIL_MODE=fatal
+export FAKE_HDIUTIL_COUNTER="$HDIUTIL_TEST_DIR/count-fatal"
+rc=0
+hdiutil_create_with_retry "$HDIUTIL_TEST_DIR/fatal.dmg" "test" "$HDIUTIL_TEST_DIR" >"$HDIUTIL_TEST_DIR/fatal.out" 2>&1 || rc=$?
+[[ "$rc" -ne 0 && "$(cat "$FAKE_HDIUTIL_COUNTER")" -eq 1 ]]
+grep -q "No space left on device" "$HDIUTIL_TEST_DIR/fatal.out"
+echo "ok: hdiutil create does not retry non-Resource-busy failures"
+
 echo "ok: static shell syntax and release workflow dependency checks"
 echo "ALL_RELEASE_GATE_TESTS_OK"

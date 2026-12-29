@@ -1,6 +1,6 @@
 # desktop/ — Tauri 2 壳 + Rust/WASM 页面
 
-状态：**已实现桌面前端；无头构建/回归/Chrome 冒烟通过，并已用隐藏窗口原生 WKWebView 测试宿主验证真实 Tauri IPC 与 Rust/WASM 页面加载/解析/格式/下载/取消/错误路径**（2026-12-28）。当前版本 **0.5.3**（基于 0.5.2 图标 PR #4 堆叠，新增显式本机 Cookie 来源选择与中文授权/权限错误 + 抖音匿名公开分享页 SSR 前置候选与显式水印标签）；本机已离线构建/验收 `litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg`（36,974,705 bytes，SHA-256 `b9ba581291200ad6a0130cad57f7abcd16b0eb81fe667281ceb85358591ee4b6`；隐藏原生 WKWebView 11/11 通过；**未打 tag、未发布**，系统可能阻止运行，不提供绕过 Gatekeeper 指引），并将本地候选替换安装到 `/Applications/litchi-download.app`（2324 文件 + 2 符号链接 SHA 一致；旧 0.5.2 备份至 `/Users/apple/Library/Application Support/litchi-download/backups/0.5.2/litchi-download.app`，图标保留）。`v0.5.0` 已发布 pkg prerelease 保留不覆盖；`v0.5.1`/`v0.5.2` PR 历史见 CHANGELOG。
+状态：**已实现桌面前端；无头构建/回归/Chrome 冒烟与隐藏窗口原生 WKWebView 真实 IPC 验证通过**（2026-12-29）。当前分支版本 **0.5.4（分支准备，未打 tag、未发布）**：在 0.5.3 基础上新增下载完成后显示保存位置并提供「在访达中显示」入口、失败/需要 Cookie/无权限/网络错误中文可操作说明、失败任务「重试下载」与解析失败「重试解析」、解析/下载明确进行中状态，以及发布脚本对 `hdiutil create` 瞬时 `Resource busy` 的有限重试（仍失败保持失败，不放宽校验）。**本轮未构建 0.5.4 DMG、未替换 `/Applications`**：本机仍为已安装的 0.5.3 本地候选 `litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg`（36,974,705 bytes，SHA-256 `b9ba581291200ad6a0130cad57f7abcd16b0eb81fe667281ceb85358591ee4b6`；未发布，系统可能阻止运行，不提供绕过 Gatekeeper 指引）。`v0.5.0` 已发布 pkg prerelease 保留不覆盖；0.5.1/0.5.2/0.5.3 PR 历史见 CHANGELOG。
 
 - 技术栈：Tauri 2.13.1 壳 + 页面用 Rust 编译为 WASM（`wasm-bindgen 0.2.131` + `web-sys` 直接操作 DOM），**不使用 TypeScript / React**。
 - 假设：架构文档首选 Leptos CSR；本次为保持依赖链最小、构建可复现，改用 `wasm-bindgen` + `web-sys` 直接构建 DOM，仍满足「页面用 Rust/WASM、不用 TS」。
@@ -15,9 +15,9 @@ desktop/
   crates/host/                       受限回环核心客户端、QueueStore、100ms 轮询合批、错误脱敏
   crates/host/tests/loopback_core.rs 真实 Python 核心 REST + 合成媒体 fixture 端到端测试
   ui/                                Rust/WASM 页面（ui/src/lib.rs）+ 静态 HTML/CSS/boot.js
-  src-tauri/                         Tauri 2 壳、6 个类型化命令、最小 capability 与 CSP
+  src-tauri/                         Tauri 2 壳、7 个类型化命令、最小 capability 与 CSP
   src-tauri/src/bin/webview-headless.rs
-                                     隐藏窗口原生 WKWebView 测试宿主（不 show/focus；仅测试宿主多 seed 命令，并包装 shared cancel_job_impl 记录 IPC 时刻）
+                                     隐藏窗口原生 WKWebView 测试宿主（不 show/focus；仅测试宿主多 seed 命令，并包装 shared cancel_job_impl 与 reveal_download 记录 IPC 时刻/目标路径，不真正打开访达）
   scripts/rust-env.sh                项目隔离工具链环境
   scripts/build-ui.sh                编译 wasm32 + wasm-bindgen，产出 ui/dist
   scripts/headless-smoke.mjs         无头 Chrome + mock `__TAURI_INTERNALS__.invoke` 冒烟与 10k 虚拟列表验证
@@ -28,14 +28,15 @@ desktop/
 
 ## 桥接与最小权限
 
-- 生产宿主命令（唯一给页面的接口，Tauri IPC，**仅 6 个**）：
+- 生产宿主命令（唯一给页面的接口，Tauri IPC，**仅 7 个**）：
   - `core_health() -> HealthSummary`
   - `resolve_link(url, cookies_from_browser?, cookies_file?) -> Metadata`（调用核心 `POST /v1/resolve`，返回含 `formats` 的 metadata；两个 Cookie 参数仅在用户显式选择后传入）
   - `submit_download(url, format?, cookies_from_browser?, cookies_file?) -> Task`（`POST /v1/downloads`）
   - `cancel_job(job_id) -> Task`（`POST /v1/jobs/{id}/cancel`）
   - `queue_page(offset, limit) -> JobPage`（宿主视图缓存分页，`1..=200`，100ms 轮询核心 `GET /v1/jobs/{id}` 合批）
   - `pick_cookie_file() -> Option<String>`（仅用户点击「选择 cookie 文件…」时调起 macOS 原生文件选择器，仅返回路径；取消返回 `null`）
-  - 仅测试宿主 `webview-headless.rs` 额外注册 `headless_seed_queue`（给 10k 队列性能测试写入合成任务），并用同名测试包装命令调用与生产完全相同的 `commands::cancel_job_impl` 以记录 IPC 时刻；生产 `litchi-desktop` 不注册 seed 命令且直接注册 `cancel_job`。
+  - `reveal_download(job_id) -> ()`（仅接受已缓存的成功任务 ID；目标路径只取核心任务 manifest 文件（相对路径须无 `..` 且在输出目录内）或输出目录绝对路径；macOS 用 `/usr/bin/open -R <文件>` / `open <目录>`，不启用 shell/fs 插件、不接受任意 UI 路径；未就绪/不存在/非 macOS 返回中文错误）
+  - 仅测试宿主 `webview-headless.rs` 额外注册 `headless_seed_queue`（给 10k 队列性能测试写入合成任务），并用同名测试包装命令调用与生产完全相同的 `commands::cancel_job_impl`/`reveal_target_from_queue` 记录 IPC 时刻与目标路径（不真正打开访达）；生产 `litchi-desktop` 不注册 seed 命令且直接注册 `cancel_job` 与 `reveal_download`。
 - 核心 URL 网络入口默认禁用：桌面是受信本机合法流程，需由人工启动核心时显式加 `--allow-network`（见下方手动运行），否则 `resolve_link` / `submit_download` 会收到 `network_disabled`；采集与 AIHOT 边界不受影响。
 - 核心地址与令牌只来自宿主进程环境：`LITCHI_DESKTOP_CORE_URL`（默认 `http://127.0.0.1:8765`，仅允许 `http://127.0.0.1:<显式端口>`，拒绝路径/查询/凭据/非回环）与 `LITCHI_REST_TOKEN`（≥32 非空白字符）；令牌不进页面、不进日志、不进错误消息、不进队列，`Debug` 脱敏。
 - 不安装/不启用 Tauri shell、fs、http、opener 等插件；capability 仅 `core:default` 且只绑定 `main` 窗口；`withGlobalTauri=false`，页面通过 `__TAURI_INTERNALS__.invoke` 调用上述固定命令；CSP 禁止远端资源（`default-src 'self'`，仅额外允许 `wasm-unsafe-eval`、样式内联属性、Tauri IPC）。
@@ -103,14 +104,15 @@ LITCHI_WEBVIEW_FULL_RUNS=10 node scripts/webview-headless-verify.mjs  # 取消/�
 
 ### 隐藏原生 WKWebView 真实验证（2026-12-28）
 
-方法：`src-tauri/src/bin/webview-headless.rs` 使用与生产相同的 Tauri 2 context/capability/CSP/5 个生产命令（仅测试宿主多 1 个 seed 命令并用同名包装调用 shared `cancel_job_impl` 记录 IPC 时刻），窗口 `visible:false`、`focus:false`，事件循环前设置 `ActivationPolicy::Accessory`，**从未调用 show/focus**；`scripts/webview-headless-verify.mjs` 启动真实 Python 核心 REST（随机令牌、端口 0）与 ffmpeg 合成 `clip.mp4`/`slow.mp4` 本机回环 fixture，通过 `WebviewWindow::eval_with_callback` 驱动真实打包的 Rust/WASM 页面，真实 WKWebView → 真实 Tauri IPC → Rust 宿主 → 真实 Python 核心。最终运行 `startup` 3 次 + `full` 10 次（`LITCHI_WEBVIEW_FULL_RUNS=10`），全部 `ok:true`。
+方法：`src-tauri/src/bin/webview-headless.rs` 使用与生产相同的 Tauri 2 context/capability/CSP/7 个生产命令（仅测试宿主多 1 个 seed 命令，并用同名包装调用 shared `cancel_job_impl` 记录 IPC 时刻、用 `reveal_download` 测试包装记录目标路径而不打开访达），窗口 `visible:false`、`focus:false`，事件循环前设置 `ActivationPolicy::Accessory`，**从未调用 show/focus**；`scripts/webview-headless-verify.mjs` 启动真实 Python 核心 REST（随机令牌、端口 0）与 ffmpeg 合成 `clip.mp4`/`slow.mp4` 本机回环 fixture，通过 `WebviewWindow::eval_with_callback` 驱动真实打包的 Rust/WASM 页面，真实 WKWebView → 真实 Tauri IPC → Rust 宿主 → 真实 Python 核心。0.5.3 历史运行 `startup` 3 次 + `full` 10 次（`LITCHI_WEBVIEW_FULL_RUNS=10`）全部 `ok:true`；0.5.4 分支运行 `startup` 3 次 + `full` 3 次全部 `ok:true`（覆盖见下）。
 
 真实路径覆盖（3/3 轮通过）：
 
-- 页面加载：`href=tauri://localhost/`、`readyState=complete`、`hasTauri=true`；WASM 页面经真实 IPC 调 `core_health` 后显示「核心已连接 · v0.5.1」。
-- 错误路径：空输入 → `链接无效（invalid_url）`；`ftp://` → `invalid_url`；真实核心解析 404 → 页面显示「解析/下载失败（download_failed）：…HTTP Error 404…」且 meta 卡片保持隐藏。
-- 解析/格式：真实解析 `clip.mp4` 得标题 `clip`、格式下拉 `[""(默认), "mp4"]`；选择 `mp4` 提交。
-- 下载：真实核心 + yt-dlp + ffmpeg 合成媒体成功，行状态「已完成」、显示「已保存 1 个文件 · …/downloads/<jobId>」，无取消按钮。
+- 页面加载：`href=tauri://localhost/`、`readyState=complete`、`hasTauri=true`；WASM 页面经真实 IPC 调 `core_health` 后显示「核心已连接 · v0.5.4」（0.5.3 历史为 v0.5.1/v0.5.3）。
+- 错误路径（0.5.4）：空输入 / `ftp://` → 「链接格式无效：请输入以 http:// 或 https:// 开头的完整公开链接，且不要包含账号密码。」；真实核心解析 404 → 「目标内容不存在、已删除或当前不可访问（HTTP 404）。请检查链接是否仍能在浏览器打开。」（不显示 `download_failed` 或英文 yt-dlp 原文），显示「重试解析」按钮，meta 卡片保持隐藏。
+- 解析/格式：真实解析 `clip.mp4` 得标题 `clip`、格式下拉 `[""(默认), "mp4"]`；提交后立即观察到 `resolve-progress` 可见、`resolve-empty` 隐藏、解析按钮禁用并显示「解析中…」。
+- 下载与保存位置：真实核心 + yt-dlp + ffmpeg 合成媒体成功，行状态「已完成」、显示「已保存 1 个文件 · …/downloads/<jobId>」，无取消按钮；成功行出现「在访达中显示」按钮，点击后经真实 IPC 记录目标为实际保存的 `clip [clip].mp4` 文件路径并显示「已在访达中显示保存位置。」（隐藏宿主不真正打开访达）。
+- 失败与重试：fixture `/flaky-<pid>.mp4` 首次解析成功、下载返回 404 → 行显示中文「目标内容不存在…」且含「重试下载」按钮；点击后不重新解析、沿用原 URL 与格式重新提交，重试任务成功并显示「已保存 1 个文件」，失败行仍可再次重试。
 - 进度/取消：真实解析并下载 `slow.mp4`，观察到多个进度刷新；点击取消后行终态「已取消」、取消按钮消失、已有成功行仍为「已完成」。
 - 10k 队列：测试 seed 10k 后队列 `10002`；顶部仅 11 个 `.queue-row`、spacer `640128px`；5 个滚动目标均仅 15 行且首尾索引正确（如 4996–5010）、0 占位。
 

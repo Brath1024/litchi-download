@@ -212,8 +212,8 @@ class DouyinCliAndPluginTest(unittest.TestCase):
             code = main(["resolve", "https://www.douyin.com/note/6961737553342991651"])
         self.assertEqual(code, 1)
         payload = json.loads(err.getvalue())
-        self.assertEqual(payload["error"]["code"], "resolve_failed")
-        self.assertIn("no compliant public source", payload["error"]["message"])
+        self.assertEqual(payload["error"]["code"], "unsupported_content")
+        self.assertIn("图文/笔记", payload["error"]["message"])
 
     def test_plugin_loaded_and_matches_only_share_urls(self):
         configure_plugin_dirs()

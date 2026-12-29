@@ -878,3 +878,26 @@
 - 修改 `desktop/scripts/verify-macos-package.mjs`：输出 hidden host 的 `error`/`last_probe`/`elapsed_ms`/`child_stderr_tail`/`child_stdout_extra_lines` 与 `attempts`/`attempts_detail`；对隐藏宿主失败增加一次有界重试（清理残留进程、重建隔离 HOME/TMPDIR/downloads/state 再跑），第二次仍失败即继续 fail-closed，不跳过 WebView 检查。
 - 临时诊断 workflow（最终从 PR 删除）在同 runner 验证：run `52291774718` attempt2 `macos-26` success；run `52297062918` attempt2 `macos-15` success（含第二次 `verify-macos-prerelease.sh`，挂载前后无残留 litchi DMG）；run `52300852812`（最终重试代码 211c8a1）`macos-26` 与 `macos-15` 均 success，`ok:true`/`hidden_host_ok:true`/`error:null`/`attempts:1`（startup 4.59s/3.55s，download 354ms/315ms，cancel 722ms/276ms）。原两次失败未复现，按偶发/瞬态失败处理，未编造确定根因。
 - 本机 verifier ok:true attempts=1；`test-macos-release-gates.sh` 通过；`node --check` 通过。未移动 `v0.5.1` tag、未重跑失败 Release；是否用同代码新 tag `v0.5.2` 由总监复核合并 PR 后决定。
+
+
+## 18. v0.5.4 分支准备：普通用户路径补齐（2026-12-29，未合并/未构建 DMG/未发布）
+
+### 1. 隐藏验收走查发现的卡点（修复前原文）
+
+- 隐藏原生 WKWebView 基线走查（`LITCHI_WEBVIEW_FULL_RUNS=1 node scripts/webview-headless-verify.mjs`）通过，但普通用户路径存在卡点：解析 404 只显示 `解析/下载失败（download_failed）：ERROR: [generic] missing: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)`；空输入显示「链接无效（invalid_url）：url must be 1..2048 characters」中英混杂；下载成功后只显示路径、没有在访达中显示的入口；失败任务没有重试按钮；解析过程中空态仍显示「粘贴一个公开或本机授权的链接开始解析。」且按钮未变化；队列进行中状态仅有百分比。
+- 真实抖音短链匿名基线：`resolve 'https://v.douyin.com/huYyB1zSRL8/'` 成功（DouyinPublicSSR，id 7723604881277629297）；`download` 匿名 1080p 成功 37,973,645 bytes（临时媒体删除）。`LITCHI_DOUYIN_PUBLIC_SSR=0` 等既有回退未改动。
+
+### 2. 修复项
+
+- 核心 `operations.py`：新增 `classify_media_failure` / `error_payload(... cookie_source_selected=)` 统一把 yt-dlp/抖音/ffmpeg 失败映射为中文可操作错误码；`ResolveError`/`DownloadError` 保留 `DouyinNormalizeError.code`；CLI/REST/JobManager 统一输出 `<code>: <中文说明>`；`invalid_url`/`invalid_format`/`invalid_job_id`/`network_disabled` 也改为中文。
+- 桌面宿主：`QueueStore::task()`；`reveal_target_from_queue` + `commands::reveal_download`；`model::reveal_target` 只接受成功任务，优先 manifest 内实际存在的文件（相对路径必须为纯 Normal 组件并在 outputDir 内），否则输出目录；隐藏测试宿主包装 `reveal_download` 记录路径但不调用访达。
+- 前端：`resolve-progress`、`resolve-retry-btn`；保存位置行新增「在访达中显示」，失败行新增「重试下载（沿用原 URL/格式，当前显式 Cookie 来源）」，解析失败错误框旁「重试解析」；运行中未知大小进度条不确定动画、等待/下载中文状态；错误前置中文标签/说明，不再把 `download_failed` 或英文原文作为主提示。
+- 发布：`hdiutil-retry.sh` 有限重试（仅 Resource busy，默认 3 次/2s，仍失败返回原状态）；`build-macos-installer.sh --unsigned-prerelease` 接入；`test-macos-release-gates.sh` 增加假 hdiutil 回归。
+
+### 3. 回归结果
+
+- Python：`PYTHONPATH=src .venv/bin/python -m unittest discover -s tests` → **102 tests OK（skipped=8）**；`ruff==0.17.8 check` / `format --check` 通过；真实短链匿名 download 复测成功（37,973,645 bytes，SHA-256 `ccaf21dca0bc4db83230a83c62c60ecbcf76c64ad882b528092d0a6ea8d7dc36`），媒体与临时状态已删除。
+- Rust：`cargo fmt --all -- --check` 通过；`cargo test -p litchi-desktop-model -p litchi-desktop-host` 通过（model 8，含 reveal_target 新回归；host/loopback 通过）。
+- 隐藏原生 WKWebView：`LITCHI_WEBVIEW_FULL_RUNS=3 node scripts/webview-headless-verify.mjs` → `ok:true` 3/3；覆盖解析中状态、中文错误/重试入口、下载、在访达中显示（目标为实际 `clip [clip].mp4` 文件路径）、flaky 404 失败中文提示、重试下载复用原 URL/格式成功、取消（点击→DOM 115–253ms n=3）、10k 队列。
+- 无头 Chrome 冒烟：`node scripts/headless-smoke.mjs` 通过（mock 新增 `reveal_download`、失败中文错误、重试按钮、在访达中显示通知）；`test-macos-release-gates.sh` 通过（含 3 个 hdiutil 重试用例）→ `ALL_RELEASE_GATE_TESTS_OK`。
+- 文档与版本：CHANGELOG 0.5.4、README/README.en、SECURITY、desktop/README、docs/agent-integration 同步；版本号 0.5.4 仅在分支准备，未打 tag、未发布、未构建/替换 DMG。

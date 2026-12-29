@@ -22,6 +22,8 @@ struct Dom {
     cookie_file_clear_btn: HtmlButtonElement,
     cookie_file_label: HtmlElement,
     resolve_error: HtmlElement,
+    resolve_progress: HtmlElement,
+    resolve_retry_btn: HtmlButtonElement,
     resolve_empty: HtmlElement,
     meta_card: HtmlElement,
     meta_title: HtmlElement,
@@ -43,6 +45,8 @@ struct State {
     metadata: Option<Metadata>,
     resolving: bool,
     submitting: bool,
+    retrying: bool,
+    revealing: BTreeSet<String>,
     cookie_file: Option<String>,
     cookie_file_picking: bool,
     resolve_error: Option<BridgeError>,
@@ -173,8 +177,8 @@ async fn sleep_ms(ms: i32) {
 
 fn error_label(code: &str) -> &'static str {
     match code {
-        "invalid_url" => "链接无效",
-        "invalid_format" => "格式无效",
+        "invalid_url" => "链接格式无效",
+        "invalid_format" => "所选格式无效",
         "invalid_job_id" => "任务编号无效",
         "invalid_page" => "分页参数无效",
         "core_not_configured" => "核心未配置",
@@ -183,33 +187,126 @@ fn error_label(code: &str) -> &'static str {
         "invalid_response" => "响应异常",
         "not_found" => "任务不存在",
         "resolve_failed" => "解析失败",
-        "download_failed" => "解析/下载失败",
+        "download_failed" => "下载失败",
+        "network_error" => "网络连接失败",
+        "network_timeout" => "网络请求超时",
+        "server_error" => "目标站点暂时不可用",
+        "rate_limited" => "请求过于频繁",
+        "media_unavailable" => "内容不存在或不可访问",
+        "access_denied" => "访问被拒绝",
+        "unsupported_url" => "无法识别的链接",
+        "unsupported_content" => "暂不支持的内容类型",
+        "format_unavailable" => "所选格式不可用",
+        "ffmpeg_unavailable" => "缺少 ffmpeg 或合并失败",
+        "network_disabled" => "核心未开启网络访问",
         "invalid_cookie_source" => "Cookie 来源无效",
         "cookies_required" => "需要本机浏览器 Cookie",
         "cookies_permission_denied" => "本机 Cookie 权限被拒绝",
         "cookies_unavailable" => "本机 Cookie 不可用",
         "file_picker_unavailable" => "无法打开文件选择器",
+        "task_not_ready" => "任务尚未完成",
+        "output_missing" => "保存位置不存在",
+        "reveal_failed" => "无法打开访达",
+        "reveal_unavailable" => "当前平台不支持在访达中显示",
         "invalid_arguments" => "参数无效",
         "internal_error" => "内部错误",
-        "bridge_unavailable" => "桥接不可用",
-        "bridge_error" => "桥接调用失败",
+        "core_http_error" => "核心返回错误",
+        "bridge_unavailable" => "桌面桥接不可用",
+        "bridge_error" => "桌面桥接调用失败",
         _ => "操作失败",
     }
 }
 
+fn has_cjk(text: &str) -> bool {
+    text.chars()
+        .any(|ch| ('\u{4e00}'..='\u{9fff}').contains(&ch))
+}
+
 fn friendly_error(err: &BridgeError) -> String {
-    let hint = if err.code == "core_not_configured" {
-        " 请用 LITCHI_REST_TOKEN（≥32 字符）启动本机核心 REST，再重启桌面壳。"
-    } else {
-        ""
-    };
-    format!(
-        "{}（{}）：{}{}",
-        error_label(&err.code),
-        err.code,
-        err.message,
-        hint
-    )
+    let message = err.message.trim();
+    if !message.is_empty() && has_cjk(message) {
+        return message.to_string();
+    }
+    match err.code.as_str() {
+        "invalid_url" => {
+            "链接格式无效：请输入以 http:// 或 https:// 开头的完整公开链接，且不要包含账号密码。"
+                .to_string()
+        }
+        "invalid_format" => "所选格式无效，请重新解析后选择列表中的格式。".to_string(),
+        "invalid_job_id" => "任务编号无效，请刷新下载队列后重试。".to_string(),
+        "network_disabled" => {
+            "核心服务未开启网络访问：请用 --allow-network 启动本机核心后重试。".to_string()
+        }
+        "core_not_configured" => {
+            "核心未配置：请用 LITCHI_REST_TOKEN（≥32 字符）启动本机核心 REST，再重启应用。"
+                .to_string()
+        }
+        "core_unavailable" => {
+            "无法连接到本机核心服务：请确认应用已随包启动核心，或重启应用后重试。".to_string()
+        }
+        "bridge_unavailable" | "bridge_error" => {
+            "页面与桌面宿主通信失败：请关闭并重新打开应用后再试。".to_string()
+        }
+        "invalid_response" => {
+            "核心返回了无法识别的响应：请重试，若持续出现请重启应用。".to_string()
+        }
+        "not_found" => "任务不存在：它可能已被清理，请刷新下载队列。".to_string(),
+        "resolve_failed" => {
+            "解析失败：未能获取该链接的媒体信息。请确认链接公开可访问后重试；若站点要求登录，请在「Cookie 来源」中显式选择本机浏览器或 cookie 文件。".to_string()
+        }
+        "download_failed" => {
+            "下载失败：未能完成该媒体下载。请点击「重试下载」再次尝试；若站点要求登录，请在「Cookie 来源」中显式选择本机浏览器或 cookie 文件。".to_string()
+        }
+        "network_error" => "网络连接失败：无法连接到目标站点。请检查网络或代理后重试。".to_string(),
+        "network_timeout" => "网络请求超时：目标站点响应过慢。请检查网络后重试。".to_string(),
+        "server_error" => "目标站点暂时不可用（HTTP 5xx）。请稍后点击「重试下载」再次尝试。".to_string(),
+        "rate_limited" => {
+            "目标站点限制了请求频率（HTTP 429）。请稍等几分钟后重试，不要连续重复点击。".to_string()
+        }
+        "media_unavailable" => {
+            "目标内容不存在、已删除或当前不可访问（HTTP 404）。请检查链接是否仍能在浏览器打开。".to_string()
+        }
+        "access_denied" => {
+            "目标站点拒绝了访问（HTTP 401/403）：所选 Cookie 可能已过期或没有权限查看该内容。请先在浏览器确认可访问，再重新选择 Cookie 来源后重试。".to_string()
+        }
+        "unsupported_url" => {
+            "无法识别该链接：当前解析器不支持该站点或链接。请确认粘贴的是公开视频页面链接。".to_string()
+        }
+        "unsupported_content" => {
+            "该链接是图文/笔记作品，当前仅支持公开视频作品；请改用视频分享链接。".to_string()
+        }
+        "format_unavailable" => "所选格式不可用，请重新解析并选择列表中的其他格式。".to_string(),
+        "ffmpeg_unavailable" => {
+            "未找到 ffmpeg 或音视频合并失败。请选择单文件（含音频）格式，或安装 ffmpeg 后重试。".to_string()
+        }
+        "task_not_ready" => "该任务尚未成功完成，无法在访达中显示保存位置。".to_string(),
+        "output_missing" => "下载文件或保存位置已不存在，可能已被移动或删除。".to_string(),
+        "reveal_failed" => "无法在访达中显示保存位置，请手动打开下载目录。".to_string(),
+        "reveal_unavailable" => "当前平台暂不支持在文件管理器中显示保存位置。".to_string(),
+        _ => {
+            let label = error_label(&err.code);
+            if message.is_empty() {
+                format!("{label}（{}）：请稍后重试。", err.code)
+            } else {
+                format!("{label}（{}）：{message}", err.code)
+            }
+        }
+    }
+}
+
+fn task_error_text(raw: &str) -> String {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return "下载失败：请点击「重试下载」再次尝试。".to_string();
+    }
+    if let Some((code, message)) = trimmed.split_once(": ") {
+        let looks_like_code =
+            !code.is_empty() && code.chars().all(|ch| ch.is_ascii_lowercase() || ch == '_');
+        if looks_like_code {
+            return friendly_error(&BridgeError::new(code, message));
+        }
+    }
+    trimmed.to_string()
 }
 
 fn format_duration(seconds: Option<f64>) -> Option<String> {
@@ -245,6 +342,8 @@ impl Ui {
             cookie_file_clear_btn: by_id_button(&doc, "cookie-file-clear-btn")?,
             cookie_file_label: by_id_el(&doc, "cookie-file-label")?,
             resolve_error: by_id_el(&doc, "resolve-error")?,
+            resolve_progress: by_id_el(&doc, "resolve-progress")?,
+            resolve_retry_btn: by_id_button(&doc, "resolve-retry-btn")?,
             resolve_empty: by_id_el(&doc, "resolve-empty")?,
             meta_card: by_id_el(&doc, "meta-card")?,
             meta_title: by_id_el(&doc, "meta-title")?,
@@ -267,6 +366,8 @@ impl Ui {
                 metadata: None,
                 resolving: false,
                 submitting: false,
+                retrying: false,
+                revealing: BTreeSet::new(),
                 cookie_file: None,
                 cookie_file_picking: false,
                 resolve_error: None,
@@ -396,6 +497,7 @@ impl Ui {
                     }
                     ui.render_cookie_controls();
                     ui.render_resolve_error();
+                    ui.render_resolve_controls();
                 }
                 Ok(None) => {
                     ui.state.borrow_mut().cookie_file_picking = false;
@@ -409,15 +511,22 @@ impl Ui {
                     }
                     ui.render_cookie_controls();
                     ui.render_resolve_error();
+                    ui.render_resolve_controls();
                 }
             }
         });
     }
 
     fn render_resolve_controls(&self) {
-        let (resolving, submitting, has_metadata) = {
+        let (resolving, submitting, retrying, has_metadata, resolve_error) = {
             let state = self.state.borrow();
-            (state.resolving, state.submitting, state.metadata.is_some())
+            (
+                state.resolving,
+                state.submitting,
+                state.retrying,
+                state.metadata.is_some(),
+                state.resolve_error.clone(),
+            )
         };
         Self::set_disabled(&self.dom.resolve_btn, resolving);
         self.dom.resolve_btn.set_text_content(Some(if resolving {
@@ -425,12 +534,31 @@ impl Ui {
         } else {
             "解析链接"
         }));
-        Self::set_disabled(&self.dom.download_btn, submitting || !has_metadata);
-        self.dom.download_btn.set_text_content(Some(if submitting {
-            "提交中…"
-        } else {
-            "下载所选格式"
-        }));
+        self.dom.resolve_progress.set_hidden(!resolving);
+        let retry_visible = resolve_error
+            .as_ref()
+            .map(|error| {
+                !matches!(
+                    error.code.as_str(),
+                    "invalid_url" | "invalid_format" | "invalid_cookie_source"
+                )
+            })
+            .unwrap_or(false);
+        self.dom
+            .resolve_retry_btn
+            .set_hidden(!retry_visible || resolving);
+        Self::set_disabled(&self.dom.resolve_retry_btn, resolving);
+        Self::set_disabled(
+            &self.dom.download_btn,
+            submitting || retrying || !has_metadata,
+        );
+        self.dom
+            .download_btn
+            .set_text_content(Some(if submitting || retrying {
+                "提交中…"
+            } else {
+                "下载所选格式"
+            }));
     }
 
     fn render_meta_card(&self) {
@@ -466,8 +594,11 @@ impl Ui {
             self.dom.meta_meta.set_text_content(Some(""));
             self.dom.format_select.set_inner_html("");
             self.dom.meta_card.set_hidden(true);
-            let has_error = self.state.borrow().resolve_error.is_some();
-            self.dom.resolve_empty.set_hidden(has_error);
+            let (has_error, resolving) = {
+                let state = self.state.borrow();
+                (state.resolve_error.is_some(), state.resolving)
+            };
+            self.dom.resolve_empty.set_hidden(has_error || resolving);
         }
     }
 
@@ -533,10 +664,9 @@ impl Ui {
     }
 
     fn render_queue(&self) {
-        let (total, total_height, rows, queue_error_present, page_size) = {
+        let (total, total_height, rows, queue_error_present, retrying) = {
             let state = self.state.borrow();
             let total = state.queue.total();
-            let page_size = state.queue.page_size();
             let window = virtual_window(
                 total,
                 QUEUE_ROW_HEIGHT,
@@ -551,17 +681,20 @@ impl Ui {
                     .as_ref()
                     .map(|t| state.canceling.contains(&t.id))
                     .unwrap_or(false);
-                rows.push((index, task, canceling));
+                let revealing = task
+                    .as_ref()
+                    .map(|t| state.revealing.contains(&t.id))
+                    .unwrap_or(false);
+                rows.push((index, task, canceling, revealing));
             }
             (
                 total,
                 window.total_height_px,
                 rows,
                 state.queue_error.is_some(),
-                page_size,
+                state.retrying,
             )
         };
-        let _ = page_size;
         self.dom
             .queue_count
             .set_text_content(Some(&total.to_string()));
@@ -582,7 +715,7 @@ impl Ui {
             Some(doc) => doc,
             None => return,
         };
-        for (index, task, canceling) in rows {
+        for (index, task, canceling, revealing) in rows {
             let row = match doc.create_element("div") {
                 Ok(el) => el,
                 Err(_) => continue,
@@ -627,7 +760,12 @@ impl Ui {
                 let _ = bottom.set_class_name("row-bottom");
                 let track = doc.create_element("div").ok();
                 if let Some(track) = &track {
-                    let _ = track.set_class_name("progress-track");
+                    let indeterminate = task.status == TaskStatus::Running && task.progress <= 0.0;
+                    let _ = track.set_class_name(if indeterminate {
+                        "progress-track indeterminate"
+                    } else {
+                        "progress-track"
+                    });
                     let fill = doc.create_element("div").ok();
                     if let Some(fill) = &fill {
                         let _ = fill.set_class_name("progress-fill");
@@ -648,7 +786,12 @@ impl Ui {
                 if let Some(sub) = &sub {
                     let (text, extra_class) = match task.status {
                         TaskStatus::Failed => (
-                            task.error.clone().unwrap_or_else(|| "下载失败".to_string()),
+                            task.error
+                                .as_deref()
+                                .map(task_error_text)
+                                .unwrap_or_else(|| {
+                                    "下载失败：请点击「重试下载」再次尝试。".to_string()
+                                }),
                             " error-text",
                         ),
                         TaskStatus::Canceled => ("已取消".to_string(), ""),
@@ -666,6 +809,22 @@ impl Ui {
                             } else {
                                 (task.payload.output_dir.clone(), "")
                             }
+                        }
+                        TaskStatus::Queued => {
+                            let format = if task.payload.format_selector.is_empty() {
+                                String::new()
+                            } else {
+                                format!("{} · ", task.payload.format_selector)
+                            };
+                            (format!("等待开始… · {format}{}", task.payload.url), "")
+                        }
+                        TaskStatus::Running => {
+                            let format = if task.payload.format_selector.is_empty() {
+                                String::new()
+                            } else {
+                                format!("{} · ", task.payload.format_selector)
+                            };
+                            (format!("正在下载… · {format}{}", task.payload.url), "")
                         }
                         _ => {
                             let format = if task.payload.format_selector.is_empty() {
@@ -693,6 +852,41 @@ impl Ui {
                             let _ = button.set_attribute("disabled", "");
                         } else {
                             button.set_text_content(Some("取消"));
+                        }
+                        let _ = bottom.append_child(button);
+                    }
+                } else if task.status == TaskStatus::Failed {
+                    let button = doc.create_element("button").ok();
+                    if let Some(button) = &button {
+                        let _ = button.set_class_name("retry-btn");
+                        let _ = button.set_attribute("type", "button");
+                        let _ = button.set_attribute("data-action", "retry");
+                        let _ = button.set_attribute("data-job-id", &task.id);
+                        let _ = button.set_attribute("data-url", &task.payload.url);
+                        if !task.payload.format_selector.is_empty() {
+                            let _ =
+                                button.set_attribute("data-format", &task.payload.format_selector);
+                        }
+                        if retrying {
+                            button.set_text_content(Some("重试中…"));
+                            let _ = button.set_attribute("disabled", "");
+                        } else {
+                            button.set_text_content(Some("重试下载"));
+                        }
+                        let _ = bottom.append_child(button);
+                    }
+                } else if task.status == TaskStatus::Succeeded {
+                    let button = doc.create_element("button").ok();
+                    if let Some(button) = &button {
+                        let _ = button.set_class_name("reveal-btn");
+                        let _ = button.set_attribute("type", "button");
+                        let _ = button.set_attribute("data-action", "reveal");
+                        let _ = button.set_attribute("data-job-id", &task.id);
+                        if revealing {
+                            button.set_text_content(Some("打开中…"));
+                            let _ = button.set_attribute("disabled", "");
+                        } else {
+                            button.set_text_content(Some("在访达中显示"));
                         }
                         let _ = bottom.append_child(button);
                     }
@@ -791,9 +985,6 @@ impl Ui {
     }
 
     fn start_download(self: &Rc<Self>) {
-        if self.state.borrow().submitting {
-            return;
-        }
         let metadata = self.state.borrow().metadata.clone();
         let Some(metadata) = metadata else {
             return;
@@ -804,36 +995,71 @@ impl Ui {
         } else {
             Some(selected.trim().to_string())
         };
+        let url = metadata.original_url.clone();
+        self.start_submit(url, format, false);
+    }
+
+    fn start_retry_download(self: &Rc<Self>, raw_url: String, raw_format: Option<String>) {
+        let url = raw_url.trim().to_string();
+        if url.is_empty() {
+            return;
+        }
+        let format = raw_format
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty());
+        self.start_submit(url, format, true);
+    }
+
+    fn start_submit(self: &Rc<Self>, url: String, format: Option<String>, retry: bool) {
+        if self.state.borrow().submitting || self.state.borrow().retrying {
+            return;
+        }
         if let Err(error) = validate_format(format.as_deref()) {
             {
                 let mut state = self.state.borrow_mut();
-                state.resolve_error = Some(error);
+                if retry {
+                    state.queue_error = Some(error);
+                } else {
+                    state.resolve_error = Some(error);
+                }
             }
             self.render_resolve_error();
+            self.render_queue_error();
             self.render_resolve_controls();
             return;
         }
-        let url = metadata.original_url.clone();
         let (cookie_browser, cookie_file) = match self.current_cookie_source() {
             Ok(source) => source,
             Err(error) => {
                 {
                     let mut state = self.state.borrow_mut();
-                    state.resolve_error = Some(error);
+                    if retry {
+                        state.queue_error = Some(error);
+                    } else {
+                        state.resolve_error = Some(error);
+                    }
                 }
                 self.render_resolve_error();
+                self.render_queue_error();
                 self.render_resolve_controls();
                 return;
             }
         };
         {
             let mut state = self.state.borrow_mut();
-            state.submitting = true;
-            state.resolve_error = None;
+            if retry {
+                state.retrying = true;
+                state.queue_error = None;
+            } else {
+                state.submitting = true;
+                state.resolve_error = None;
+            }
         }
         self.set_notice(None);
         self.render_resolve_error();
+        self.render_queue_error();
         self.render_resolve_controls();
+        self.render_queue();
         let ui = Rc::clone(self);
         spawn_local(async move {
             let format_value = match &format {
@@ -859,10 +1085,24 @@ impl Ui {
                     {
                         let mut state = ui.state.borrow_mut();
                         state.submitting = false;
-                        state.resolve_error = None;
+                        state.retrying = false;
+                        if retry {
+                            state.queue_error = None;
+                        } else {
+                            state.resolve_error = None;
+                        }
                     }
-                    ui.set_notice(Some(&format!("已加入下载队列：{}", task.id)));
+                    let notice = if retry {
+                        format!("已重新加入下载队列：{}，可在队列查看进度。", task.id)
+                    } else {
+                        format!(
+                            "已加入下载队列：{}，完成后可在队列点「在访达中显示」。",
+                            task.id
+                        )
+                    };
+                    ui.set_notice(Some(&notice));
                     ui.render_resolve_error();
+                    ui.render_queue_error();
                     ui.render_resolve_controls();
                     ui.poll_queue().await;
                 }
@@ -870,10 +1110,64 @@ impl Ui {
                     {
                         let mut state = ui.state.borrow_mut();
                         state.submitting = false;
-                        state.resolve_error = Some(error);
+                        state.retrying = false;
+                        if retry {
+                            state.queue_error = Some(error);
+                        } else {
+                            state.resolve_error = Some(error);
+                        }
                     }
                     ui.render_resolve_error();
+                    ui.render_queue_error();
                     ui.render_resolve_controls();
+                    ui.render_queue();
+                }
+            }
+        });
+    }
+
+    fn start_reveal(self: &Rc<Self>, raw_job_id: String) {
+        let job_id = match validate_job_id(&raw_job_id) {
+            Ok(id) => id,
+            Err(error) => {
+                self.state.borrow_mut().queue_error = Some(error);
+                self.render_queue_error();
+                return;
+            }
+        };
+        {
+            let mut state = self.state.borrow_mut();
+            if state.revealing.contains(&job_id) {
+                return;
+            }
+            state.revealing.insert(job_id.clone());
+        }
+        self.render_queue();
+        let ui = Rc::clone(self);
+        spawn_local(async move {
+            let result = match args_obj(&[("jobId", JsValue::from_str(&job_id))]) {
+                Ok(args) => invoke("reveal_download", args).await.map(|_| ()),
+                Err(err) => Err(err),
+            };
+            match result {
+                Ok(()) => {
+                    {
+                        let mut state = ui.state.borrow_mut();
+                        state.revealing.remove(&job_id);
+                        state.queue_error = None;
+                    }
+                    ui.set_notice(Some("已在访达中显示保存位置。"));
+                    ui.render_queue_error();
+                    ui.render_queue();
+                }
+                Err(error) => {
+                    {
+                        let mut state = ui.state.borrow_mut();
+                        state.revealing.remove(&job_id);
+                        state.queue_error = Some(error);
+                    }
+                    ui.render_queue_error();
+                    ui.render_queue();
                 }
             }
         });
@@ -1037,7 +1331,7 @@ impl Ui {
 
     fn has_active_or_canceling(&self) -> bool {
         let state = self.state.borrow();
-        if !state.canceling.is_empty() {
+        if !state.canceling.is_empty() || state.retrying || !state.revealing.is_empty() {
             return true;
         }
         let total = state.queue.total();
@@ -1071,6 +1365,19 @@ impl Ui {
             .resolve_form
             .add_event_listener_with_callback("submit", submit_handler.as_ref().unchecked_ref())?;
         submit_handler.forget();
+
+        let resolve_retry_ui = Rc::clone(self);
+        let resolve_retry_handler =
+            Closure::<dyn FnMut(Event)>::wrap(Box::new(move |_event: Event| {
+                resolve_retry_ui.start_resolve();
+            }));
+        self.dom
+            .resolve_retry_btn
+            .add_event_listener_with_callback(
+                "click",
+                resolve_retry_handler.as_ref().unchecked_ref(),
+            )?;
+        resolve_retry_handler.forget();
 
         let browser_ui = Rc::clone(self);
         let browser_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |_event: Event| {
@@ -1137,11 +1444,27 @@ impl Ui {
             };
             loop {
                 if let Some(action) = element.get_attribute("data-action") {
-                    if action == "cancel" {
-                        if let Some(job_id) = element.get_attribute("data-job-id") {
-                            cancel_ui.start_cancel(job_id);
+                    match action.as_str() {
+                        "cancel" => {
+                            if let Some(job_id) = element.get_attribute("data-job-id") {
+                                cancel_ui.start_cancel(job_id);
+                            }
+                            return;
                         }
-                        return;
+                        "retry" => {
+                            if let Some(url) = element.get_attribute("data-url") {
+                                let format = element.get_attribute("data-format");
+                                cancel_ui.start_retry_download(url, format);
+                            }
+                            return;
+                        }
+                        "reveal" => {
+                            if let Some(job_id) = element.get_attribute("data-job-id") {
+                                cancel_ui.start_reveal(job_id);
+                            }
+                            return;
+                        }
+                        _ => {}
                     }
                 }
                 if element.id() == "queue-rows" {

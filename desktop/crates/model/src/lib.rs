@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt;
+use std::path::{Path, PathBuf};
 
 pub const MAX_URL_LENGTH: usize = 2048;
 pub const MAX_FORMAT_LENGTH: usize = 120;
@@ -439,6 +440,61 @@ impl Task {
     }
 }
 
+/// Resolves the Finder reveal target from core-provided task paths only.
+/// Never accepts paths from the UI; the task must have finished successfully.
+pub fn reveal_target(task: &Task) -> Result<PathBuf, BridgeError> {
+    if task.status != TaskStatus::Succeeded {
+        return Err(BridgeError::new(
+            "task_not_ready",
+            "该任务尚未成功完成，无法在访达中显示保存位置。",
+        ));
+    }
+    let dir_raw = task
+        .payload
+        .manifest
+        .as_ref()
+        .map(|manifest| manifest.output_dir.as_str())
+        .filter(|value| !value.trim().is_empty())
+        .unwrap_or(task.payload.output_dir.as_str());
+    let dir = Path::new(dir_raw.trim());
+    let base_dir = dir.is_absolute().then_some(dir);
+    if let Some(manifest) = &task.payload.manifest {
+        for entry in &manifest.files {
+            let raw = entry.path.trim();
+            if raw.is_empty() {
+                continue;
+            }
+            let path = Path::new(raw);
+            if path.is_absolute() {
+                if path.is_file() {
+                    return Ok(path.to_path_buf());
+                }
+                continue;
+            }
+            let safe_relative = path
+                .components()
+                .all(|component| matches!(component, std::path::Component::Normal(_)));
+            if safe_relative {
+                if let Some(base) = base_dir {
+                    let candidate = base.join(path);
+                    if candidate.is_file() {
+                        return Ok(candidate);
+                    }
+                }
+            }
+        }
+    }
+    if let Some(base) = base_dir {
+        if base.is_dir() {
+            return Ok(base.to_path_buf());
+        }
+    }
+    Err(BridgeError::new(
+        "output_missing",
+        "下载文件或保存位置已不存在，可能已被移动或删除。",
+    ))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct JobPage {
@@ -761,6 +817,54 @@ mod tests {
         for bad in ["", "../etc", "a/b", &"x".repeat(65)] {
             assert!(validate_job_id(bad).is_err(), "expected reject: {bad:?}");
         }
+    }
+
+    #[test]
+    fn reveal_target_prefers_existing_file_and_rejects_unready_tasks() {
+        let root = std::env::temp_dir().join(format!(
+            "litchi-reveal-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let dir = root.join("job");
+        std::fs::create_dir_all(&dir).unwrap();
+        let media = dir.join("clip.mp4");
+        std::fs::write(&media, b"fixture").unwrap();
+
+        let mut task = sample_task(0);
+        task.status = TaskStatus::Succeeded;
+        task.payload.output_dir = dir.to_string_lossy().to_string();
+        task.payload.manifest = Some(Manifest {
+            output_dir: dir.to_string_lossy().to_string(),
+            files: vec![
+                ManifestFile {
+                    path: "../escape.mp4".to_string(),
+                    ..ManifestFile::default()
+                },
+                ManifestFile {
+                    path: "clip.mp4".to_string(),
+                    ..ManifestFile::default()
+                },
+            ],
+            ..Manifest::default()
+        });
+        assert_eq!(reveal_target(&task).unwrap(), media);
+
+        let mut failed = task.clone();
+        failed.status = TaskStatus::Failed;
+        assert_eq!(reveal_target(&failed).unwrap_err().code, "task_not_ready");
+
+        let mut dir_only = task.clone();
+        dir_only.payload.manifest = None;
+        assert_eq!(reveal_target(&dir_only).unwrap(), dir);
+
+        dir_only.payload.output_dir = root.join("gone").to_string_lossy().to_string();
+        assert_eq!(reveal_target(&dir_only).unwrap_err().code, "output_missing");
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
