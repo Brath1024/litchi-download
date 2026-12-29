@@ -86,9 +86,28 @@ function generateClip(dir) {
 }
 
 function startFixtureServer(clipBytes) {
+  const flakyCounts = new Map();
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const urlPath = (req.url || "/").split("?")[0];
+      if (/^\/flaky-[^/]+\.mp4$/.test(urlPath)) {
+        const count = (flakyCounts.get(urlPath) || 0) + 1;
+        flakyCounts.set(urlPath, count);
+        if (count === 2) {
+          res.writeHead(404, { "Content-Type": "text/plain", Connection: "close" });
+          if (req.method === "GET") res.end("not found");
+          else res.end();
+          return;
+        }
+        res.writeHead(200, {
+          "Content-Type": "video/mp4",
+          "Content-Length": clipBytes.length,
+          Connection: "close",
+        });
+        if (req.method === "GET") res.end(clipBytes);
+        else res.end();
+        return;
+      }
       if (urlPath === "/clip.mp4") {
         res.writeHead(200, {
           "Content-Type": "video/mp4",

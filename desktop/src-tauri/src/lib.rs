@@ -284,7 +284,7 @@ pub fn spawn_poller<R: tauri::Runtime>(app: &tauri::App<R>) {
 pub fn run(context: tauri::Context<tauri::Wry>) {
     let state = AppState::from_env();
     let supervisor = state.supervisor();
-    let result = tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(state)
         .setup(|app| {
             spawn_poller(app);
@@ -303,7 +303,18 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             commands::pick_cookie_file,
             commands::reveal_download
         ])
-        .run(context);
+        .build(context);
+    let cleanup = Arc::clone(&supervisor);
+    let result = app.map(|app| {
+        app.run_return(move |_, event| {
+            if matches!(
+                event,
+                tauri::RunEvent::Exit | tauri::RunEvent::ExitRequested { .. }
+            ) {
+                cleanup.shutdown();
+            }
+        });
+    });
     supervisor.shutdown();
     result.expect("error while running litchi-download desktop");
 }

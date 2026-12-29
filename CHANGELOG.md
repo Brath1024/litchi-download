@@ -1,6 +1,6 @@
 # 变更日志
 
-## [0.5.4] - 2026-12-29（分支准备，未发布）
+## [0.5.4] - 2026-12-29（发布候选，未发布）
 
 ### 普通用户使用路径补齐
 
@@ -12,12 +12,12 @@
 
 ### 验证与边界
 
-- 版本 0.5.3 → 0.5.4（core/pyproject、`__version__`、OpenAPI、桌面 Cargo workspace/lock、Tauri 配置、相关测试与脚本默认版本）；**未构建 0.5.4 DMG、未打 tag、未发布 Release、未替换本机 `/Applications`**（仍为 0.5.3 本地候选）。
+- 版本 0.5.3 → 0.5.4（core/pyproject、`__version__`、OpenAPI、桌面 Cargo workspace/lock、Tauri 配置、相关测试与脚本默认版本）；**未打 tag、未发布 Release、未替换本机 `/Applications`**。最终候选 DMG 已在本机构建并隔离验证：`litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg`（36,831,239 bytes，SHA-256 `7a4b60648d737780790600903889672d99f182873fe28dfe27de1ccb3196e406`）；`verify-macos-package.mjs` 11/11（隐藏启动 1073.28ms、下载 123ms、取消 233ms、失败重试、无残留核心），同版隐藏原生 WKWebView 3/3（启动 p50 542.7ms、下载 217–376ms、取消 124–235ms）；最终 DMG 在临时目录隔离启动并实跑可见主路径与正常退出清理。
 - 离线回归：Python **102 tests OK（skipped=8）**（新增 `test_user_errors.py` 5 例：失败分类中文映射、Cookie 错误保留、图文笔记、任务错误记录），`ruff check`/`format --check` 通过；Rust `cargo test -p litchi-desktop-model -p litchi-desktop-host` 通过（新增 `reveal_target` 相对/越界/未完成/缺失回归）；隐藏原生 WKWebView `startup` 3 + `full` 3 全部 `ok:true`（新增解析进行中状态、中文错误、解析重试入口、在访达中显示目标校验、失败行「重试下载」并复用原 URL/格式成功）；无头 Chrome 冒烟通过（mock 新增 `reveal_download` 与重试断言）；`test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`。
 - 抖音真实短链匿名复测：仅使用业主提供的 `https://v.douyin.com/huYyB1zSRL8/`，匿名 resolve + 下载成功，1080p h264 / 37,973,645 bytes / SHA-256 `ccaf21dca0bc4db83230a83c62c60ecbcf76c64ad882b528092d0a6ea8d7dc36`（与 0.5.3 记录一致）；临时媒体已删除、未入库；未批量爬取、未读取 Cookie。
 - 独立复审 NO-GO 根因修复（2026-12-29）：① `hdiutil-retry.sh` 退出码在 bash 3.2 被吞为 0 → 改为 `else status=$?` 传回原码并由 `/bin/bash` 3.2 门禁断言 0/7/42；② `reveal_target` 只信任 payload `outputDir`、校验 manifest `outputDir` 一致、拒绝绝对路径/`..`/符号链接/目录外文件与 `.app` 目录，open 统一 `-R`；③ 新增 `queue_action_error` 与轮询 `queue_error` 分离，重试/访达/取消错误不被成功 poll 清掉，无头 Chrome 增加「等待多次 queue_page 后错误仍可见」负向回归；④ `SECURITY.md` 同步 7 个生产命令与 `reveal_download` 边界。
 - 复审追加收口（2026-12-29）：`test-macos-release-gates.sh` 移除全部裸 `[[ ]]` 断言（macOS bash 3.2 失败不触发 `set -e` 的假绿），改用显式 `if ...; then ... exit 1; fi` 断言辅助函数并对 `bash -n`/grep 检查显式传播失败；新增 `test-macos-release-gates-mutation.sh`：在隔离临时最小副本注入旧 `hdiutil-retry.sh` 退出码 bug，证明门禁以非零退出且不打印 `ALL_RELEASE_GATE_TESTS_OK`（退出 1，命中 `assertion failed: persistent Resource busy exit code`），未注入副本完整通过并打印 sentinel；`docs/ARCHITECTURE.md` 与 `website/src` 全部生产 IPC 命令数量/列表同步为 7 个（新增 `pick_cookie_file`、`reveal_download` 及边界说明），重建 `website/public` 并通过 `check-site.mjs`（12 页 / 416 内链 / 0 warning），两次构建哈希一致；未构建 DMG、未打 tag、未发布、未合并。
-- 未达正式产品缺口：无签名/公证、未捆绑 ffmpeg、未做可见前台窗口/真实帧时间/长时稳定性验收；重试会新建任务并保留失败行（队列未持久化，重启后丢失）；桌面端未提供历史下载列表/文件管理；平台可用性仍仅基于登记与单条公开样本，不承诺普适或永久无水印。
+- 发布候选复验补丁：DMG 隔离验收夹具补齐 `/flaky-<pid>.mp4` 首次成功、第二次 404，使候选包内的失败重试路径可真实通过；生产宿主在 Tauri `ExitRequested`/`Exit` 事件中显式关闭捆绑核心，修复 macOS `⌘Q` 后核心孤儿进程；队列轮询不再于指针按住期间重建整行（最长 1 秒后自愈），修复取消/重试/访达按钮在 pointerdown 与 pointerup 间被替换导致点击丢失，`headless-smoke.mjs` 增加节点保持与恢复重建回归。最终 DMG 已复跑 11/11，并在临时安装目录实跑首启、404 解析重试、批量队列、取消、断网恢复、重复文件、访达定位和 `⌘Q` 清理；音画播放在同版功能候选上验证 1 个合成文件与 1 个获准公开样本。仍无签名/公证、未捆绑 ffmpeg，真实 rAF/长时稳定性、服务端完全停滞取消与 Windows/Linux GUI 未验证。
 
 ## [0.5.3] - 2026-12-28
 

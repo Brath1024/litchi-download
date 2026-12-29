@@ -4,7 +4,7 @@
 
 **一个面向合法、获授权内容工作流的开源技术参考实现**：用 Python 统一核心封装 yt-dlp（外部依赖，不复制源码），通过 CLI、stdio MCP 与仅回环 REST + OpenAPI 薄适配器对外提供能力，配套 Tauri 2 壳 + Rust/WASM 桌面前端、仅面向**本机显式授权回环 HTTP 测试源**的 Go 采集服务，以及默认 dry-run 的 AIHOT 推送客户端。
 
-> **技术预览（0.5.4，分支准备，未发布）**：在 0.5.3 基础上补齐普通用户使用路径：下载完成后显示保存位置并提供「在访达中显示」入口；失败、需要 Cookie、无权限、取消、网络错误返回可操作中文说明；失败后可直接「重试下载」或「重试解析」而无需重新粘贴链接；解析与下载过程有明确进行中状态；发布脚本对 `hdiutil create` 的瞬时 `Resource busy` 做有限重试（仍失败则保持失败，不放宽校验）。当前仅在新分支完成离线回归（Python 102、Rust、发布门禁）与隐藏原生 WKWebView 3/3 路径验证，**未构建 0.5.4 DMG、未打 tag、未发布**；本机 `/Applications/litchi-download.app` 仍为 0.5.3 本地候选；公开分享页仅用业主提供的 1 条公开视频复测匿名下载（1080p / 37,973,645 bytes，临时媒体已删）；**可见前台窗口、真实帧时间与长时稳定性未测**。
+> **技术预览（0.5.4，发布候选，未发布）**：在 0.5.3 基础上补齐普通用户使用路径：下载完成后显示保存位置并提供「在访达中显示」入口；失败、需要 Cookie、无权限、取消、网络错误返回可操作中文说明；失败后可直接「重试下载」或「重试解析」而无需重新粘贴链接；解析与下载过程有明确进行中状态；发布脚本对 `hdiutil create` 的瞬时 `Resource busy` 做有限重试（仍失败则保持失败，不放宽校验）。最终候选 DMG 已在本机构建并从临时安装目录启动（36,831,239 bytes，SHA-256 `7a4b60648d737780790600903889672d99f182873fe28dfe27de1ccb3196e406`）；已实跑可见前台首启、404 解析重试、解析/下载、访达定位、批量队列、取消、断网恢复与失败重试、重复文件、`⌘Q` 清理。音画播放在同版功能候选上验证 1 个合成文件和 1 个获准公开样本（1080p / 37,973,645 bytes，临时媒体已删）；最终 DMG 另行复验全部可见主路径，未重复下载公开媒体。**未打 tag、未发布，本机 `/Applications` 未替换；候选未签名/未公证，真实帧时间、长时稳定性与 Windows/Linux GUI 未测。**
 
 > ⚠️ 仅用于合法、获授权的内容与技术研究。请遵守目标平台服务条款、robots 协议与著作权法律；**不绕过 DRM、付费墙、验证码、风控或访问控制**；不内置账号、Cookie 或任何密钥。自动化验证只使用本机回环合成媒体与 fixtures，不下载第三方媒体。
 
@@ -112,7 +112,7 @@ LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin
 
 - Tauri 2 壳 + Rust/WASM 页面，生产宿主仅暴露 7 个类型化命令：`core_health` / `resolve_link` / `submit_download` / `cancel_job` / `queue_page` / `pick_cookie_file` / `reveal_download`；不启用 shell / fs / http / opener 插件，严格 CSP，`LITCHI_REST_TOKEN` 只在宿主进程内使用。
 - 只调用固定回环核心（`LITCHI_DESKTOP_CORE_URL`，默认 `http://127.0.0.1:8765`，仅允许 `http://127.0.0.1:<端口>`）；人工启动核心时显式加 `--allow-network` 才可解析/下载 URL。
-- 已实现链接解析、显式 Cookie 来源选择（本机浏览器或原生文件选择器，默认匿名）、格式选择、解析/下载进行中状态、下载进度与队列取消、失败中文可操作说明、失败任务/解析一键重试、下载完成后「在访达中显示」保存位置、空态/错误态、宿主分页 + 虚拟列表；无头构建/测试与隐藏窗口原生 WKWebView 真实 IPC 验证通过（**不显示可见窗口**）。构建、隔离工具链、手动运行（会显示应用窗口）与未测项见 [`desktop/README.md`](desktop/README.md)。
+- 已实现链接解析、显式 Cookie 来源选择（本机浏览器或原生文件选择器，默认匿名）、格式选择、解析/下载进行中状态、下载进度与队列取消、失败中文可操作说明、失败任务/解析一键重试、下载完成后「在访达中显示」保存位置、空态/错误态、宿主分页 + 虚拟列表；无头构建/测试、隐藏原生 WKWebView，以及候选 DMG 的可见前台主路径验证通过。构建、隔离工具链、手动运行与未测项见 [`desktop/README.md`](desktop/README.md)。
 
 ## 已验证 / 未验证矩阵
 
@@ -121,7 +121,7 @@ LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin
 | Python 核心 + CLI | 102 个本机回环/防御性回归用例通过（skipped=8；含失败分类中文映射与任务错误记录回归）；含抖音公开分享页匿名 SSR 离线 fixture、水印显式标记/回退/脱敏/上限/取消清理回归；干净虚拟环境安装 `yt-dlp==2026.12.12` 后，本机合成媒体 resolve/download 产生含 SHA-256 的 manifest；仅业主提供的 1 条公开视频做匿名实测（1080p / 37,973,645 bytes，临时媒体已删，见 `docs/douyin-public-ssr-2026-12-28.md`） | 未运行任何第三方平台 extractor（抖音公开分享页除外）；抖音图文/图集/实况/直播/付费/私密等未支持；未批量/多作品验证；不承诺普适或永久可用；快手未支持 |
 | 适配器（MCP / REST / AIHOT） | MCP 11 工具与 REST 11 路由的回环测试、Bearer 鉴权、Host/Origin 校验、URL 网络默认禁用、MCP AIHOT 强制 dry-run、AIHOT 仅用 dry-run 与本机专用测试 HTTP 服务验证 | 公网/多客户端并发压测与官方 SDK 互操作未测；未向真实 AIHOT 发写请求；Windows/Linux 锁语义未测 |
 | Go 回环采集 | `gofmt`/`go vet`/`go test`/构建通过；本机回环自制媒体 + 会话令牌 + Host/Origin/限额/停止释放验证 | 仅本机回环明文 `http://`；HTTPS 上游、外部目标、CONNECT、第三方流量、Linux/Windows 运行未测；不装 CA、不做 TLS 拦截/解密 |
-| 桌面前端 | model/host 单测与真实 Python 核心回环集成、WASM 构建、生产壳与隐藏测试宿主编译检查、无头 Chrome（mock IPC）冒烟；隐藏窗口原生 WKWebView 真实 IPC：0.5.4 分支 3/3 轮（解析进行中状态/中文错误/解析重试入口/下载/在访达中显示/失败中文说明/失败后重试/取消/10k 队列，取消点击→DOM 115–253ms n=3）；0.5.3 历史 10/10 轮（解析/格式/下载/取消/错误/10k 队列）；本机未签名/未公证 macOS arm64 `.pkg` 候选（捆绑 CPython 3.12.16 + yt-dlp 2026.12.12，解包临时目录隐藏宿主验证首启/健康/解析/合成媒体下载/取消） | **可见前台窗口、真实 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU、WebKit XPC 内存、服务端完全停滞时的协作取消未测**；候选未签名/未公证、Gatekeeper 拒绝、未发布，未做真实双击安装/可见首次启动，未捆绑 ffmpeg，无 `.icns` 图标；Linux/Windows 桌面运行未验证 |
+| 桌面前端 | model 9 / host 2 / 回环集成 1 / shell 3 通过；隐藏窗口原生 WKWebView 0.5.4 历史 3/3（启动 p50 542.7ms、下载 217–376ms、取消 124–235ms），最终候选 DMG 11/11（隐藏启动 1073.28ms、下载 123ms、取消 233ms、失败重试、无残留核心）；最终 DMG 可见前台真实启动验证首启/异常输入/解析/下载/访达定位、批量队列、取消、断网恢复与重试、同 URL 两次下载独立保存、404 解析重试；`⌘Q` 后应用与捆绑核心均退出；同版功能候选的 QuickTime 实播 1 个合成文件和 1 个获准公开样本 | **真实 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU、WebKit XPC 内存、服务端完全停滞时的协作取消未测**；未签名/未公证、Gatekeeper 拒绝、未发布，未做真实双击安装；未捆绑 ffmpeg；Linux/Windows 桌面运行未验证 |
 | 平台登记（15 个） | 只读 yt-dlp `2026.12.12` 支持度登记 + 2026-12-27 合规探测快照（`metadata_found` 6、`metadata_missing` 4、`skipped_robots` 5） | **不等同平台可用或覆盖**；未运行 extractor、未读登录态/Cookie、未绕过任何风控/会员/地区限制；详见 [`docs/platform-coverage.md`](docs/platform-coverage.md) |
 | CI / Release | 候选分支 GitHub Actions CI（`test` + `desktop`）已通过：Go 格式/vet/test/build、ruff、JSON 契约、60 个 Python 用例、Rust 格式/model/host/loopback 集成/WASM/壳编译检查；PR #2 新增无凭据闸门/预览校验负向测试、unsigned pruned pkg 构建与隐藏 WebView 11/11 验收、干净 macOS 兼容/许可/哈希校验与工作流静态断言（最新分支 CI 结果见 PR #2 checks） | Release 工作流仅由 `v*` tag 触发且**尚未触发**；已改为 GitHub prerelease 流程：gate（版本/tag、tag 提交已合并 main、重复 Release 幂等跳过、遗留 draft 失败）→ CI → arm64 `build-macos`（无需 Secrets，`--unsigned-prerelease` 构建 + `verify-macos-prerelease.sh` + 隐藏 WKWebView 首启/解析/合成媒体/取消校验，上传 `.pkg`/`SHA256SUMS.txt`）→ `verify-macos-artifact`（独立复核哈希/unsigned 标签/bundle 兼容/许可）→ `release`（draft prerelease→下载校验附件→公开；失败删 draft；防止源码版抢发/重复）；明确标注 unsigned/unnotarized、macOS arm64、系统可能阻止，不提供 Gatekeeper 绕过指引；无 tag、无 Release、无已发布产物；未发布包未上传；macOS 构建/隐藏验收不在 PR CI 内；Windows 未覆盖 |
 

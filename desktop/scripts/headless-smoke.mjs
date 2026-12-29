@@ -594,6 +594,17 @@ async function main() {
     await evaluate(`window.__mock.updateJob("job-00001", { status: "running", progress: 0.42 }); true`);
     await waitFor(`document.querySelector(".badge").textContent === "下载中"`, "running badge");
     await waitFor(`document.querySelector(".row-percent").textContent === "42%"`, "progress 42%");
+    await evaluate(`window.__heldCancel = document.querySelector(".cancel-btn");
+      window.__heldCancel.dispatchEvent(new Event("pointerdown", { bubbles: true })); true`);
+    await evaluate(`window.__mock.updateJob("job-00001", { status: "running", progress: 0.5 }); true`);
+    await sleep(450);
+    assert(
+      (await evaluate(`document.querySelector(".cancel-btn") === window.__heldCancel`)) === true,
+      "pointerdown should pause queue DOM rebuild"
+    );
+    await evaluate(`window.dispatchEvent(new Event("pointerup")); true`);
+    await waitFor(`document.querySelector(".row-percent").textContent === "50%"`, "progress resumes after pointerup");
+    results.pointerHoldPreservedCancel = true;
     const cancelStart = Date.now();
     await evaluate(`document.querySelector(".cancel-btn").click(); true`);
     await waitFor(

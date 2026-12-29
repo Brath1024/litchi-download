@@ -57,6 +57,7 @@ struct State {
     queue_fetch_pending: bool,
     scroll_top: f64,
     canceling: BTreeSet<String>,
+    queue_pointer_down_at: f64,
 }
 
 struct Ui {
@@ -383,6 +384,7 @@ impl Ui {
                 queue_fetch_pending: false,
                 scroll_top: 0.0,
                 canceling: BTreeSet::new(),
+                queue_pointer_down_at: 0.0,
             }),
         })
     }
@@ -676,6 +678,14 @@ impl Ui {
     }
 
     fn render_queue(&self) {
+        {
+            let state = self.state.borrow();
+            if state.queue_pointer_down_at > 0.0
+                && js_sys::Date::now() - state.queue_pointer_down_at < 1000.0
+            {
+                return;
+            }
+        }
         let (total, total_height, rows, queue_error_present, retrying) = {
             let state = self.state.borrow();
             let total = state.queue.total();
@@ -1447,6 +1457,29 @@ impl Ui {
             .queue_scroll
             .add_event_listener_with_callback("scroll", scroll_handler.as_ref().unchecked_ref())?;
         scroll_handler.forget();
+
+        let down_ui = Rc::clone(self);
+        let down_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |_event: Event| {
+            down_ui.state.borrow_mut().queue_pointer_down_at = js_sys::Date::now();
+        }));
+        self.dom.queue_rows.add_event_listener_with_callback(
+            "pointerdown",
+            down_handler.as_ref().unchecked_ref(),
+        )?;
+        down_handler.forget();
+
+        let up_ui = Rc::clone(self);
+        let up_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |_event: Event| {
+            up_ui.state.borrow_mut().queue_pointer_down_at = 0.0;
+        }));
+        let window = web_sys::window().ok_or_else(|| JsValue::from_str("no window"))?;
+        window
+            .add_event_listener_with_callback("pointerup", up_handler.as_ref().unchecked_ref())?;
+        window.add_event_listener_with_callback(
+            "pointercancel",
+            up_handler.as_ref().unchecked_ref(),
+        )?;
+        up_handler.forget();
 
         let cancel_ui = Rc::clone(self);
         let cancel_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |event: Event| {
