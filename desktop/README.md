@@ -35,7 +35,7 @@ desktop/
   - `cancel_job(job_id) -> Task`（`POST /v1/jobs/{id}/cancel`）
   - `queue_page(offset, limit) -> JobPage`（宿主视图缓存分页，`1..=200`，100ms 轮询核心 `GET /v1/jobs/{id}` 合批）
   - `pick_cookie_file() -> Option<String>`（仅用户点击「选择 cookie 文件…」时调起 macOS 原生文件选择器，仅返回路径；取消返回 `null`）
-  - `reveal_download(job_id) -> ()`（仅接受已缓存的成功任务 ID；目标路径只取核心任务 manifest 文件（相对路径须无 `..` 且在输出目录内）或输出目录绝对路径；macOS 用 `/usr/bin/open -R <文件>` / `open <目录>`，不启用 shell/fs 插件、不接受任意 UI 路径；未就绪/不存在/非 macOS 返回中文错误）
+  - `reveal_download(job_id) -> ()`（仅接受已缓存的成功任务 ID；以 payload 输出目录为唯一可信根，manifest `outputDir` 必须一致，文件只接受目录内无 `..` 的相对普通文件，拒绝绝对路径/符号链接/目录外目标；目录目标禁止 `.app` 且统一用 `/usr/bin/open -R` 显示而不激活应用包；不启用 shell/fs 插件、不接受任意 UI 路径；未就绪/不存在/不可信/非 macOS 返回中文错误）
   - 仅测试宿主 `webview-headless.rs` 额外注册 `headless_seed_queue`（给 10k 队列性能测试写入合成任务），并用同名测试包装命令调用与生产完全相同的 `commands::cancel_job_impl`/`reveal_target_from_queue` 记录 IPC 时刻与目标路径（不真正打开访达）；生产 `litchi-desktop` 不注册 seed 命令且直接注册 `cancel_job` 与 `reveal_download`。
 - 核心 URL 网络入口默认禁用：桌面是受信本机合法流程，需由人工启动核心时显式加 `--allow-network`（见下方手动运行），否则 `resolve_link` / `submit_download` 会收到 `network_disabled`；采集与 AIHOT 边界不受影响。
 - 核心地址与令牌只来自宿主进程环境：`LITCHI_DESKTOP_CORE_URL`（默认 `http://127.0.0.1:8765`，仅允许 `http://127.0.0.1:<显式端口>`，拒绝路径/查询/凭据/非回环）与 `LITCHI_REST_TOKEN`（≥32 非空白字符）；令牌不进页面、不进日志、不进错误消息、不进队列，`Debug` 脱敏。

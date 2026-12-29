@@ -4,17 +4,18 @@
 
 ### 普通用户使用路径补齐
 
-- **保存位置与在访达中显示**：下载完成后队列行继续显示保存目录，并新增「在访达中显示」按钮 → 生产命令 `reveal_download(job_id)`（宿主命令 6 → 7）。目标路径只从核心任务缓存解析：成功任务 manifest 文件（相对路径拒绝 `..` 且必须位于输出目录内）优先，否则输出目录；macOS 用 `/usr/bin/open -R`/`open`，不启用 shell/fs/opener 插件、不接受任意 UI 路径；任务未完成/位置不存在/非 macOS 返回中文错误。隐藏测试宿主使用同名包装记录目标路径而不真正打开访达。
+- **保存位置与在访达中显示**：下载完成后队列行继续显示保存目录，并新增「在访达中显示」按钮 → 生产命令 `reveal_download(job_id)`（宿主命令 6 → 7）。目标路径只从核心任务缓存解析：以 payload `outputDir` 为唯一可信根，manifest `outputDir` 必须与之规范路径一致，文件只接受该目录内无 `..` 的相对普通文件（拒绝绝对路径、符号链接与目录外目标），缺失时只回退到非 `.app` 输出目录；macOS 统一用 `/usr/bin/open -R` 在访达中显示（绝不 `open` 目录激活应用包），不启用 shell/fs/opener 插件、不接受任意 UI 路径；任务未完成/位置不存在/路径不可信/非 macOS 返回中文错误与 `invalid_manifest`/`unsafe_target` 等错误码。隐藏测试宿主使用同名包装记录目标路径而不真正打开访达。
 - **可操作中文错误**：核心新增统一失败分类（`operations.classify_media_failure`），将 403/401（未选 Cookie → `cookies_required`，已选 → `access_denied`）、404/不可用 → `media_unavailable`、429 → `rate_limited`、5xx → `server_error`、超时/断网 → `network_timeout`/`network_error`、不支持链接 → `unsupported_url`、图文笔记 → `unsupported_content`、格式不可用 → `format_unavailable`、缺 ffmpeg → `ffmpeg_unavailable` 等映射为可操作中文说明；CLI/REST/MCP/桌面任务 `error` 统一记录 `<code>: <中文说明>`，不再把 `download_failed` 或英文 yt-dlp 原文作为唯一提示；已有 Cookie 错误码与中文文案保持不变。
 - **失败后重试**：失败下载行新增「重试下载」，沿用原 URL 与格式重新提交（使用当前显式 Cookie 来源，不自动读取浏览器、不重新粘贴链接）；解析失败错误框旁新增「重试解析」。取消任务仍保持取消状态，不自动重试。
 - **进行中状态**：解析时显示「正在解析链接，请稍候…」、解析按钮禁用并显示「解析中…」、空态占位隐藏；下载队列区分「等待开始…」与「正在下载…」，未知总大小时进度条显示循环不确定动画，百分比仍实时更新。
-- **发布脚本瞬时重试**：新增 `desktop/scripts/hdiutil-retry.sh`，仅对 `hdiutil create ... Resource busy` 最多重试 3 次（默认退避 2s，可配），其它错误立即失败、重试耗尽仍保持失败；`verify-macos-prerelease.sh` 校验不放宽。`test-macos-release-gates.sh` 增加 3 个 fake-hdiutil 用例（瞬时第 3 次成功 / 持续失败最多 3 次 / 非 Resource busy 不重试）。
+- **发布脚本瞬时重试**：新增 `desktop/scripts/hdiutil-retry.sh`，仅对 `hdiutil create ... Resource busy` 最多重试 3 次（默认退避 2s，可配），其它错误立即失败、重试耗尽仍保持原失败退出码（修复 macOS bash 3.2 下在 `if` 后取 `$?` 导致退出码被吞为 0 的问题，改为在 `else` 分支捕获失败码）；`verify-macos-prerelease.sh` 校验不放宽。`test-macos-release-gates.sh` 显式通过 `/bin/bash` 3.2 子进程运行 fake-hdiutil 用例并断言精确退出码：瞬时第 3 次成功（rc=0）/ 持续 Resource busy 最多 3 次并保持 rc=7 / fatal 不重试并保持 rc=42。
 
 ### 验证与边界
 
 - 版本 0.5.3 → 0.5.4（core/pyproject、`__version__`、OpenAPI、桌面 Cargo workspace/lock、Tauri 配置、相关测试与脚本默认版本）；**未构建 0.5.4 DMG、未打 tag、未发布 Release、未替换本机 `/Applications`**（仍为 0.5.3 本地候选）。
 - 离线回归：Python **102 tests OK（skipped=8）**（新增 `test_user_errors.py` 5 例：失败分类中文映射、Cookie 错误保留、图文笔记、任务错误记录），`ruff check`/`format --check` 通过；Rust `cargo test -p litchi-desktop-model -p litchi-desktop-host` 通过（新增 `reveal_target` 相对/越界/未完成/缺失回归）；隐藏原生 WKWebView `startup` 3 + `full` 3 全部 `ok:true`（新增解析进行中状态、中文错误、解析重试入口、在访达中显示目标校验、失败行「重试下载」并复用原 URL/格式成功）；无头 Chrome 冒烟通过（mock 新增 `reveal_download` 与重试断言）；`test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`。
 - 抖音真实短链匿名复测：仅使用业主提供的 `https://v.douyin.com/huYyB1zSRL8/`，匿名 resolve + 下载成功，1080p h264 / 37,973,645 bytes / SHA-256 `ccaf21dca0bc4db83230a83c62c60ecbcf76c64ad882b528092d0a6ea8d7dc36`（与 0.5.3 记录一致）；临时媒体已删除、未入库；未批量爬取、未读取 Cookie。
+- 独立复审 NO-GO 根因修复（2026-12-29）：① `hdiutil-retry.sh` 退出码在 bash 3.2 被吞为 0 → 改为 `else status=$?` 传回原码并由 `/bin/bash` 3.2 门禁断言 0/7/42；② `reveal_target` 只信任 payload `outputDir`、校验 manifest `outputDir` 一致、拒绝绝对路径/`..`/符号链接/目录外文件与 `.app` 目录，open 统一 `-R`；③ 新增 `queue_action_error` 与轮询 `queue_error` 分离，重试/访达/取消错误不被成功 poll 清掉，无头 Chrome 增加「等待多次 queue_page 后错误仍可见」负向回归；④ `SECURITY.md` 同步 7 个生产命令与 `reveal_download` 边界。
 - 未达正式产品缺口：无签名/公证、未捆绑 ffmpeg、未做可见前台窗口/真实帧时间/长时稳定性验收；重试会新建任务并保留失败行（队列未持久化，重启后丢失）；桌面端未提供历史下载列表/文件管理；平台可用性仍仅基于登记与单条公开样本，不承诺普适或永久无水印。
 
 ## [0.5.3] - 2026-12-28

@@ -51,6 +51,7 @@ struct State {
     cookie_file_picking: bool,
     resolve_error: Option<BridgeError>,
     queue_error: Option<BridgeError>,
+    queue_action_error: Option<BridgeError>,
     queue: QueueCache,
     queue_fetching: bool,
     queue_fetch_pending: bool,
@@ -206,6 +207,8 @@ fn error_label(code: &str) -> &'static str {
         "file_picker_unavailable" => "无法打开文件选择器",
         "task_not_ready" => "任务尚未完成",
         "output_missing" => "保存位置不存在",
+        "invalid_manifest" => "任务清单路径不可信",
+        "unsafe_target" => "保存位置不可打开",
         "reveal_failed" => "无法打开访达",
         "reveal_unavailable" => "当前平台不支持在访达中显示",
         "invalid_arguments" => "参数无效",
@@ -281,6 +284,8 @@ fn friendly_error(err: &BridgeError) -> String {
         }
         "task_not_ready" => "该任务尚未成功完成，无法在访达中显示保存位置。".to_string(),
         "output_missing" => "下载文件或保存位置已不存在，可能已被移动或删除。".to_string(),
+        "invalid_manifest" => "任务清单路径不可信，已拒绝在访达中显示。".to_string(),
+        "unsafe_target" => "保存位置指向不可打开的目标，已拒绝在访达中显示。".to_string(),
         "reveal_failed" => "无法在访达中显示保存位置，请手动打开下载目录。".to_string(),
         "reveal_unavailable" => "当前平台暂不支持在文件管理器中显示保存位置。".to_string(),
         _ => {
@@ -372,6 +377,7 @@ impl Ui {
                 cookie_file_picking: false,
                 resolve_error: None,
                 queue_error: None,
+                queue_action_error: None,
                 queue: QueueCache::new(QUEUE_PAGE_SIZE, 16),
                 queue_fetching: false,
                 queue_fetch_pending: false,
@@ -642,7 +648,13 @@ impl Ui {
     }
 
     fn render_queue_error(&self) {
-        let error = self.state.borrow().queue_error.clone();
+        let error = {
+            let state = self.state.borrow();
+            state
+                .queue_action_error
+                .clone()
+                .or_else(|| state.queue_error.clone())
+        };
         if let Some(error) = error {
             self.dom
                 .queue_error
@@ -691,7 +703,7 @@ impl Ui {
                 total,
                 window.total_height_px,
                 rows,
-                state.queue_error.is_some(),
+                state.queue_error.is_some() || state.queue_action_error.is_some(),
                 state.retrying,
             )
         };
@@ -1018,7 +1030,7 @@ impl Ui {
             {
                 let mut state = self.state.borrow_mut();
                 if retry {
-                    state.queue_error = Some(error);
+                    state.queue_action_error = Some(error);
                 } else {
                     state.resolve_error = Some(error);
                 }
@@ -1034,7 +1046,7 @@ impl Ui {
                 {
                     let mut state = self.state.borrow_mut();
                     if retry {
-                        state.queue_error = Some(error);
+                        state.queue_action_error = Some(error);
                     } else {
                         state.resolve_error = Some(error);
                     }
@@ -1049,7 +1061,7 @@ impl Ui {
             let mut state = self.state.borrow_mut();
             if retry {
                 state.retrying = true;
-                state.queue_error = None;
+                state.queue_action_error = None;
             } else {
                 state.submitting = true;
                 state.resolve_error = None;
@@ -1087,7 +1099,7 @@ impl Ui {
                         state.submitting = false;
                         state.retrying = false;
                         if retry {
-                            state.queue_error = None;
+                            state.queue_action_error = None;
                         } else {
                             state.resolve_error = None;
                         }
@@ -1112,7 +1124,7 @@ impl Ui {
                         state.submitting = false;
                         state.retrying = false;
                         if retry {
-                            state.queue_error = Some(error);
+                            state.queue_action_error = Some(error);
                         } else {
                             state.resolve_error = Some(error);
                         }
@@ -1130,7 +1142,7 @@ impl Ui {
         let job_id = match validate_job_id(&raw_job_id) {
             Ok(id) => id,
             Err(error) => {
-                self.state.borrow_mut().queue_error = Some(error);
+                self.state.borrow_mut().queue_action_error = Some(error);
                 self.render_queue_error();
                 return;
             }
@@ -1141,6 +1153,7 @@ impl Ui {
                 return;
             }
             state.revealing.insert(job_id.clone());
+            state.queue_action_error = None;
         }
         self.render_queue();
         let ui = Rc::clone(self);
@@ -1154,7 +1167,7 @@ impl Ui {
                     {
                         let mut state = ui.state.borrow_mut();
                         state.revealing.remove(&job_id);
-                        state.queue_error = None;
+                        state.queue_action_error = None;
                     }
                     ui.set_notice(Some("已在访达中显示保存位置。"));
                     ui.render_queue_error();
@@ -1164,7 +1177,7 @@ impl Ui {
                     {
                         let mut state = ui.state.borrow_mut();
                         state.revealing.remove(&job_id);
-                        state.queue_error = Some(error);
+                        state.queue_action_error = Some(error);
                     }
                     ui.render_queue_error();
                     ui.render_queue();
@@ -1177,7 +1190,7 @@ impl Ui {
         let job_id = match validate_job_id(&raw_job_id) {
             Ok(id) => id,
             Err(error) => {
-                self.state.borrow_mut().queue_error = Some(error);
+                self.state.borrow_mut().queue_action_error = Some(error);
                 self.render_queue_error();
                 return;
             }
@@ -1188,6 +1201,7 @@ impl Ui {
                 return;
             }
             state.canceling.insert(job_id.clone());
+            state.queue_action_error = None;
         }
         self.render_queue();
         let ui = Rc::clone(self);
@@ -1211,7 +1225,7 @@ impl Ui {
                     {
                         let mut state = ui.state.borrow_mut();
                         state.canceling.remove(&job_id);
-                        state.queue_error = Some(error);
+                        state.queue_action_error = Some(error);
                     }
                     ui.render_queue();
                     ui.render_queue_error();

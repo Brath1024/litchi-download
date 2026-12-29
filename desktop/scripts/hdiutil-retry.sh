@@ -31,8 +31,9 @@ hdiutil_create_with_retry() {
       -format UDZO \
       "$image_path" 2>&1)"; then
       return 0
+    else
+      status=$?
     fi
-    status=$?
     if [[ "$output" == *"Resource busy"* && "$attempt" -lt "$max_attempts" ]]; then
       echo "== hdiutil create transient Resource busy; retry ${attempt}/${max_attempts} after ${delay_seconds}s" >&2
       rm -f "$image_path"

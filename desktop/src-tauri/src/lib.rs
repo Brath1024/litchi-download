@@ -75,19 +75,27 @@ pub fn reveal_target_from_queue(queue: &QueueStore, job_id: &str) -> Result<Path
 }
 
 #[cfg(target_os = "macos")]
+fn reveal_open_args(target: &Path) -> Vec<std::ffi::OsString> {
+    use std::ffi::OsString;
+
+    // Always reveal in Finder (never plain `open`), so a directory target
+    // cannot be launched as an application bundle.
+    vec![OsString::from("-R"), target.as_os_str().to_os_string()]
+}
+
+#[cfg(target_os = "macos")]
 fn open_in_file_manager(target: &Path) -> Result<(), BridgeError> {
     use std::process::Command;
 
-    let mut command = Command::new("/usr/bin/open");
-    if target.is_file() {
-        command.arg("-R");
-    }
-    let output = command.arg(target).output().map_err(|_| {
-        BridgeError::new(
-            "reveal_failed",
-            "无法启动访达来显示保存位置，请手动打开下载目录。",
-        )
-    })?;
+    let output = Command::new("/usr/bin/open")
+        .args(reveal_open_args(target))
+        .output()
+        .map_err(|_| {
+            BridgeError::new(
+                "reveal_failed",
+                "无法启动访达来显示保存位置，请手动打开下载目录。",
+            )
+        })?;
     if !output.status.success() {
         return Err(BridgeError::new(
             "reveal_failed",
@@ -298,4 +306,20 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
         .run(context);
     supervisor.shutdown();
     result.expect("error while running litchi-download desktop");
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod tests {
+    use super::*;
+    use std::ffi::OsString;
+
+    #[test]
+    fn reveal_open_args_always_use_reveal_flag_for_files_and_directories() {
+        for target in ["/tmp/litchi/job/clip.mp4", "/tmp/litchi/job-dir"] {
+            assert_eq!(
+                reveal_open_args(Path::new(target)),
+                vec![OsString::from("-R"), OsString::from(target)]
+            );
+        }
+    }
 }

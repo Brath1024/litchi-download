@@ -897,7 +897,16 @@
 ### 3. 回归结果
 
 - Python：`PYTHONPATH=src .venv/bin/python -m unittest discover -s tests` → **102 tests OK（skipped=8）**；`ruff==0.17.8 check` / `format --check` 通过；真实短链匿名 download 复测成功（37,973,645 bytes，SHA-256 `ccaf21dca0bc4db83230a83c62c60ecbcf76c64ad882b528092d0a6ea8d7dc36`），媒体与临时状态已删除。
-- Rust：`cargo fmt --all -- --check` 通过；`cargo test -p litchi-desktop-model -p litchi-desktop-host` 通过（model 8，含 reveal_target 新回归；host/loopback 通过）。
+- Rust：`cargo fmt --all -- --check` 通过；`cargo test -p litchi-desktop-model -p litchi-desktop-host` 通过（model 9，含 reveal_target 边界负向回归；host/loopback 通过）；`cargo test -p litchi-desktop-shell --lib` 通过（含 `reveal_open_args` 始终 `-R` 回归）。
 - 隐藏原生 WKWebView：`LITCHI_WEBVIEW_FULL_RUNS=3 node scripts/webview-headless-verify.mjs` → `ok:true` 3/3；覆盖解析中状态、中文错误/重试入口、下载、在访达中显示（目标为实际 `clip [clip].mp4` 文件路径）、flaky 404 失败中文提示、重试下载复用原 URL/格式成功、取消（点击→DOM 115–253ms n=3）、10k 队列。
 - 无头 Chrome 冒烟：`node scripts/headless-smoke.mjs` 通过（mock 新增 `reveal_download`、失败中文错误、重试按钮、在访达中显示通知）；`test-macos-release-gates.sh` 通过（含 3 个 hdiutil 重试用例）→ `ALL_RELEASE_GATE_TESTS_OK`。
 - 文档与版本：CHANGELOG 0.5.4、README/README.en、SECURITY、desktop/README、docs/agent-integration 同步；版本号 0.5.4 仅在分支准备，未打 tag、未发布、未构建/替换 DMG。
+
+
+### 4. 独立复审 NO-GO 修复（2026-12-29 追加，同一分支/PR #8）
+
+- **hdiutil 退出码**：`desktop/scripts/hdiutil-retry.sh` 在 bash 3.2 中 `if ...; then return 0; fi; status=$?` 使 `$?` 恒为 0，持续 busy/fatal 也被当作成功；现改为 `else status=$?; fi` 并 `return "$status"`。`test-macos-release-gates.sh` 用 `/bin/bash`（断言 3.2.57）子进程跑三组 fake-hdiutil 用例并断言精确退出码：flaky rc=0/尝试 3 次、持续 busy rc=7/尝试 3 次且保留输出、fatal rc=42/尝试 1 次不重试；并静态断言构建脚本不直接调用 `hdiutil create`。
+- **reveal_target 信任边界**：payload `output_dir` 为唯一可信根（必须绝对、规范化为目录、非 `.app`）；manifest `output_dir` 必须绝对且规范路径等于 payload 目录；manifest 文件只接受纯 Normal 相对路径，拒绝绝对路径、`..`、符号链接、规范路径逃出目录；缺失有效文件时只回退到 payload 目录。macOS `open` 统一 `open -R <target>`（文件/目录均只在访达中显示，永不 `open` 目录激活 `.app`），shell 单测断言参数始终 `-R`。
+- **UI 错误保留**：新增 `queue_action_error` 与轮询 `queue_error` 分离；重试/访达/取消等用户动作错误写入 `queue_action_error`，成功 `queue_page` 只清 `queue_error`，`render_queue_error` 优先显示动作错误。无头 Chrome 冒烟新增负向断言：reveal 失败后等待至少 2 次成功 `queue_page` 错误仍可见，随后清除故障可恢复；重试提交失败后同样等待 2 次成功 `queue_page` 错误仍可见且按钮恢复「重试下载」，随后重试成功；两项均通过。
+- **文档同步**：`SECURITY.md` 中英文桌面桥接命令 6 → 7 并列出 `reveal_download`、`docs/ARCHITECTURE.md`/`desktop/README.md`/`docs/agent-integration.md` 同步；边界描述更新为 payload outputDir 单一信任根、拒绝目录外/符号链接/绝对路径、目录禁 `.app`、统一 `open -R`。
+- **受影响测试复跑**：`bash desktop/scripts/test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`；`cargo fmt --all -- --check`；`cargo test -p litchi-desktop-model -p litchi-desktop-host`（model 9 + host/loopback）；`cargo test -p litchi-desktop-shell --lib`（3 passed）；`cargo check -p litchi-desktop-shell --all-targets`；`node scripts/headless-smoke.mjs`（ok:true，含新负向断言）；隐藏原生 WKWebView `LITCHI_WEBVIEW_FULL_RUNS=3 node scripts/webview-headless-verify.mjs` → `ok:true` 3/3（在访达目标 `clip [clip].mp4`；失败后重试成功 3/3；取消 107–249ms n=3）；Python 102 tests OK（skipped=8）+ ruff 通过（未改核心逻辑，仅复跑确认）；未构建 DMG、未打 tag、未发布、未替换 `/Applications`。

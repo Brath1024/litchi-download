@@ -135,6 +135,19 @@ if [[ -f "$workflow" ]]; then
   fi
 fi
 # Bounded hdiutil create retry: only transient "Resource busy" is retried.
+# Run the function through macOS /bin/bash (3.2) so exit-code propagation is
+# verified under the shell used by CI runners, not just the caller's shell.
+HDIUTIL_RETRY_SHELL="/bin/bash"
+retry_bash_version="$("$HDIUTIL_RETRY_SHELL" -c 'printf %s "$BASH_VERSION"')"
+case "$retry_bash_version" in
+  3.2.*) ;;
+  *)
+    echo "expected macOS bash 3.2 at $HDIUTIL_RETRY_SHELL, got $retry_bash_version" >&2
+    exit 1
+    ;;
+esac
+echo "ok: hdiutil retry cases run under /bin/bash $retry_bash_version"
+
 HDIUTIL_TEST_DIR="$TMP_DIR/hdiutil-retry"
 mkdir -p "$HDIUTIL_TEST_DIR"
 cat >"$HDIUTIL_TEST_DIR/fake-hdiutil" <<'FAKE'
@@ -146,22 +159,26 @@ if [[ -f "$FAKE_HDIUTIL_COUNTER" ]]; then
 fi
 count=$((count + 1))
 printf '%s' "$count" >"$FAKE_HDIUTIL_COUNTER"
+last=""
+for arg in "$@"; do
+  last="$arg"
+done
 case "$FAKE_HDIUTIL_MODE" in
   flaky)
     if [[ "$count" -lt 3 ]]; then
       echo "hdiutil: create failed - Resource busy" >&2
-      exit 1
+      exit 7
     fi
-    touch "${@: -1}"
+    touch "$last"
     exit 0
     ;;
   busy)
     echo "hdiutil: create failed - Resource busy" >&2
-    exit 1
+    exit 7
     ;;
   fatal)
     echo "hdiutil: create failed - No space left on device" >&2
-    exit 1
+    exit 42
     ;;
   *)
     echo "unexpected mode" >&2
@@ -170,33 +187,55 @@ case "$FAKE_HDIUTIL_MODE" in
 esac
 FAKE
 chmod +x "$HDIUTIL_TEST_DIR/fake-hdiutil"
-# shellcheck source=desktop/scripts/hdiutil-retry.sh
-source "$DESKTOP_DIR/scripts/hdiutil-retry.sh"
+cat >"$HDIUTIL_TEST_DIR/run-retry.sh" <<'RUN'
+#!/bin/bash
+set -u
+source "$1"
+hdiutil_create_with_retry "$2" "test" "$3"
+RUN
+chmod +x "$HDIUTIL_TEST_DIR/run-retry.sh"
 export LITCHI_HDIUTIL_BIN="$HDIUTIL_TEST_DIR/fake-hdiutil"
 export LITCHI_HDIUTIL_CREATE_ATTEMPTS=3
 export LITCHI_HDIUTIL_RETRY_DELAY_SECONDS=0
+RETRY_HELPER="$DESKTOP_DIR/scripts/hdiutil-retry.sh"
 
 export FAKE_HDIUTIL_MODE=flaky
 export FAKE_HDIUTIL_COUNTER="$HDIUTIL_TEST_DIR/count-flaky"
-hdiutil_create_with_retry "$HDIUTIL_TEST_DIR/flaky.dmg" "test" "$HDIUTIL_TEST_DIR"
+rc=0
+"$HDIUTIL_RETRY_SHELL" "$HDIUTIL_TEST_DIR/run-retry.sh" \
+  "$RETRY_HELPER" "$HDIUTIL_TEST_DIR/flaky.dmg" "$HDIUTIL_TEST_DIR" \
+  >"$HDIUTIL_TEST_DIR/flaky.out" 2>&1 || rc=$?
+[[ "$rc" -eq 0 ]]
 [[ "$(cat "$FAKE_HDIUTIL_COUNTER")" -eq 3 && -f "$HDIUTIL_TEST_DIR/flaky.dmg" ]]
-echo "ok: hdiutil create retries transient Resource busy and succeeds on attempt 3"
+echo "ok: hdiutil create retries transient Resource busy and succeeds on attempt 3 (rc=0)"
 
 export FAKE_HDIUTIL_MODE=busy
 export FAKE_HDIUTIL_COUNTER="$HDIUTIL_TEST_DIR/count-busy"
 rc=0
-hdiutil_create_with_retry "$HDIUTIL_TEST_DIR/busy.dmg" "test" "$HDIUTIL_TEST_DIR" >"$HDIUTIL_TEST_DIR/busy.out" 2>&1 || rc=$?
-[[ "$rc" -ne 0 && "$(cat "$FAKE_HDIUTIL_COUNTER")" -eq 3 ]]
+"$HDIUTIL_RETRY_SHELL" "$HDIUTIL_TEST_DIR/run-retry.sh" \
+  "$RETRY_HELPER" "$HDIUTIL_TEST_DIR/busy.dmg" "$HDIUTIL_TEST_DIR" \
+  >"$HDIUTIL_TEST_DIR/busy.out" 2>&1 || rc=$?
+[[ "$rc" -eq 7 ]]
+[[ "$(cat "$FAKE_HDIUTIL_COUNTER")" -eq 3 ]]
 grep -q "Resource busy" "$HDIUTIL_TEST_DIR/busy.out"
-echo "ok: hdiutil create keeps failing after bounded 3 attempts"
+echo "ok: hdiutil create keeps failing with original exit 7 after bounded 3 attempts"
 
 export FAKE_HDIUTIL_MODE=fatal
 export FAKE_HDIUTIL_COUNTER="$HDIUTIL_TEST_DIR/count-fatal"
 rc=0
-hdiutil_create_with_retry "$HDIUTIL_TEST_DIR/fatal.dmg" "test" "$HDIUTIL_TEST_DIR" >"$HDIUTIL_TEST_DIR/fatal.out" 2>&1 || rc=$?
-[[ "$rc" -ne 0 && "$(cat "$FAKE_HDIUTIL_COUNTER")" -eq 1 ]]
+"$HDIUTIL_RETRY_SHELL" "$HDIUTIL_TEST_DIR/run-retry.sh" \
+  "$RETRY_HELPER" "$HDIUTIL_TEST_DIR/fatal.dmg" "$HDIUTIL_TEST_DIR" \
+  >"$HDIUTIL_TEST_DIR/fatal.out" 2>&1 || rc=$?
+[[ "$rc" -eq 42 ]]
+[[ "$(cat "$FAKE_HDIUTIL_COUNTER")" -eq 1 ]]
 grep -q "No space left on device" "$HDIUTIL_TEST_DIR/fatal.out"
-echo "ok: hdiutil create does not retry non-Resource-busy failures"
+echo "ok: hdiutil create does not retry fatal failure and propagates exit 42"
+
+grep -q 'hdiutil_create_with_retry' "$BUILD_SCRIPT"
+if grep -Eq '^[[:space:]]*hdiutil create' "$BUILD_SCRIPT"; then
+  echo "build script must call the bounded retry helper, not hdiutil create directly" >&2
+  exit 1
+fi
 
 echo "ok: static shell syntax and release workflow dependency checks"
 echo "ALL_RELEASE_GATE_TESTS_OK"

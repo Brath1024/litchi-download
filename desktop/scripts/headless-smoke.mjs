@@ -87,6 +87,8 @@ const MOCK_BRIDGE = String.raw`
     revision: 0,
     failQueue: false,
     failResolve: false,
+    failSubmit: false,
+    revealError: null,
     resolveError: null,
     pickCookieFile: "/tmp/cookies.txt",
     nextId: 1,
@@ -203,6 +205,7 @@ const MOCK_BRIDGE = String.raw`
           return state.pickCookieFile;
         }
         if (cmd === "submit_download") {
+          if (state.failSubmit) throw { code: "network_error", message: "fixture submit failure" };
           const job = makeTask(state.nextId, "queued", 0, {
             url: args.url,
             formatSelector: args.format || "bestvideo*+bestaudio/best",
@@ -217,6 +220,7 @@ const MOCK_BRIDGE = String.raw`
           return clone(job);
         }
         if (cmd === "reveal_download") {
+          if (state.revealError) throw state.revealError;
           const job = state.jobs.find((item) => item.id === args.jobId);
           if (!job) throw { code: "not_found", message: "未找到该下载任务，请刷新下载队列后重试。" };
           return null;
@@ -659,6 +663,65 @@ async function main() {
     await waitFor(
       `document.getElementById("download-status").textContent.includes("已重新加入下载队列")`,
       "retry notice"
+    );
+
+    // Negative: reveal error must survive successful queue polls.
+    await evaluate(`window.__mock.state.revealError = { code: "output_missing", message: "下载文件或保存位置已不存在，可能已被移动或删除。" }; true`);
+    const revealPollBefore = await evaluate(`window.__mock.state.calls.filter(c => c.cmd === "queue_page").length`);
+    await evaluate(`Array.from(document.querySelectorAll("#queue-rows .queue-row")).find(r => r.querySelector(".badge")?.textContent === "已完成").querySelector(".reveal-btn").click(); true`);
+    await waitFor(
+      `!document.getElementById("queue-error").hidden && document.getElementById("queue-error").textContent.includes("保存位置已不存在")`,
+      "reveal action error"
+    );
+    await waitFor(
+      `window.__mock.state.calls.filter(c => c.cmd === "queue_page").length >= ${revealPollBefore + 2}`,
+      "queue poll after reveal error",
+      3000
+    );
+    results.revealErrorPersisted = await evaluate(`({
+      hidden: document.getElementById("queue-error").hidden,
+      text: document.getElementById("queue-error").textContent
+    })`);
+    assert(
+      !results.revealErrorPersisted.hidden && results.revealErrorPersisted.text.includes("保存位置已不存在"),
+      "reveal error was cleared by queue polling"
+    );
+    await evaluate(`window.__mock.state.revealError = null; true`);
+    await evaluate(`Array.from(document.querySelectorAll("#queue-rows .queue-row")).find(r => r.querySelector(".badge")?.textContent === "已完成").querySelector(".reveal-btn").click(); true`);
+    await waitFor(
+      `document.getElementById("download-status").textContent.includes("已在访达中显示保存位置") && document.getElementById("queue-error").hidden`,
+      "reveal recovery"
+    );
+
+    // Negative: retry submit error must survive successful queue polls.
+    await evaluate(`window.__mock.state.failSubmit = true; true`);
+    const retryPollBefore = await evaluate(`window.__mock.state.calls.filter(c => c.cmd === "queue_page").length`);
+    await evaluate(`Array.from(document.querySelectorAll("#queue-rows .queue-row")).find(r => r.querySelector(".badge")?.textContent === "失败").querySelector(".retry-btn").click(); true`);
+    await waitFor(
+      `!document.getElementById("queue-error").hidden && document.getElementById("queue-error").textContent.includes("网络连接失败")`,
+      "retry action error"
+    );
+    await waitFor(
+      `window.__mock.state.calls.filter(c => c.cmd === "queue_page").length >= ${retryPollBefore + 2}`,
+      "queue poll after retry error",
+      3000
+    );
+    results.retryErrorPersisted = await evaluate(`({
+      hidden: document.getElementById("queue-error").hidden,
+      text: document.getElementById("queue-error").textContent,
+      retryText: Array.from(document.querySelectorAll("#queue-rows .queue-row")).find(r => r.querySelector(".badge")?.textContent === "失败")?.querySelector(".retry-btn")?.textContent || null
+    })`);
+    assert(
+      !results.retryErrorPersisted.hidden &&
+        results.retryErrorPersisted.text.includes("网络连接失败") &&
+        results.retryErrorPersisted.retryText === "重试下载",
+      "retry error was cleared by queue polling"
+    );
+    await evaluate(`window.__mock.state.failSubmit = false; true`);
+    await evaluate(`Array.from(document.querySelectorAll("#queue-rows .queue-row")).find(r => r.querySelector(".badge")?.textContent === "失败").querySelector(".retry-btn").click(); true`);
+    await waitFor(
+      `document.getElementById("queue-count").textContent === "5" && document.getElementById("queue-error").hidden && document.getElementById("download-status").textContent.includes("已重新加入下载队列")`,
+      "retry recovery"
     );
 
     // Queue fetch error state and recovery.

@@ -216,7 +216,7 @@ desktop/                           Rust UI（Tauri 2 壳 + Rust/WASM 页面；�
   crates/model/                    共享 DTO、校验、VirtualWindow、QueueCache、分页模型
   crates/host/                     受限回环核心客户端、QueueStore、轮询合批、端到端测试
   ui/                              Rust/WASM 页面 + 静态 HTML/CSS/boot.js
-  src-tauri/                       Tauri 2 壳、5 个类型化命令、capability、CSP、图标
+  src-tauri/                       Tauri 2 壳、7 个类型化命令、capability、CSP、图标
   scripts/                         rust-env.sh、build-ui.sh、headless-smoke.mjs
   .toolchain/                      项目隔离 Rust/wasm-bindgen 工具链（gitignored）
 contracts/
