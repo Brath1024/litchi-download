@@ -1444,13 +1444,11 @@ h2:hover .heading-anchor, h3:hover .heading-anchor, .heading-anchor:focus-visibl
 .product-shot {
   width: 100%;
   margin: 0;
-  padding: var(--hero-related);
-  border: var(--hero-rule);
   border-radius: var(--hero-radius);
-  background: var(--hero-frame);
-  box-shadow: var(--hero-shadow);
 }
 .product-shot img {
+  display: block;
+  box-shadow: var(--hero-shadow);
   width: 100%;
   height: auto;
   object-fit: contain;
