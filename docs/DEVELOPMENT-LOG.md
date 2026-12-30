@@ -941,3 +941,14 @@
 - 官网 HTTP 实测：根入口跳转 `/zh/`；`/zh/` 展示 v0.5.0/v0.5.1，Release 链接指向 v0.5.0。官网当前版本落后，未把 PR #9 或 v0.5.4 描述为已部署。
 - 待发布负责人补验：v0.5.4 公开 Release URL、tag/提交、公开 DMG bytes/SHA-256 与同版清单比对、实际包验收、成功 Actions、官网版本及下载链接。总结先保留准确的 v0.5.3 入口；历史文档中的“未打 tag/未合并”按当时日期理解。
 - 文档检查：中英文 README 与总结共 61 个本地 Markdown 文件链接存在；总结 8 个外部入口 HTTP 200；新总结无私人绝对路径或凭据占位；相关 shell 入口 `bash -n` 与 `git diff --check` 通过。
+
+
+## 2026-12-30 · v0.5.4 公开发行证据补齐
+
+- 接续 PR #10，仍仅更新中英文 README、项目总结与本日志；前节排队/官网状态为前轮快照，本节取代“公开发行验收待补”的当前状态，不改写历史候选数据。
+- GitHub Release 核对：v0.5.4 于 2026-12-30T02:44:48Z 公开为 prerelease，tag 对应 bbb798548ee83f3eefab9e26003cc58bf20988dc；DMG 38,854,030 bytes、SHA-256 c65be26956dd402848eea5a26bb12a9863753e029cff319cbcddfe885bf2bbcd，与同版 SHA256SUMS 和 GitHub digest 一致。准确下载链接见项目总结页首。
+- 发布者报告核对：干净标签检出在本机重新构建，不使用旧候选或 Actions 包；匿名公开下载与本地包逐字节一致。公开包镜像、版本、arm64、macOS 11.0 最低版本和许可检查通过；隐藏原生 WKWebView 11/11，真实合成回环下载/hash、失败重试、取消、退出及核心清理通过，无残留核心。此为发布者实测，本轮文档工作不冒称重新执行该 GUI 包门禁。
+- 托管 Release run 52551939373：gate、ci/test、ci/desktop、build-macos success；容量不足时 verify-macos-artifact cancelled、release skipped。公开发行由本机构建和公开包复验完成，不称托管工作流成功。
+- 边界：未获 Developer ID 签名、未公证、Gatekeeper 拒绝（exit 1）、未捆绑 ffmpeg；最终公开包未复测可见窗口、真实双击安装或第三方媒体。原候选可见路径、单条抖音样本不可外推为本公开包实测。
+- 官网 PR #9 并行更新，本轮不轮询官网、不宣称已上线；待生产回验后补实际版本及下载/清单链接证据。当前下载仅以 GitHub v0.5.4 发行页为据，不增加后续功能或签名计划。
+- 本轮文档独立复核：匿名 curl 下载公开 v0.5.4 DMG 与清单，38,854,030 bytes，`shasum -a 256 -c SHA256SUMS.txt` → `OK`、`hdiutil verify` → `VALID`；61 个本地链接有效，7 个 GitHub 外部目标通过 HTTP 或实际下载复核（短暂 TLS/HTTP 000 后复核成功），未访问官网；`git diff --check` 通过。

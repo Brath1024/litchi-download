@@ -4,30 +4,30 @@
 
 ## 先下载、再使用
 
-当前已核实可下载版本是 **[v0.5.3 GitHub prerelease](https://github.com/Brath1024/litchi-download/releases/tag/v0.5.3)**，属于技术预览，非稳定版。
+当前已核实可下载版本是 **[v0.5.4 GitHub prerelease](https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4)**，属于技术预览，非稳定版。
 
-- [下载 DMG](https://github.com/Brath1024/litchi-download/releases/download/v0.5.3/litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg)：`litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg`，**30,122,473 bytes**（GitHub Release API 与本轮公开下载实测一致）。
-- [下载 SHA256SUMS.txt](https://github.com/Brath1024/litchi-download/releases/download/v0.5.3/SHA256SUMS.txt)：必须与同一 tag 的 DMG 配对，不能使用开发日志中本地候选的哈希。
-- [官网](https://litchi-download.litchiuniverse.com/)是产品入口；**本次 HTTP 实测 `/zh/` 仍展示 v0.5.0/v0.5.1，并链接 v0.5.0，版本与当前公开包不一致**，当前下载以以上固定 tag 为准。不要使用可能跳过 prerelease 的 `releases/latest`。
+- [下载 DMG](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg)：`litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg`，**38,854,030 bytes**（发布者公开下载与 GitHub digest 核对一致）。
+- [下载 SHA256SUMS.txt](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/SHA256SUMS.txt)：必须与同一 tag 的 DMG 配对，不能使用开发日志中本地候选的哈希。
+- [官网](https://litchi-download.litchiuniverse.com/)改版在 PR #9 并行更新；生产回验尚未完成，当前下载仅以上述 GitHub 发行页为依据。前轮 `/zh/` HTTP 快照曾展示 v0.5.0/v0.5.1 并链接 v0.5.0，不代表更新后的线上状态；本轮不轮询官网。不要使用可能跳过 prerelease 的 `releases/latest`。
 - 系统要求：**macOS 11.0+、Apple Silicon arm64**。没有 Intel / universal、Windows 或 Linux 发行安装包。捆绑 CPython 3.12.16 与 yt-dlp 2026.12.12，**不捆绑 ffmpeg/ffprobe**。
-- **未签名、未公证**：没有 Developer ID 签名或公证票券；链接器 ad-hoc 签名不等于可信发行签名。Gatekeeper 可能阻止启动。校验通过只证明文件一致，不证明系统会放行；项目不提供关闭 Gatekeeper 或移除 quarantine 的步骤。
+- **未签名、未公证**：没有 Developer ID 签名或公证票券；链接器 ad-hoc 签名不等于可信发行签名。本次 Gatekeeper 评估拒绝该应用（exit 1），系统可能阻止启动。校验通过只证明文件一致，不证明系统会放行；项目不提供关闭 Gatekeeper 或移除 quarantine 的步骤。
 
 在存放这两个下载文件的目录中执行（macOS 自带工具）：
 
 ```bash
 shasum -a 256 -c SHA256SUMS.txt
-hdiutil verify litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg
+hdiutil verify litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg
 ```
 
 第一条应显示 DMG `OK`，第二条应成功退出；不一致时停止安装，重新从同一 Release 下载。不要将来源不明文件的校验值自行写入校验清单。
 
 安装使用路径：校验 → 打开 DMG → 将应用复制到“应用程序”（已有同名应用时先自行备份）→ 启动 → 粘贴自己拥有或获授权的 HTTP(S) 内容链接 → 解析 → 选择格式 → 下载 → 查看队列与保存位置。以上是操作说明，**真实双击安装与 Gatekeeper 放行未验证**。如系统阻止，等待签名版本，或按[开发说明](../desktop/README.md)从源码构建；不承诺源码构建解决系统信任问题。
 
-默认匿名；确有合法访问权限且需要登录态时，用户可显式选择本机浏览器或自己的 cookie 文件。无需向维护者提供 Cookie。v0.5.3 已有 Cookie 选择和匿名公开分享页候选；下节的访达入口、便捷重试等属于 v0.5.4，不应期待公开 v0.5.3 已具备。
+默认匿名；确有合法访问权限且需要登录态时，用户可显式选择本机浏览器或自己的 cookie 文件。无需向维护者提供 Cookie。v0.5.4 保留 v0.5.3 的 Cookie 选择和匿名公开分享页候选，并包含下节的访达入口、便捷重试等改进。
 
 ## v0.5.4 相对 v0.5.3 的变化
 
-[PR #8](https://github.com/Brath1024/litchi-download/pull/8)已合并；详细变更见[变更日志](../CHANGELOG.md)。当前是**源码和本地候选已验收、公开发行待验收**的状态。
+[PR #8](https://github.com/Brath1024/litchi-download/pull/8)已合并；详细变更见[变更日志](../CHANGELOG.md)。v0.5.4 已公开为本机构建技术预览；公开包验证范围见下文，不能与历史候选混用。
 
 | 改进 | 用户可见结果或维护影响 |
 |---|---|
@@ -100,7 +100,7 @@ cd desktop
 LITCHI_REST_TOKEN='<同一个本机随机令牌>' ./target/release/litchi-desktop
 ```
 
-仅在 macOS arm64、满足 desktop README 的捆绑运行时与构建依赖后，运行 `bash desktop/scripts/build-macos-installer.sh --unsigned-prerelease` 生成本地未签名候选。默认不带该参数的签名构建需要 Developer ID 和公证配置，缺失时应失败，**实际签名路径未验证**。本次文档整理未重建安装包；核心安装、version/health/platforms 与公开包校验命令已在本轮实跑；其余入口按源码/CI 核对，完整构建结果见历史证据。
+仅在 macOS arm64、满足 desktop README 的捆绑运行时与构建依赖后，运行 `bash desktop/scripts/build-macos-installer.sh --unsigned-prerelease` 生成本地未签名候选。默认不带该参数的签名构建需要 Developer ID 和公证配置，缺失时应失败，**实际签名路径未验证**。本次文档整理未重建安装包；核心安装、version/health/platforms 与旧公开 v0.5.3 校验命令已在前轮实跑；其余入口按源码/CI 核对，完整构建结果见历史证据。
 
 ## 授权、隐私与许可
 
@@ -115,9 +115,9 @@ LITCHI_REST_TOKEN='<同一个本机随机令牌>' ./target/release/litchi-deskto
 
 | 运行面 | 已有证据与限制 |
 |---|---|
-| 公开 v0.5.3 发行包 | 本轮公开下载实测：30,122,473 bytes，`shasum -a 256 -c SHA256SUMS.txt` → `OK`，`hdiutil verify` → `VALID`；Release API 确认 prerelease。发行说明记录 CI、挂载/哈希/许可/兼容性和隐藏 WKWebView 回环验收。本轮未重做公开包 GUI 安装或媒体下载 |
+| 公开 v0.5.4 发行包 | 发布者从干净标签提交全新构建，匿名下载与本地包逐字节一致；38,854,030 bytes，SHA-256 与同版清单及 GitHub digest 一致。公开包只读挂载、版本/arm64/minos/许可检查通过；隐藏原生 WKWebView 11/11：真实合成回环下载与 manifest 哈希、重试、取消、退出及核心清理通过，隐藏启动 1787.8ms、下载 146ms、取消 149ms，无残留核心。最终公开包未复测可见窗口、真实双击安装或第三方媒体 |
 | 本地 v0.5.4 最终候选 | [候选报告与截图](evidence/v0.5.4-candidate/REPORT.md)：隐藏包验收 11/11、原生 WKWebView 3/3；可见首启、404 重试、解析/下载、访达、批量、取消、断网恢复/重试、重复文件、`⌘Q` 清理通过。候选哈希只用于识别该本地包 |
-| 同版功能候选实网单样本 | 仅 1 条业主获准抖音公开视频，匿名下载 37,973,645 bytes、1080p H.264 + AAC，QuickTime 播至 181s，音频分析非静音；临时媒体已删。最终 DMG 未重复该公开媒体下载，不代表公开发行包或平台普适覆盖 |
+| 同版功能候选实网单样本 | 仅 1 条业主获准抖音公开视频，匿名下载 37,973,645 bytes、1080p H.264 + AAC，QuickTime 播至 181s，音频分析非静音；临时媒体已删。历史最终候选 DMG 未重复该公开媒体下载；新公开包仅验证合成回环媒体，该单样本不能证明新公开包的实网表现或平台普适覆盖 |
 | 自动化回归 | PR #8 记录 Python 102 tests（skipped=8）、Rust model 9 / host 2 / loopback 1 / shell 3、无头 Chrome 点击保持回归及发布门禁通过；main [CI 52550496684](https://github.com/Brath1024/litchi-download/actions/runs/52550496684) success。Linux CI 是编译与回环验证，不是 GUI 实测 |
 
 平台核对沿用[平台覆盖报告](platform-coverage.md)与[匿名公开分享页记录](douyin-public-ssr-2026-12-28.md)：
@@ -132,9 +132,11 @@ LITCHI_REST_TOKEN='<同一个本机随机令牌>' ./target/release/litchi-deskto
 
 已知限制与未验项：未签名未公证、真实双击安装和 Gatekeeper 放行；ffmpeg 未捆绑；真实前台 rAF 帧时间、输入法/无障碍/Dock/菜单、4 小时/50,000 事件、空闲 CPU/内存和 WebKit XPC 总内存未测；服务端完全停滞无数据时的取消仍依赖下一次读取或 15s socket timeout，未实测该边界。短程隐藏视图时延不能外推前台帧率或长时稳定性。
 
-## 发布收尾与待补数据
+## 公开发行与交接状态
 
-- [PR #8](https://github.com/Brath1024/litchi-download/pull/8) 已合并到 main；[PR #9 官网改版](https://github.com/Brath1024/litchi-download/pull/9)核对时仍 OPEN，不能宣称官网已部署该版。
-- v0.5.4 tag 已触发 [Release run 52551939373](https://github.com/Brath1024/litchi-download/actions/runs/52551939373)，原流水线重试中；核对时 queued，尚未核实公开 v0.5.4 附件。**项目功能总结可交接，公开发行和官网验收尚未结项。**
-- 发布负责人回报后须补：准确 tag/提交、公开 Release URL、DMG 文件名/字节数、从公开附件下载得到的 SHA-256 与同版 SHA256SUMS 比对、挂载/包验证及实际运行结果、Actions 成功链接、官网实际版本与下载链接检查。未拿到这些数据前保留 v0.5.3 下载入口，不填本地候选哈希，不把工作流成功等同用户下载完成。
-- 历史过程与命令输出见[开发日志](DEVELOPMENT-LOG.md)；发布、官网、客户端分别验收，本页不授权合并、打标或部署。
+- v0.5.4 于 **2026-12-30T02:44:48Z** 公开为 prerelease，标签解引用提交 **`bbb798548ee83f3eefab9e26003cc58bf20988dc`**。本机构建使用干净检出、仓库打包脚本及锁定依赖，未复用旧候选或 Actions 安装包；构建时拦截属性清理操作，未清除隔离属性、未关闭系统安全机制。
+- 公开 DMG SHA-256：`c65be26956dd402848eea5a26bb12a9863753e029cff319cbcddfe885bf2bbcd`。发布者匿名下载附件，与本机构建逐字节比对；同版 SHA256SUMS、GitHub digest、字节数一致。公开来源、附件和清单链接见页首。
+- [托管 Release run 52551939373](https://github.com/Brath1024/litchi-download/actions/runs/52551939373) 的 gate、ci/test、ci/desktop、build-macos 成功；容量问题导致 verify-macos-artifact cancelled、release skipped。**公开发行由本机构建与独立公开包复验完成，不宣称托管 Release 工作流成功。**
+- [PR #8](https://github.com/Brath1024/litchi-download/pull/8) 已合并；[PR #9 官网改版](https://github.com/Brath1024/litchi-download/pull/9)并行更新，线上版本及真实下载链接尚待生产回验。本页不将历史官网快照或 PR 内容视为生产部署证据；回验前使用 GitHub 发行页。
+- 已交付范围是技术预览及现有功能总结；未签名未公证、Gatekeeper 拒绝、未捆绑 ffmpeg，以及上节列出的未验项继续保留，不虚构后续开发或签名计划。剩余交接数据仅为官网实际部署版本、页面/附件/校验清单链接与生产回验结果。
+- 发布证据以公开 Release 说明、GitHub 附件元数据与[开发日志本轮摘要](DEVELOPMENT-LOG.md)交叉核对；历史候选报告只证明对应候选。原始发布日志由维护者保留，不披露本机私人路径。
