@@ -39,7 +39,7 @@ class CliTest(unittest.TestCase):
         out = io.StringIO()
         with redirect_stdout(out):
             self.assertEqual(main(["version"]), 0)
-        self.assertEqual(out.getvalue().strip(), "0.5.3")
+        self.assertEqual(out.getvalue().strip(), "0.5.4")
 
     def test_capabilities_p5(self):
         out = io.StringIO()
@@ -104,7 +104,8 @@ class CliTest(unittest.TestCase):
             self.assertEqual(main(["resolve", "not a url"]), 1)
         payload = json.loads(err.getvalue())
         self.assertFalse(payload["ok"])
-        self.assertEqual(payload["error"]["code"], "resolve_failed")
+        self.assertEqual(payload["error"]["code"], "invalid_url")
+        self.assertIn("链接格式无效", payload["error"]["message"])
         self.assertTrue(payload["error"]["message"])
 
 

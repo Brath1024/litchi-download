@@ -100,9 +100,9 @@ P0 与 P1 及未来所有阶段共同遵守：
 - **Tauri 2 壳**（`src-tauri/`，Tauri 2.13.1）+ **页面用 Rust 编写并编译为 WASM**（`ui/`，`wasm-bindgen 0.2.131` + `web-sys` 直接操作 DOM；**不使用 TypeScript / React**）。选型原首选 Leptos CSR；实际实现取最小依赖方案 `wasm-bindgen/web-sys`，仍满足 Rust/WASM 路线。
 - 共享模型（`crates/model`）：与核心契约一致的 `Metadata` / `Task` / `JobPage` 类型、输入校验、`VirtualWindow`（64px 行高、420px 视口、4 行 overscan）、`QueueCache`（每页 100、最多 16 页）。
 - 受限宿主（`crates/host`）：固定回环核心客户端（仅 `http://127.0.0.1:<显式端口>`，禁用重定向，Bearer 令牌仅来自进程环境且不序列化/不记录）、`QueueStore` 视图缓存与 100ms 活动作业轮询合批。
-- 类型化受限桥接（唯一页面接口）：`core_health`、`resolve_link(url)`、`submit_download(url, format?)`、`cancel_job(job_id)`、`queue_page(offset, limit)`；不注册 shell / fs / http / opener 等插件，capability 仅 `core:default` + `main` 窗口，`withGlobalTauri=false`，CSP 仅允许本地资源与 Tauri IPC；不接受任意命令、任意路径、任意本机目标或远端 UI。
-- 页面行为：链接解析、格式选择、下载进度（轮询/分页刷新）、队列取消、空态/错误态；长队列用虚拟列表 + 分页（`queue_page`）；页面只展示与交互，业务逻辑全在 Python 核心。
-- 隐藏窗口原生 WebView 测试宿主（`src-tauri/src/bin/webview-headless.rs`，`visible:false`、`focus:false`、`Accessory`、从不 show/focus；仅测试宿主多 1 个 seed 命令并用同名包装调用 shared `cancel_job_impl` 记录 IPC 时刻）与 `scripts/webview-headless-verify.mjs`：真实 WKWebView → 真实 Tauri IPC → Rust 宿主 → Python 核心 + 合成媒体 fixture，3/3 轮通过加载/解析/格式/下载/取消/错误/10k 虚拟列表；item 164 修复后 10/10 轮通过，取消点击→DOM「已取消」101–247ms（p50 119 / p95 247，≤300ms 目标；`cancel_job` IPC 返回仍为 `running` 非终态），根因与短程采样见 `desktop/README.md`。**可见/前台窗口、输入法/无障碍、真实 rAF 帧时间（隐藏视图 0 帧被挂起）、4 小时/50,000 事件等长时稳定性、WebKit XPC 内存与打包签名未测**；服务端完全停滞无数据时的协作取消未测。
+- 类型化受限桥接（唯一页面接口，共 7 个）：`core_health`、`resolve_link(url, cookies_from_browser?, cookies_file?)`、`submit_download(url, format?, cookies_from_browser?, cookies_file?)`、`cancel_job(job_id)`、`queue_page(offset, limit)`、`pick_cookie_file()`、`reveal_download(job_id)`；不注册 shell / fs / http / opener 等插件，capability 仅 `core:default` + `main` 窗口，`withGlobalTauri=false`，CSP 仅允许本地资源与 Tauri IPC；不接受任意命令、任意路径、任意本机目标或远端 UI。`reveal_download` 仅接受宿主缓存中的成功任务 ID，路径只来自核心任务 payload 输出目录（manifest 输出目录必须一致）（拒绝绝对路径、`..`、符号链接与目录外目标，禁止 `.app` 目标，统一 `open -R`）。
+- 页面行为：链接解析、显式 Cookie 来源选择（默认匿名）、格式选择、解析/下载进行中状态、下载进度（轮询/分页刷新）、队列取消、失败中文说明与重试、下载完成后在访达中显示、空态/错误态；长队列用虚拟列表 + 分页（`queue_page`）；页面只展示与交互，业务逻辑全在 Python 核心。
+- 隐藏窗口原生 WebView 测试宿主（`src-tauri/src/bin/webview-headless.rs`，`visible:false`、`focus:false`、`Accessory`、从不 show/focus；仅测试宿主多 1 个 seed 命令并用同名包装调用 shared `cancel_job_impl` 记录 IPC 时刻、用 `reveal_download` 测试包装记录目标路径但不打开访达）与 `scripts/webview-headless-verify.mjs`：真实 WKWebView → 真实 Tauri IPC → Rust 宿主 → Python 核心 + 合成媒体 fixture，0.5.4 分支 3/3 轮通过加载/解析进行中状态/中文错误/下载/在访达中显示目标校验/失败后重试/取消/10k 虚拟列表（0.5.3 历史 10/10 轮通过加载/解析/格式/下载/取消/错误/10k 虚拟列表；取消点击→DOM 101–247ms，p50 119 / p95 247，≤300ms 目标；`cancel_job` IPC 返回仍为 `running` 非终态），根因与短程采样见 `desktop/README.md`。**可见/前台窗口、输入法/无障碍、真实 rAF 帧时间（隐藏视图 0 帧被挂起）、4 小时/50,000 事件等长时稳定性、WebKit XPC 内存与打包签名未测**；服务端完全停滞无数据时的协作取消未测。
 
 ### 3.4 AIHOT 对接（P5 推送客户端，单独说明见 `docs/aihot-push.md`）
 
@@ -216,7 +216,7 @@ desktop/                           Rust UI（Tauri 2 壳 + Rust/WASM 页面；�
   crates/model/                    共享 DTO、校验、VirtualWindow、QueueCache、分页模型
   crates/host/                     受限回环核心客户端、QueueStore、轮询合批、端到端测试
   ui/                              Rust/WASM 页面 + 静态 HTML/CSS/boot.js
-  src-tauri/                       Tauri 2 壳、5 个类型化命令、capability、CSP、图标
+  src-tauri/                       Tauri 2 壳、7 个类型化命令、capability、CSP、图标
   scripts/                         rust-env.sh、build-ui.sh、headless-smoke.mjs
   .toolchain/                      项目隔离 Rust/wasm-bindgen 工具链（gitignored）
 contracts/

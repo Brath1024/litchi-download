@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fmt;
+use std::path::{Path, PathBuf};
 
 pub const MAX_URL_LENGTH: usize = 2048;
 pub const MAX_FORMAT_LENGTH: usize = 120;
@@ -439,6 +440,123 @@ impl Task {
     }
 }
 
+/// Resolves the Finder reveal target from core-provided task paths only.
+/// Never accepts paths from the UI; the task must have finished successfully.
+/// The payload output directory is authoritative and every target must stay
+/// inside it (no absolute paths, `..`, symlinks, or manifest directory mismatch).
+pub fn reveal_target(task: &Task) -> Result<PathBuf, BridgeError> {
+    if task.status != TaskStatus::Succeeded {
+        return Err(BridgeError::new(
+            "task_not_ready",
+            "该任务尚未成功完成，无法在访达中显示保存位置。",
+        ));
+    }
+    let payload_dir_raw = task.payload.output_dir.trim();
+    let payload_dir = Path::new(payload_dir_raw);
+    if payload_dir_raw.is_empty() || !payload_dir.is_absolute() {
+        return Err(BridgeError::new(
+            "output_missing",
+            "任务保存目录无效或不存在，无法在访达中显示。",
+        ));
+    }
+    let job_dir = payload_dir.canonicalize().map_err(|_| {
+        BridgeError::new(
+            "output_missing",
+            "下载文件或保存位置已不存在，可能已被移动或删除。",
+        )
+    })?;
+    if !job_dir.is_dir() {
+        return Err(BridgeError::new(
+            "output_missing",
+            "下载文件或保存位置已不存在，可能已被移动或删除。",
+        ));
+    }
+    if is_app_bundle_name(&job_dir) {
+        return Err(BridgeError::new(
+            "unsafe_target",
+            "保存位置指向应用包目录，已拒绝在访达中显示。",
+        ));
+    }
+    if let Some(manifest) = &task.payload.manifest {
+        let manifest_dir_raw = manifest.output_dir.trim();
+        if !manifest_dir_raw.is_empty() {
+            let manifest_dir = Path::new(manifest_dir_raw);
+            if !manifest_dir.is_absolute() {
+                return Err(BridgeError::new(
+                    "invalid_manifest",
+                    "任务清单中的输出目录无效，已拒绝在访达中显示。",
+                ));
+            }
+            let manifest_dir_canon = manifest_dir.canonicalize().map_err(|_| {
+                BridgeError::new(
+                    "invalid_manifest",
+                    "任务清单中的输出目录不存在，已拒绝在访达中显示。",
+                )
+            })?;
+            if manifest_dir_canon != job_dir {
+                return Err(BridgeError::new(
+                    "invalid_manifest",
+                    "任务清单中的输出目录与任务保存目录不一致，已拒绝在访达中显示。",
+                ));
+            }
+        }
+        for entry in &manifest.files {
+            let raw = entry.path.trim();
+            if raw.is_empty() {
+                continue;
+            }
+            let relative = Path::new(raw);
+            if relative.is_absolute()
+                || !relative
+                    .components()
+                    .all(|component| matches!(component, std::path::Component::Normal(_)))
+            {
+                return Err(BridgeError::new(
+                    "invalid_manifest",
+                    "任务清单包含输出目录外的文件路径，已拒绝在访达中显示。",
+                ));
+            }
+            let candidate = job_dir.join(relative);
+            let metadata = match std::fs::symlink_metadata(&candidate) {
+                Ok(metadata) => metadata,
+                Err(_) => continue,
+            };
+            if metadata.file_type().is_symlink() {
+                return Err(BridgeError::new(
+                    "invalid_manifest",
+                    "任务清单路径包含符号链接，已拒绝在访达中显示。",
+                ));
+            }
+            let canonical = candidate.canonicalize().map_err(|_| {
+                BridgeError::new(
+                    "invalid_manifest",
+                    "任务清单中的文件路径无法解析，已拒绝在访达中显示。",
+                )
+            })?;
+            if !canonical.starts_with(&job_dir) {
+                return Err(BridgeError::new(
+                    "invalid_manifest",
+                    "任务清单包含输出目录外的文件路径，已拒绝在访达中显示。",
+                ));
+            }
+            if canonical.is_file() {
+                return Ok(canonical);
+            }
+        }
+    }
+    Ok(job_dir)
+}
+
+fn is_app_bundle_name(path: &Path) -> bool {
+    path.file_name()
+        .map(|name| {
+            name.to_string_lossy()
+                .to_ascii_lowercase()
+                .ends_with(".app")
+        })
+        .unwrap_or(false)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct JobPage {
@@ -761,6 +879,148 @@ mod tests {
         for bad in ["", "../etc", "a/b", &"x".repeat(65)] {
             assert!(validate_job_id(bad).is_err(), "expected reject: {bad:?}");
         }
+    }
+
+    #[test]
+    fn reveal_target_prefers_existing_file_and_rejects_unready_tasks() {
+        let root = std::env::temp_dir().join(format!(
+            "litchi-reveal-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let dir = root.join("job");
+        std::fs::create_dir_all(&dir).unwrap();
+        let media = dir.join("clip.mp4");
+        std::fs::write(&media, b"fixture").unwrap();
+        let dir_canon = dir.canonicalize().unwrap();
+        let media_canon = media.canonicalize().unwrap();
+
+        let mut task = sample_task(0);
+        task.status = TaskStatus::Succeeded;
+        task.payload.output_dir = dir.to_string_lossy().to_string();
+        task.payload.manifest = Some(Manifest {
+            output_dir: dir.to_string_lossy().to_string(),
+            files: vec![
+                ManifestFile {
+                    path: "../escape.mp4".to_string(),
+                    ..ManifestFile::default()
+                },
+                ManifestFile {
+                    path: "clip.mp4".to_string(),
+                    ..ManifestFile::default()
+                },
+            ],
+            ..Manifest::default()
+        });
+        assert_eq!(reveal_target(&task).unwrap_err().code, "invalid_manifest");
+
+        task.payload.manifest.as_mut().unwrap().files.remove(0);
+        assert_eq!(reveal_target(&task).unwrap(), media_canon);
+
+        let mut failed = task.clone();
+        failed.status = TaskStatus::Failed;
+        assert_eq!(reveal_target(&failed).unwrap_err().code, "task_not_ready");
+
+        let mut dir_only = task.clone();
+        dir_only.payload.manifest = None;
+        assert_eq!(reveal_target(&dir_only).unwrap(), dir_canon);
+
+        dir_only.payload.output_dir = root.join("gone").to_string_lossy().to_string();
+        assert_eq!(reveal_target(&dir_only).unwrap_err().code, "output_missing");
+
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn reveal_target_rejects_untrusted_manifest_paths_and_app_bundles() {
+        let root = std::env::temp_dir().join(format!(
+            "litchi-reveal-guard-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let dir = root.join("job");
+        let outside = root.join("outside");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        let outside_file = outside.join("secret.mp4");
+        std::fs::write(&outside_file, b"outside").unwrap();
+        let inside_file = dir.join("clip.mp4");
+        std::fs::write(&inside_file, b"inside").unwrap();
+        let dir_canon = dir.canonicalize().unwrap();
+
+        let mut task = sample_task(0);
+        task.status = TaskStatus::Succeeded;
+        task.payload.output_dir = dir.to_string_lossy().to_string();
+
+        // Manifest outputDir must match the task payload output directory.
+        task.payload.manifest = Some(Manifest {
+            output_dir: outside.to_string_lossy().to_string(),
+            files: vec![ManifestFile {
+                path: "clip.mp4".to_string(),
+                ..ManifestFile::default()
+            }],
+            ..Manifest::default()
+        });
+        assert_eq!(reveal_target(&task).unwrap_err().code, "invalid_manifest");
+
+        // Absolute paths and traversal never resolve outside the output dir.
+        for bad in [
+            outside_file.to_string_lossy().to_string(),
+            "../outside/secret.mp4".to_string(),
+        ] {
+            task.payload.manifest = Some(Manifest {
+                output_dir: dir.to_string_lossy().to_string(),
+                files: vec![ManifestFile {
+                    path: bad,
+                    ..ManifestFile::default()
+                }],
+                ..Manifest::default()
+            });
+            assert_eq!(reveal_target(&task).unwrap_err().code, "invalid_manifest");
+        }
+
+        // Symlinks inside the output dir are rejected.
+        let link = dir.join("link.mp4");
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&outside_file, &link).unwrap();
+            task.payload.manifest = Some(Manifest {
+                output_dir: dir.to_string_lossy().to_string(),
+                files: vec![ManifestFile {
+                    path: "link.mp4".to_string(),
+                    ..ManifestFile::default()
+                }],
+                ..Manifest::default()
+            });
+            assert_eq!(reveal_target(&task).unwrap_err().code, "invalid_manifest");
+        }
+
+        // Missing valid file falls back to the job directory.
+        task.payload.manifest = Some(Manifest {
+            output_dir: dir.to_string_lossy().to_string(),
+            files: vec![ManifestFile {
+                path: "gone.mp4".to_string(),
+                ..ManifestFile::default()
+            }],
+            ..Manifest::default()
+        });
+        assert_eq!(reveal_target(&task).unwrap(), dir_canon);
+
+        // A payload directory named *.app is refused as a reveal fallback.
+        let app_dir = root.join("evil.app");
+        std::fs::create_dir_all(&app_dir).unwrap();
+        let mut app_task = task.clone();
+        app_task.payload.output_dir = app_dir.to_string_lossy().to_string();
+        app_task.payload.manifest = None;
+        assert_eq!(reveal_target(&app_task).unwrap_err().code, "unsafe_target");
+
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

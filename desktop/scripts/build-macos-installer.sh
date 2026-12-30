@@ -256,19 +256,17 @@ cleanup_work() {
 trap cleanup_work EXIT
 
 if [[ "$UNSIGNED_PRERELEASE" == "1" ]]; then
-  command -v hdiutil >/dev/null 2>&1 || fail "hdiutil is required to build the DMG"
   UNSIGNED_NAME="litchi-download-${CORE_VERSION}-macos-arm64-unsigned-unnotarized.dmg"
   UNSIGNED_TMP="$WORK_DIR/$UNSIGNED_NAME"
   DMG_ROOT="$WORK_DIR/dmgroot"
   mkdir -p "$DMG_ROOT"
   ditto "$APP_DIR" "$DMG_ROOT/litchi-download.app"
   echo "== build unsigned/unnotarized technical preview DMG (no signing, no notarization)"
-  hdiutil create \
-    -volname "litchi-download ${CORE_VERSION}" \
-    -srcfolder "$DMG_ROOT" \
-    -ov \
-    -format UDZO \
-    "$UNSIGNED_TMP" >/dev/null
+  # shellcheck source=desktop/scripts/hdiutil-retry.sh
+  source "$DESKTOP_DIR/scripts/hdiutil-retry.sh"
+  if ! hdiutil_create_with_retry "$UNSIGNED_TMP" "litchi-download ${CORE_VERSION}" "$DMG_ROOT"; then
+    fail "hdiutil create failed after bounded retries (validation not relaxed)"
+  fi
   FINAL_PATH="$OUT_DIR/$UNSIGNED_NAME"
   rm -f "$FINAL_PATH" "$OUT_DIR/SHA256SUMS.txt"
   cp "$UNSIGNED_TMP" "$FINAL_PATH"

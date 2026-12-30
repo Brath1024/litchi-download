@@ -878,3 +878,55 @@
 - 修改 `desktop/scripts/verify-macos-package.mjs`：输出 hidden host 的 `error`/`last_probe`/`elapsed_ms`/`child_stderr_tail`/`child_stdout_extra_lines` 与 `attempts`/`attempts_detail`；对隐藏宿主失败增加一次有界重试（清理残留进程、重建隔离 HOME/TMPDIR/downloads/state 再跑），第二次仍失败即继续 fail-closed，不跳过 WebView 检查。
 - 临时诊断 workflow（最终从 PR 删除）在同 runner 验证：run `52291774718` attempt2 `macos-26` success；run `52297062918` attempt2 `macos-15` success（含第二次 `verify-macos-prerelease.sh`，挂载前后无残留 litchi DMG）；run `52300852812`（最终重试代码 211c8a1）`macos-26` 与 `macos-15` 均 success，`ok:true`/`hidden_host_ok:true`/`error:null`/`attempts:1`（startup 4.59s/3.55s，download 354ms/315ms，cancel 722ms/276ms）。原两次失败未复现，按偶发/瞬态失败处理，未编造确定根因。
 - 本机 verifier ok:true attempts=1；`test-macos-release-gates.sh` 通过；`node --check` 通过。未移动 `v0.5.1` tag、未重跑失败 Release；是否用同代码新 tag `v0.5.2` 由总监复核合并 PR 后决定。
+
+
+## 18. v0.5.4 分支准备：普通用户路径补齐（2026-12-29，未合并/未构建 DMG/未发布）
+
+### 1. 隐藏验收走查发现的卡点（修复前原文）
+
+- 隐藏原生 WKWebView 基线走查（`LITCHI_WEBVIEW_FULL_RUNS=1 node scripts/webview-headless-verify.mjs`）通过，但普通用户路径存在卡点：解析 404 只显示 `解析/下载失败（download_failed）：ERROR: [generic] missing: Unable to download webpage: HTTP Error 404: Not Found (caused by <HTTPError 404: Not Found>)`；空输入显示「链接无效（invalid_url）：url must be 1..2048 characters」中英混杂；下载成功后只显示路径、没有在访达中显示的入口；失败任务没有重试按钮；解析过程中空态仍显示「粘贴一个公开或本机授权的链接开始解析。」且按钮未变化；队列进行中状态仅有百分比。
+- 真实抖音短链匿名基线：`resolve 'https://v.douyin.com/huYyB1zSRL8/'` 成功（DouyinPublicSSR，id 7723604881277629297）；`download` 匿名 1080p 成功 37,973,645 bytes（临时媒体删除）。`LITCHI_DOUYIN_PUBLIC_SSR=0` 等既有回退未改动。
+
+### 2. 修复项
+
+- 核心 `operations.py`：新增 `classify_media_failure` / `error_payload(... cookie_source_selected=)` 统一把 yt-dlp/抖音/ffmpeg 失败映射为中文可操作错误码；`ResolveError`/`DownloadError` 保留 `DouyinNormalizeError.code`；CLI/REST/JobManager 统一输出 `<code>: <中文说明>`；`invalid_url`/`invalid_format`/`invalid_job_id`/`network_disabled` 也改为中文。
+- 桌面宿主：`QueueStore::task()`；`reveal_target_from_queue` + `commands::reveal_download`；`model::reveal_target` 只接受成功任务，优先 manifest 内实际存在的文件（相对路径必须为纯 Normal 组件并在 outputDir 内），否则输出目录；隐藏测试宿主包装 `reveal_download` 记录路径但不调用访达。
+- 前端：`resolve-progress`、`resolve-retry-btn`；保存位置行新增「在访达中显示」，失败行新增「重试下载（沿用原 URL/格式，当前显式 Cookie 来源）」，解析失败错误框旁「重试解析」；运行中未知大小进度条不确定动画、等待/下载中文状态；错误前置中文标签/说明，不再把 `download_failed` 或英文原文作为主提示。
+- 发布：`hdiutil-retry.sh` 有限重试（仅 Resource busy，默认 3 次/2s，仍失败返回原状态）；`build-macos-installer.sh --unsigned-prerelease` 接入；`test-macos-release-gates.sh` 增加假 hdiutil 回归。
+
+### 3. 回归结果
+
+- Python：`PYTHONPATH=src .venv/bin/python -m unittest discover -s tests` → **102 tests OK（skipped=8）**；`ruff==0.17.8 check` / `format --check` 通过；真实短链匿名 download 复测成功（37,973,645 bytes，SHA-256 `ccaf21dca0bc4db83230a83c62c60ecbcf76c64ad882b528092d0a6ea8d7dc36`），媒体与临时状态已删除。
+- Rust：`cargo fmt --all -- --check` 通过；`cargo test -p litchi-desktop-model -p litchi-desktop-host` 通过（model 9，含 reveal_target 边界负向回归；host/loopback 通过）；`cargo test -p litchi-desktop-shell --lib` 通过（含 `reveal_open_args` 始终 `-R` 回归）。
+- 隐藏原生 WKWebView：`LITCHI_WEBVIEW_FULL_RUNS=3 node scripts/webview-headless-verify.mjs` → `ok:true` 3/3；覆盖解析中状态、中文错误/重试入口、下载、在访达中显示（目标为实际 `clip [clip].mp4` 文件路径）、flaky 404 失败中文提示、重试下载复用原 URL/格式成功、取消（点击→DOM 115–253ms n=3）、10k 队列。
+- 无头 Chrome 冒烟：`node scripts/headless-smoke.mjs` 通过（mock 新增 `reveal_download`、失败中文错误、重试按钮、在访达中显示通知）；`test-macos-release-gates.sh` 通过（含 3 个 hdiutil 重试用例）→ `ALL_RELEASE_GATE_TESTS_OK`。
+- 文档与版本：CHANGELOG 0.5.4、README/README.en、SECURITY、desktop/README、docs/agent-integration 同步；版本号 0.5.4 仅在分支准备，未打 tag、未发布、未构建/替换 DMG。
+
+
+### 4. 独立复审 NO-GO 修复（2026-12-29 追加，同一分支/PR #8）
+
+- **hdiutil 退出码**：`desktop/scripts/hdiutil-retry.sh` 在 bash 3.2 中 `if ...; then return 0; fi; status=$?` 使 `$?` 恒为 0，持续 busy/fatal 也被当作成功；现改为 `else status=$?; fi` 并 `return "$status"`。`test-macos-release-gates.sh` 用 `/bin/bash`（断言 3.2.57）子进程跑三组 fake-hdiutil 用例并断言精确退出码：flaky rc=0/尝试 3 次、持续 busy rc=7/尝试 3 次且保留输出、fatal rc=42/尝试 1 次不重试；并静态断言构建脚本不直接调用 `hdiutil create`。
+- **reveal_target 信任边界**：payload `output_dir` 为唯一可信根（必须绝对、规范化为目录、非 `.app`）；manifest `output_dir` 必须绝对且规范路径等于 payload 目录；manifest 文件只接受纯 Normal 相对路径，拒绝绝对路径、`..`、符号链接、规范路径逃出目录；缺失有效文件时只回退到 payload 目录。macOS `open` 统一 `open -R <target>`（文件/目录均只在访达中显示，永不 `open` 目录激活 `.app`），shell 单测断言参数始终 `-R`。
+- **UI 错误保留**：新增 `queue_action_error` 与轮询 `queue_error` 分离；重试/访达/取消等用户动作错误写入 `queue_action_error`，成功 `queue_page` 只清 `queue_error`，`render_queue_error` 优先显示动作错误。无头 Chrome 冒烟新增负向断言：reveal 失败后等待至少 2 次成功 `queue_page` 错误仍可见，随后清除故障可恢复；重试提交失败后同样等待 2 次成功 `queue_page` 错误仍可见且按钮恢复「重试下载」，随后重试成功；两项均通过。
+- **文档同步**：`SECURITY.md` 中英文桌面桥接命令 6 → 7 并列出 `reveal_download`、`docs/ARCHITECTURE.md`/`desktop/README.md`/`docs/agent-integration.md` 同步；边界描述更新为 payload outputDir 单一信任根、拒绝目录外/符号链接/绝对路径、目录禁 `.app`、统一 `open -R`。
+- **受影响测试复跑**：`bash desktop/scripts/test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`；`cargo fmt --all -- --check`；`cargo test -p litchi-desktop-model -p litchi-desktop-host`（model 9 + host/loopback）；`cargo test -p litchi-desktop-shell --lib`（3 passed）；`cargo check -p litchi-desktop-shell --all-targets`；`node scripts/headless-smoke.mjs`（ok:true，含新负向断言）；隐藏原生 WKWebView `LITCHI_WEBVIEW_FULL_RUNS=3 node scripts/webview-headless-verify.mjs` → `ok:true` 3/3（在访达目标 `clip [clip].mp4`；失败后重试成功 3/3；取消 107–249ms n=3）；Python 102 tests OK（skipped=8）+ ruff 通过（未改核心逻辑，仅复跑确认）；未构建 DMG、未打 tag、未发布、未替换 `/Applications`。
+
+
+### 5. 二次复审 NO-GO 修复：bash 3.2 断言假绿与文档/站点命令清单（2026-12-29 追加，同一分支/PR #8）
+
+- **根因**：`test-macos-release-gates.sh:208-230` 使用裸 `[[ ... ]]` 断言；macOS `/bin/bash` 3.2.57 在 `set -e` 下对裸 `[[ ]]` 失败不中止，注入旧 hdiutil 退出码 bug 后脚本仍继续并打印 `ALL_RELEASE_GATE_TESTS_OK`（假绿）。
+- **修复**：在门禁脚本新增显式断言辅助 `assert_equals` / `assert_log_contains`（失败打印 expected/actual 并 `exit 1`），hdiutil 三组用例（flaky rc=0/尝试 3 次且产出 DMG、持续 busy rc=7/尝试 3 次且无 DMG、fatal rc=42/尝试 1 次且无 DMG）全部改为显式断言；`bash -n` 循环、helper 调用静态检查也改为显式失败。全脚本已无裸 `[[ ]]` 断言；其它 release 脚本使用 `[[ ... ]] || fail` 属显式 OR 列表，无同类假绿。
+- **Mutation test**：新增 `desktop/scripts/test-macos-release-gates-mutation.sh` 并由门禁脚本调用（`LITCHI_SKIP_GATE_MUTATION=1` 防递归）：复制最小隔离临时副本（desktop/scripts、版本文件与 release workflow），先在 `/bin/bash` 3.2.57 下确认未注入副本通过并输出 `ALL_RELEASE_GATE_TESTS_OK`；再向临时副本 `hdiutil-retry.sh` 注入旧 bug（`if ...; then return 0; fi` 后 `status=$?`），确认门禁退出 1、不输出 `ALL_RELEASE_GATE_TESTS_OK` 且日志命中 `assertion failed: persistent Resource busy exit code`。实测输出：`ok: unmutated isolated copy passes under /bin/bash 3.2.57(1)-release`、`ok: injected hdiutil exit-code bug fails gate (exit=1) without ALL_RELEASE_GATE_TESTS_OK`。
+- **文档与网站**：`docs/ARCHITECTURE.md` 生产桥接列表更新为 7 个命令（`core_health` / `resolve_link` / `submit_download` / `cancel_job` / `queue_page` / `pick_cookie_file` / `reveal_download`）及 `reveal_download` 信任边界；`website/src/pages/{home,architecture}.{zh,en}.html` 同步 7 个命令数量和完整列表及对应能力/边界说明；`node scripts/build-site.mjs` 重建 `website/public`（含 `search-index.json`），两次构建全部文件 SHA 一致，`node scripts/check-site.mjs` → `Checked 12 localized pages, 416 internal links, 172 external links, docs chrome, search index, sitemap, robots, _headers. OK (0 warning(s))`。
+- **回归**：门禁脚本（含内建 mutation test）在 `/bin/bash` 3.2.57 下全通过并输出 `ALL_RELEASE_GATE_TESTS_OK`；`test-macos-release-gates-mutation.sh` 独立通过；`node --check scripts/build-site.mjs scripts/check-site.mjs`；网站构建确定性校验通过；其余现有回归复跑结果见提交回报；未构建 DMG、未打 tag、未发布、未合并、未替换 `/Applications`。
+
+### 6. 最终候选构建、隔离验收与收口（2026-12-29）
+
+- **基线核对**：PR #8 基线 `7c287791e2a36c3d20f6de3feda792ac7e76c105` 与 `origin/pr-8`、`origin/Brath1024/polish-user-flow-0.5.4` 一致；本轮未改 `website/`，未读取 Cookie/凭据，未替换 `/Applications`，未合并、打 tag 或发布。
+- **复现并修复真实点击阻塞**：最终 DMG 可见前台的取消按钮在轮询刷新期间点击无效。根因是队列每 120ms 以 `set_inner_html("")` 重建整行（含取消/重试/访达按钮），`pointerdown` 与 `pointerup` 间原节点被移除，点击不会落到动作按钮。`desktop/ui/src/lib.rs` 新增 `queue_pointer_down_at`，按住期间暂缓整行重建，`pointerup`/`pointercancel` 恢复，最长 1 秒自愈；`desktop/scripts/headless-smoke.mjs` 增加节点保持与恢复重建回归并通过。修复后最终 DMG 可见前台取消进入「已取消」。
+- **退出与包验收**：`desktop/src-tauri/src/lib.rs` 在 Tauri `ExitRequested`/`Exit` 显式关闭捆绑核心，最终 DMG 经 `⌘Q` 后应用和核心均退出；`desktop/scripts/verify-macos-package.mjs` 补齐本机 `/flaky-<pid>.mp4` 首次成功、第二次 404 夹具，使包内失败重试可真实通过。
+- **最终 DMG**：`desktop/dist-macos/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg`，**36,831,239 bytes**，SHA-256 `7a4b60648d737780790600903889672d99f182873fe28dfe27de1ccb3196e406`；`SHA256SUMS.txt` 一致；`verify-macos-prerelease.sh` 通过，`signed=false`/`notarized=false`/`stapled=false`，未绕过 Gatekeeper。
+- **自动化复验**：`cargo fmt --all -- --check` 通过；model 9 / host 2 / loopback 1 / shell 3 通过；`node scripts/headless-smoke.mjs` → `ok:true`（含 pointer 保持回归）；`bash desktop/scripts/test-macos-release-gates.sh` → `ALL_RELEASE_GATE_TESTS_OK`；`verify-macos-package.mjs` → `ok:true`，11 项 checks 全 true，隐藏启动 1073.28ms、下载 123ms、取消 233ms、无残留进程；同版隐藏原生 WKWebView `LITCHI_WEBVIEW_FULL_RUNS=3` → 3/3，启动 p50 542.7ms、下载 217–376ms、取消 124–235ms。
+- **最终 DMG 可见前台隔离验收**（只读挂载后复制到临时目录，未安装到 `/Applications`）：首启显示「核心已连接 · v0.5.4」；404 解析显示中文错误与「重试解析」；解析/下载成功且文件 SHA-256 与合成 fixture 一致；「在访达中显示」经 AX 确认选中实际文件；取消点击进入「已取消」；断网下载失败后恢复服务并「重试下载」成功；同 URL 两次下载到独立目录且哈希一致；批量队列含 2 个慢速下载和已完成行；`⌘Q` 后应用及捆绑核心均退出。证据见 [`docs/evidence/v0.5.4-candidate/REPORT.md`](evidence/v0.5.4-candidate/REPORT.md)。
+- **媒体播放（区分合成与实网）**：同版功能候选的 QuickTime 实播通过 1 个合成文件（42,187 bytes，H.264 320×180 + AAC，非静音）和 1 个业主提供并获准公开的样本（`https://v.douyin.com/huYyB1zSRL8/`，37,973,645 bytes，SHA-256 `ccaf21dca0bc4db83230a83c62c60ecbcf76c64ad882b528092d0a6ea8d7dc36`，H.264 1920×1080 + AAC 44.1kHz stereo，369.661s；QuickTime 实播至 181s，前 20s 音频 mean -18.8dB、约 180s mean -28.2dB，非静音，`watermark=false`）；临时公开媒体已删除。最终 DMG 未重复下载公开媒体，未做主观听感评价。
+- **剩余边界**：真实前台 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU、WebKit XPC 内存、服务端完全停滞时的协作取消、Windows/Linux 桌面 GUI、真实双击安装、签名/公证/Gatekeeper 放行、未捆绑 ffmpeg 均未验证；候选未合并、未打 tag、未发布。
