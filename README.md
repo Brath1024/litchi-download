@@ -4,7 +4,7 @@
 
 **一个面向合法、获授权内容工作流的开源技术参考实现**：用 Python 统一核心封装 yt-dlp（外部依赖，不复制源码），通过 CLI、stdio MCP 与仅回环 REST + OpenAPI 薄适配器对外提供能力，配套 Tauri 2 壳 + Rust/WASM 桌面前端、仅面向**本机显式授权回环 HTTP 测试源**的 Go 采集服务，以及默认 dry-run 的 AIHOT 推送客户端。
 
-> **下载与当前状态**：[公开 v0.5.4 技术预览](https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4)（[DMG](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg) / [同版校验清单](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/SHA256SUMS.txt)）。macOS 11+ / Apple Silicon arm64，未获 Developer ID 签名、未公证、Gatekeeper 拒绝，未捆绑 ffmpeg。本包由标签提交 `bbb7985` 的干净检出在本机构建；托管 Release 验证因容量取消，未完成托管发布。公开下载包已通过哈希、镜像/版本/架构/许可检查及隐藏原生 WKWebView 11/11；该公开包未复测可见窗口和双击安装。[中文项目总结与交接](docs/PROJECT-SUMMARY.md)列出大小/哈希、改进、使用与验证边界；官网生产回验待完成，当前下载以 GitHub 发行页为准。
+> **下载与当前状态**：[公开 v0.5.4 技术预览](https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4)（[DMG](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg) / [同版校验清单](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/SHA256SUMS.txt)）。macOS 11+ / Apple Silicon arm64，未获 Developer ID 签名、未公证、Gatekeeper 拒绝，未捆绑 ffmpeg。本包由标签提交 `bbb7985` 的干净检出在本机构建；托管 Release 验证因容量取消，未完成托管发布。公开下载包已通过哈希、镜像/版本/架构/许可检查及隐藏原生 WKWebView 11/11；该公开包未复测可见窗口和双击安装。[中文项目总结与交接](docs/PROJECT-SUMMARY.md)列出大小/哈希、改进、使用与验证边界；[官网](https://litchi-download.litchiuniverse.com/zh/)与[安装页](https://litchi-download.litchiuniverse.com/zh/macos/)已独立核验，下载与校验链接均指向同一公开 v0.5.4。
 
 > ⚠️ 仅用于合法、获授权的内容与技术研究。请遵守目标平台服务条款、robots 协议与著作权法律；**不绕过 DRM、付费墙、验证码、风控或访问控制**；不内置账号、Cookie 或任何密钥。自动化验证只使用本机回环合成媒体与 fixtures，不下载第三方媒体。
 

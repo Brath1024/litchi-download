@@ -1,6 +1,6 @@
 # 项目总结与交接
 
-核对日期：2026-12-30。源码基线：`origin/main` / `bbb7985`（PR #8 合并提交）。本文是当前状态入口；旧日志、候选报告中的“未合并/未打 tag”是当时记录，不代表今天的远端状态。
+核对日期：2026-12-30。发行源码基线：`bbb7985`（PR #8 合并提交）。本文是当前状态入口；旧日志、候选报告中的“未合并/未打 tag”是当时记录，不代表今天的远端状态。
 
 ## 先下载、再使用
 
@@ -8,7 +8,7 @@
 
 - [下载 DMG](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg)：`litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg`，**38,854,030 bytes**（发布者公开下载与 GitHub digest 核对一致）。
 - [下载 SHA256SUMS.txt](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/SHA256SUMS.txt)：必须与同一 tag 的 DMG 配对，不能使用开发日志中本地候选的哈希。
-- [官网](https://litchi-download.litchiuniverse.com/)改版在 PR #9 并行更新；生产回验尚未完成，当前下载仅以上述 GitHub 发行页为依据。前轮 `/zh/` HTTP 快照曾展示 v0.5.0/v0.5.1 并链接 v0.5.0，不代表更新后的线上状态；本轮不轮询官网。不要使用可能跳过 prerelease 的 `releases/latest`。
+- 官网：[中文主页](https://litchi-download.litchiuniverse.com/zh/) / [英文主页](https://litchi-download.litchiuniverse.com/en/)，安装：[中文](https://litchi-download.litchiuniverse.com/zh/macos/) / [英文](https://litchi-download.litchiuniverse.com/en/macos/)。2026-12-30 独立 HTTP 实测四页可访问，下载/Release 链接均指向公开 v0.5.4，页面 SHA-256 与发行附件一致，两种语言安装页清单链接也匹配。根入口跳转中文主页；不要使用可能跳过 prerelease 的 `releases/latest`。
 - 系统要求：**macOS 11.0+、Apple Silicon arm64**。没有 Intel / universal、Windows 或 Linux 发行安装包。捆绑 CPython 3.12.16 与 yt-dlp 2026.12.12，**不捆绑 ffmpeg/ffprobe**。
 - **未签名、未公证**：没有 Developer ID 签名或公证票券；链接器 ad-hoc 签名不等于可信发行签名。本次 Gatekeeper 评估拒绝该应用（exit 1），系统可能阻止启动。校验通过只证明文件一致，不证明系统会放行；项目不提供关闭 Gatekeeper 或移除 quarantine 的步骤。
 
@@ -137,6 +137,7 @@ LITCHI_REST_TOKEN='<同一个本机随机令牌>' ./target/release/litchi-deskto
 - v0.5.4 于 **2026-12-30T02:44:48Z** 公开为 prerelease，标签解引用提交 **`bbb798548ee83f3eefab9e26003cc58bf20988dc`**。本机构建使用干净检出、仓库打包脚本及锁定依赖，未复用旧候选或 Actions 安装包；构建时拦截属性清理操作，未清除隔离属性、未关闭系统安全机制。
 - 公开 DMG SHA-256：`c65be26956dd402848eea5a26bb12a9863753e029cff319cbcddfe885bf2bbcd`。发布者匿名下载附件，与本机构建逐字节比对；同版 SHA256SUMS、GitHub digest、字节数一致。公开来源、附件和清单链接见页首。
 - [托管 Release run 52551939373](https://github.com/Brath1024/litchi-download/actions/runs/52551939373) 的 gate、ci/test、ci/desktop、build-macos 成功；容量问题导致 verify-macos-artifact cancelled、release skipped。**公开发行由本机构建与独立公开包复验完成，不宣称托管 Release 工作流成功。**
-- [PR #8](https://github.com/Brath1024/litchi-download/pull/8) 已合并；[PR #9 官网改版](https://github.com/Brath1024/litchi-download/pull/9)并行更新，线上版本及真实下载链接尚待生产回验。本页不将历史官网快照或 PR 内容视为生产部署证据；回验前使用 GitHub 发行页。
-- 已交付范围是技术预览及现有功能总结；未签名未公证、Gatekeeper 拒绝、未捆绑 ffmpeg，以及上节列出的未验项继续保留，不虚构后续开发或签名计划。剩余交接数据仅为官网实际部署版本、页面/附件/校验清单链接与生产回验结果。
+- [PR #8](https://github.com/Brath1024/litchi-download/pull/8) 已合并；[PR #9 官网改版](https://github.com/Brath1024/litchi-download/pull/9) 已合并为 `fdbcf4ebe4726c606b36b49f6fdde8066d801da3`。发布负责人回报生产部署 `78827f99` 完成；本轮独立获取中英文主页和安装页核验实际线上内容，不以 PR 内容替代线上证据。
+- 线上 DMG 链接 HTTP 200；从安装页同 URL 重新下载 SHA256SUMS，与前轮公开清单逐字节一致。复用同 URL 的已验 DMG 再校验，38,854,030 bytes、SHA-256 与新取清单一致；未重复下载或启动完整应用。
+- 技术预览、公开发行、官网和文档总结已完成本轮核验，交维护者锁定文档提交合并结案。未签名未公证、Gatekeeper 拒绝、未捆绑 ffmpeg，以及上节未验项保留；不将结案表述为这些限制已解决，也不虚构后续开发计划。
 - 发布证据以公开 Release 说明、GitHub 附件元数据与[开发日志本轮摘要](DEVELOPMENT-LOG.md)交叉核对；历史候选报告只证明对应候选。原始发布日志由维护者保留，不披露本机私人路径。
