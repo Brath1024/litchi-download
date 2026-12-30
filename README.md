@@ -4,7 +4,7 @@
 
 **一个面向合法、获授权内容工作流的开源技术参考实现**：用 Python 统一核心封装 yt-dlp（外部依赖，不复制源码），通过 CLI、stdio MCP 与仅回环 REST + OpenAPI 薄适配器对外提供能力，配套 Tauri 2 壳 + Rust/WASM 桌面前端、仅面向**本机显式授权回环 HTTP 测试源**的 Go 采集服务，以及默认 dry-run 的 AIHOT 推送客户端。
 
-> **技术预览（0.5.4，发布候选，未发布）**：在 0.5.3 基础上补齐普通用户使用路径：下载完成后显示保存位置并提供「在访达中显示」入口；失败、需要 Cookie、无权限、取消、网络错误返回可操作中文说明；失败后可直接「重试下载」或「重试解析」而无需重新粘贴链接；解析与下载过程有明确进行中状态；发布脚本对 `hdiutil create` 的瞬时 `Resource busy` 做有限重试（仍失败则保持失败，不放宽校验）。最终候选 DMG 已在本机构建并从临时安装目录启动（36,831,239 bytes，SHA-256 `7a4b60648d737780790600903889672d99f182873fe28dfe27de1ccb3196e406`）；已实跑可见前台首启、404 解析重试、解析/下载、访达定位、批量队列、取消、断网恢复与失败重试、重复文件、`⌘Q` 清理。音画播放在同版功能候选上验证 1 个合成文件和 1 个获准公开样本（1080p / 37,973,645 bytes，临时媒体已删）；最终 DMG 另行复验全部可见主路径，未重复下载公开媒体。**未打 tag、未发布，本机 `/Applications` 未替换；候选未签名/未公证，真实帧时间、长时稳定性与 Windows/Linux GUI 未测。**
+> **下载与当前状态**：[公开 v0.5.4 技术预览](https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4)（[DMG](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg) / [同版校验清单](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/SHA256SUMS.txt)）。macOS 11+ / Apple Silicon arm64，未获 Developer ID 签名、未公证、Gatekeeper 拒绝，未捆绑 ffmpeg。本包由标签提交 `bbb7985` 的干净检出在本机构建；托管 Release 验证因容量取消，未完成托管发布。公开下载包已通过哈希、镜像/版本/架构/许可检查及隐藏原生 WKWebView 11/11；该公开包未复测可见窗口和双击安装。[中文项目总结与交接](docs/PROJECT-SUMMARY.md)列出大小/哈希、改进、使用与验证边界；[官网](https://litchi-download.litchiuniverse.com/zh/)与[安装页](https://litchi-download.litchiuniverse.com/zh/macos/)已独立核验，下载与校验链接均指向同一公开 v0.5.4。
 
 > ⚠️ 仅用于合法、获授权的内容与技术研究。请遵守目标平台服务条款、robots 协议与著作权法律；**不绕过 DRM、付费墙、验证码、风控或访问控制**；不内置账号、Cookie 或任何密钥。自动化验证只使用本机回环合成媒体与 fixtures，不下载第三方媒体。
 
