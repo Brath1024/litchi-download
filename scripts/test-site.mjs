@@ -64,12 +64,14 @@ try {
   fs.writeFileSync(screenshotFile, originalScreenshot);
   succeed('baseline build', 'build');
   succeed('baseline check', 'check');
+  assert(!Object.hasOwn(JSON.parse(originalRelease), 'nextVersion'), 'current release must not invent a next version');
+  pass('omitted nextVersion builds and checks successfully');
 
   const nextRelease = JSON.parse(originalRelease);
   nextRelease.version = '9.8.7';
   nextRelease.tag = 'v9.8.7';
   nextRelease.nextVersion = '9.8.8';
-  nextRelease.macos.asset = nextRelease.macos.asset.replace('0.5.3', '9.8.7');
+  nextRelease.macos.asset = nextRelease.macos.asset.replace(JSON.parse(originalRelease).version, '9.8.7');
   writeJson(releaseFile, nextRelease);
   succeed('9.8.7 build', 'build');
   succeed('9.8.7 check', 'check');
@@ -133,6 +135,13 @@ try {
     originalRelease,
     (value) => { value.nextVersion = value.version; },
     'website/release.json: nextVersion must differ from version',
+  );
+  rejected(
+    'rejects empty optional nextVersion',
+    releaseFile,
+    originalRelease,
+    (value) => { value.nextVersion = ''; },
+    'website/release.json: nextVersion: must be a SemVer string',
   );
   rejected(
     'rejects invalid publishedAt',
@@ -199,7 +208,7 @@ try {
   stale(
     'detects checkedAt change without rebuild',
     releaseFile,
-    (value) => { value.checkedAt = '2026-12-30'; },
+    (value) => { value.checkedAt = '2026-12-31'; },
     'stale build: release.checkedAt',
   );
   fs.writeFileSync(releaseFile, originalRelease);

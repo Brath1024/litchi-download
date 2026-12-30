@@ -49,8 +49,8 @@ npx -y wrangler@3.114.17 pages deploy website/public --project-name litchi-downl
 
 ## 内容口径
 
-- 当前已发布：`v0.5.3` GitHub **prerelease**（unsigned/unnotarized macOS 11.0+ arm64 `.dmg`）；下载只指向按标签固定的 Release。GitHub 的 `latest` 会跳过预发行，页面与检查脚本禁止用它代表当前版本。
-- 下一版本：`v0.5.4` 在发布前只能标记为开发中 / 未发布，不能提供 tag、Release 或下载链接；正式发布并完成公开目标、哈希与产物核验后，再统一更新 `website/release.json`。
+- 当前已发布：`v0.5.4` GitHub **prerelease**，2026-12-30 公开的本机干净构建技术预览（unsigned/unnotarized macOS 11.0+ arm64 `.dmg`，38,854,030 bytes）；不捆绑 ffmpeg，Gatekeeper 实测拒绝。最终包未复测可见窗口及双击安装，不宣称托管 Release 工作流成功。下载只指向按标签固定的 Release，禁止用会跳过预发行的 `latest` 代表当前版本。
+- 没有已定下一版本时省略 `nextVersion`，不展示猜测的版本或发布承诺。该字段若存在仍必须为合法版本且不同于当前版本；截图版本独立保留真实 v0.5.3。
 - 同步版本时：更新 `website/release.json` 的 version / tag / publishedAt / checkedAt / nextVersion、DMG 文件名 / 字节数 / SHA-256，再运行构建与检查。版本字段必须完整、非空且合法；`checksumAsset` 只能是同一 Release 内的文件名，`sizeBytes` 必须是正整数，`nextVersion` 不得等于当前版本，日期与 macOS 架构/最低版本也会校验。
 - 截图与发布版本解耦：只更新 `website/release.json` 时，页面仍使用 `website/screenshot.json` 标注现有 `assets/app.png` 的真实版本，不能把旧截图伪称新版。只有重新截取真实界面后，才更新图片与 `website/screenshot.json` 的 version / capturedAt / SHA-256，并重建检查。`assets/app.png` 当前是 2026-12-29 从已安装的 v0.5.3 真实窗口截取的本机合成媒体下载界面；仅裁去底部空白，未重绘界面或伪造结果。图片注明“本机合成媒体验收”，不用于暗示第三方平台实测。
 - 平台内容：yt-dlp `2026.12.12` 只读登记 + 2026-12-27 合规探测快照 + 本机合成媒体验收；真实平台只记录 1 条公开抖音分享视频的匿名成功样本，不构成覆盖、持续可用或统一无水印承诺。

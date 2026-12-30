@@ -63,7 +63,7 @@ export function loadSiteData(root) {
   if (release.tag !== `v${release.version}`) {
     throw new Error('website/release.json: tag must match v{version}');
   }
-  requireVersion(release.nextVersion, 'release.json: nextVersion');
+  if (release.nextVersion !== undefined) requireVersion(release.nextVersion, 'release.json: nextVersion');
   if (release.nextVersion === release.version) {
     throw new Error('website/release.json: nextVersion must differ from version');
   }
@@ -111,7 +111,7 @@ export function loadSiteData(root) {
       tag: release.tag,
       publishedAt: release.publishedAt,
       checkedAt: release.checkedAt,
-      nextVersion: release.nextVersion,
+      nextVersion: release.nextVersion ?? null,
       asset: release.macos.asset,
       checksumAsset: release.macos.checksumAsset,
       sizeBytes: release.macos.sizeBytes,
@@ -144,7 +144,7 @@ export function siteTokens(site, repoUrl) {
     macos_arch: release.macos.arch,
     publish_date: release.publishedAt,
     checked_date: release.checkedAt,
-    next_version: release.nextVersion,
+    next_version: release.nextVersion ?? '',
     screenshot_version: screenshot.version,
   };
 }

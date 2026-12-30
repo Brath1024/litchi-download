@@ -52,7 +52,7 @@
     </div>
   </nav>
   <div class="mobile-menu" id="mobile-menu" hidden>
-<a class="mobile-download" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.3/litchi-download-0.5.3-macos-arm64-unsigned-unnotarized.dmg">Download v0.5.3 · Apple Silicon</a>
+<a class="mobile-download" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg">Download v0.5.4 · Apple Silicon</a>
     <a href="/en/macos/">Download &amp; install</a>
     <a href="/en/start/" aria-current="page">Help</a>
     <a href="/en/platforms/">Platform limits</a>
@@ -88,7 +88,7 @@
         <a href="/en/architecture/">Architecture</a>
       </nav>
     </div>
-    <div class="docs-sidebar-foot">Technical preview · status checked 2026-12-29<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+    <div class="docs-sidebar-foot">Technical preview · status checked 2026-12-30<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
   </aside>
   <div class="docs-content">
     <div class="docs-mobile-bar">
@@ -112,7 +112,7 @@
         <li><a href="/en/macos/">Docs</a></li>
         <li aria-current="page">Help</li>
       </ol>
-      <span class="doc-updated">Updated 2026-12-29</span>
+      <span class="doc-updated">Updated 2026-12-30</span>
     </nav>
       <section class="hero">
   <p class="eyebrow">HELP · FIRST RUN &amp; TROUBLESHOOTING</p>
@@ -134,7 +134,7 @@
 <h2 id="s1">Before you start<a class="heading-anchor" href="#s1" aria-label="Link to this section">#</a></h2>
 <ul class="list">
   <li><strong>Desktop system:</strong> macOS 11.0+ Apple Silicon (arm64) only. There are no x86_64, universal, Windows, or Linux desktop installers.</li>
-  <li><strong>Release state:</strong> the current build is a v0.5.3 GitHub pre-release and is <strong>unsigned and unnotarized</strong>. macOS may block it; check the source and SHA-256 first. This project provides no Gatekeeper bypass steps.</li>
+  <li><strong>Release state:</strong> the current build is a v0.5.4 GitHub pre-release and is <strong>unsigned and unnotarized</strong>. macOS may block it; check the source and SHA-256 first. This project provides no Gatekeeper bypass steps.</li>
   <li><strong>ffmpeg:</strong> single-file downloads do not need it; merging separate audio and video streams uses a user-installed ffmpeg. The app neither bundles nor silently installs it.</li>
   <li><strong>Links:</strong> process only public or locally authorized targets you are entitled to download. A registry entry is not proof of tested support; see <a href="/en/platforms/">platform tested limits</a>.</li>
 </ul>
@@ -143,8 +143,8 @@
 <section id="first-run">
 <h2 id="s2">Complete your first download<a class="heading-anchor" href="#s2" aria-label="Link to this section">#</a></h2>
 <ol class="list">
-  <li><strong>Download and verify:</strong> get the v0.5.3 DMG and checksum file from the same release on <a href="/en/macos/#download">Download &amp; install</a>, then complete the <a href="/en/macos/#verify">SHA-256 check</a>.</li>
-  <li><strong>Open the app:</strong> the header should show <strong>Core connected · v0.5.3</strong>. This means the bundled core is connected through the fixed <code>127.0.0.1</code> endpoint. Startup does not read your default-browser cookies.</li>
+  <li><strong>Download and verify:</strong> get the v0.5.4 DMG and checksum file from the same release on <a href="/en/macos/#download">Download &amp; install</a>, then complete the <a href="/en/macos/#verify">SHA-256 check</a>.</li>
+  <li><strong>Open the app:</strong> the header should show <strong>Core connected · v0.5.4</strong>. This means the bundled core is connected through the fixed <code>127.0.0.1</code> endpoint. Startup does not read your default-browser cookies.</li>
   <li><strong>Paste and resolve:</strong> enter a lawful, authorized http(s) link, leave Cookie source at “Not used (anonymous),” and select <strong>Resolve link</strong>. Resolve reads the title, source, and formats; it never downloads automatically.</li>
   <li><strong>Choose a format:</strong> review the title and source, then keep the default best format or choose a listed format. Select <strong>Download selected format</strong> to submit it.</li>
   <li><strong>Follow the queue:</strong> a task shows queued, downloading, completed, failed, or canceled with progress. Active tasks can be canceled. Failures remain visible in the queue or resolve area and are never shown as success.</li>
@@ -158,7 +158,7 @@
 <section id="troubleshooting">
 <h2 id="s3">Troubleshooting<a class="heading-anchor" href="#s3" aria-label="Link to this section">#</a></h2>
 <h3 id="s3-1">macOS cannot verify or blocks the app<a class="heading-anchor" href="#s3-1" aria-label="Link to this section">#</a></h3>
-<p>This is the known boundary of an <strong>unsigned, unnotarized</strong> pre-release. Confirm that the file came from the <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.3">v0.5.3 release</a> and that its SHA-256 matches. If macOS still blocks it, stop. Do not disable Gatekeeper or weaken system security. If you need full system trust, wait for a signed release or review the source build.</p>
+<p>This is the known boundary of an <strong>unsigned, unnotarized</strong> pre-release. Confirm that the file came from the <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4">v0.5.4 release</a> and that its SHA-256 matches. If macOS still blocks it, stop. Do not disable Gatekeeper or weaken system security. If you need full system trust, wait for a signed release or review the source build.</p>
 <h3 id="s3-2">The header does not show “Core connected”<a class="heading-anchor" href="#s3-2" aria-label="Link to this section">#</a></h3>
 <p>Quit and launch again once. If it still fails, recheck the DMG hash and reinstall the app. Do not replace bundled components with unverified files. For developer-environment checks, see <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a>.</p>
 <h3 id="s3-3">Resolve fails or the link is unsupported<a class="heading-anchor" href="#s3-3" aria-label="Link to this section">#</a></h3>
@@ -232,14 +232,14 @@
     </div>
     <div class="footer-col">
       <h4>PROJECT</h4>
-      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.3">v0.5.3 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4">v0.5.4 Release</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">Security</a>
     </div>
   </div>
   <div class="container footer-bottom">
     <span>© 2026 litchi-download · Apache-2.0</span>
-    <span class="footer-legal">For lawful, authorized content and technical research only. Release status and checksums checked 2026-12-29.</span>
+    <span class="footer-legal">For lawful, authorized content and technical research only. Release status and checksums checked 2026-12-30.</span>
   </div>
 </footer>
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">

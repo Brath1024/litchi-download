@@ -14,7 +14,7 @@ description: 下载 litchi-download v{{release_version}} macOS Apple Silicon 预
 </section>
 
 <div class="callout warn">
-  <p><strong>{{release_tag}} 是 GitHub 预发行，不是稳定版。</strong>没有 Developer ID 签名，也没有 Apple 公证。若 macOS 警告或阻止打开，请先停止操作并核对来源与 SHA-256；本项目不提供 Gatekeeper 绕过步骤。</p>
+  <p><strong>{{release_tag}} 是已公开的技术预览（GitHub 预发行）。</strong>没有 Developer ID 签名或 Apple 公证，最终包实测被 Gatekeeper 拒绝。若 macOS 阻止打开，请停止操作并核对来源与 SHA-256；本项目不提供 Gatekeeper 绕过步骤。安装包不捆绑 ffmpeg。</p>
 </div>
 
 <section id="download">
@@ -97,6 +97,7 @@ shasum -a 256 -c SHA256SUMS.txt</code></pre>
 <h2>实测范围与平台边界</h2>
 <ul class="list">
   <li><strong>已验证：</strong>公开下载目标的字节数与 SHA-256、DMG 容器/挂载、未签名标签与许可清单；隐藏原生 WKWebView 中的首启健康、解析、本机合成媒体下载、取消与错误路径。制作本站展示的界面截图时，也已用公开安装包的真实窗口完成一次本机合成媒体解析与下载。</li>
+  <li><strong>最终包证据：</strong>发布者已将匿名公开下载与本机产物逐字节比对，并检查镜像、架构、版本和许可；隔离隐藏 WKWebView 验收 11/11 通过，包含合成回环下载、重试、取消与退出清理。最终包未复测可见窗口及双击安装。本次为本机干净构建，不宣称托管 Release 工作流成功。</li>
   <li><strong>未做全面验证：</strong>可见前台的长时稳定性、真实帧时间、长时间空闲资源占用，以及所有第三方平台的 extractor / 下载。</li>
   <li><strong>平台覆盖：</strong>15 个平台只有只读登记与合规探测快照；已记录的 1 条公开抖音分享视频匿名路径不代表其他作品、账号或平台可用。</li>
   <li><strong>不承诺：</strong>全平台覆盖、原画 / 无损、永久可用、统一去水印或任何受保护内容绕过。</li>
