@@ -930,3 +930,14 @@
 - **最终 DMG 可见前台隔离验收**（只读挂载后复制到临时目录，未安装到 `/Applications`）：首启显示「核心已连接 · v0.5.4」；404 解析显示中文错误与「重试解析」；解析/下载成功且文件 SHA-256 与合成 fixture 一致；「在访达中显示」经 AX 确认选中实际文件；取消点击进入「已取消」；断网下载失败后恢复服务并「重试下载」成功；同 URL 两次下载到独立目录且哈希一致；批量队列含 2 个慢速下载和已完成行；`⌘Q` 后应用及捆绑核心均退出。证据见 [`docs/evidence/v0.5.4-candidate/REPORT.md`](evidence/v0.5.4-candidate/REPORT.md)。
 - **媒体播放（区分合成与实网）**：同版功能候选的 QuickTime 实播通过 1 个合成文件（42,187 bytes，H.264 320×180 + AAC，非静音）和 1 个业主提供并获准公开的样本（`https://v.douyin.com/huYyB1zSRL8/`，37,973,645 bytes，SHA-256 `ccaf21dca0bc4db83230a83c62c60ecbcf76c64ad882b528092d0a6ea8d7dc36`，H.264 1920×1080 + AAC 44.1kHz stereo，369.661s；QuickTime 实播至 181s，前 20s 音频 mean -18.8dB、约 180s mean -28.2dB，非静音，`watermark=false`）；临时公开媒体已删除。最终 DMG 未重复下载公开媒体，未做主观听感评价。
 - **剩余边界**：真实前台 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU、WebKit XPC 内存、服务端完全停滞时的协作取消、Windows/Linux 桌面 GUI、真实双击安装、签名/公证/Gatekeeper 放行、未捆绑 ffmpeg 均未验证；候选未合并、未打 tag、未发布。
+
+
+## 2026-12-30 · 项目总结与文档交接（公开发行验收待补）
+
+- 范围：从 `origin/main` / `bbb7985` 独立整理 `docs/PROJECT-SUMMARY.md`；中英文 README 添加当前公开下载与总结入口。仅 README/docs，保留历史候选记录，不修改客户端、官网、CI、版本配置或标签。
+- 远端核对：PR #8 已 MERGED；PR #9 仍 OPEN；main CI `52550496684` success。v0.5.4 Release `52551939373` 原流水线重试中，核对时 build-macos queued，gate 与 ci/test、ci/desktop success；尚无经核实的公开 v0.5.4 附件，不能宣称发行完成。
+- 公开包实测：`gh release download v0.5.3` 下载 DMG 与同 tag `SHA256SUMS.txt`，DMG 为 30,122,473 bytes；`shasum -a 256 -c SHA256SUMS.txt` → `OK`；`hdiutil verify <DMG>` → `VALID`。未重做 GUI 安装、Gatekeeper 放行或媒体下载；未使用本地候选哈希代替公开附件。
+- 命令实测：从 `core/` 按总结执行 `uv venv --python 3.12 .venv`、安装 `yt-dlp==2026.12.12`；`version` → `0.5.4`、`health` → `status: ok`、`platforms --json` 成功。桌面和完整构建入口按脚本与 CI 核对，本轮未重新构建；已有候选结果链接原报告，不称为本轮重测。
+- 官网 HTTP 实测：根入口跳转 `/zh/`；`/zh/` 展示 v0.5.0/v0.5.1，Release 链接指向 v0.5.0。官网当前版本落后，未把 PR #9 或 v0.5.4 描述为已部署。
+- 待发布负责人补验：v0.5.4 公开 Release URL、tag/提交、公开 DMG bytes/SHA-256 与同版清单比对、实际包验收、成功 Actions、官网版本及下载链接。总结先保留准确的 v0.5.3 入口；历史文档中的“未打 tag/未合并”按当时日期理解。
+- 文档检查：中英文 README 与总结共 61 个本地 Markdown 文件链接存在；总结 8 个外部入口 HTTP 200；新总结无私人绝对路径或凭据占位；相关 shell 入口 `bash -n` 与 `git diff --check` 通过。
