@@ -485,7 +485,16 @@ write('404.html', `<!doctype html>
 `);
 
 fs.mkdirSync(path.join(OUT, 'assets'), { recursive: true });
+const heroBreakpoints = { heroStack: '980px', heroCompact: '640px' };
 for (const name of fs.readdirSync(path.join(SRC, 'assets'))) {
+  if (name === 'style.css') {
+    let css = fs.readFileSync(path.join(SRC, 'assets', name), 'utf8');
+    for (const [key, value] of Object.entries(heroBreakpoints)) {
+      css = css.replaceAll(`{{${key}}}`, value);
+    }
+    write('assets/style.css', css);
+    continue;
+  }
   fs.copyFileSync(path.join(SRC, 'assets', name), path.join(OUT, 'assets', name));
 }
 write('assets/build-state.json', `${JSON.stringify(SITE.state, null, 2)}\n`);

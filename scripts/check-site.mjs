@@ -182,6 +182,10 @@ for (const [id, routes] of Object.entries(ROUTES)) {
         if (!html.includes(`class="${cls}`) && !html.includes(` ${cls}"`)) fail(`${label}: home page missing ${cls}`);
       }
       const figure = html.match(/<figure class="product-shot">[\s\S]*?<\/figure>/)?.[0] || '';
+      // With a stale stylesheet, a fixed HTML height survives max-width scaling.
+      if (/<img\b[^>]*\sheight\s*=/i.test(figure)) {
+        fail(`${label}: allow the product image to derive its height from its natural ratio`);
+      }
       const screenshotAlt = figure.match(/<img[^>]*\balt="([^"]*)"/)?.[1] || '';
       const screenshotCaption = figure.match(/<figcaption>([\s\S]*?)<\/figcaption>/)?.[1] || '';
       if (!screenshotAlt.includes(`v${SCREENSHOT.version}`)) {
