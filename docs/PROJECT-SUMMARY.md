@@ -100,7 +100,7 @@ cd desktop
 LITCHI_REST_TOKEN='<同一个本机随机令牌>' ./target/release/litchi-desktop
 ```
 
-仅在 macOS arm64、满足 desktop README 的捆绑运行时与构建依赖后，运行 `bash desktop/scripts/build-macos-installer.sh --unsigned-prerelease` 生成本地未签名候选。默认不带该参数的签名构建需要 Developer ID 和公证配置，缺失时应失败，**实际签名路径未验证**。本次文档整理未重建安装包；核心安装、version/health/platforms 与旧公开 v0.5.3 校验命令已在前轮实跑；其余入口按源码/CI 核对，完整构建结果见历史证据。
+仅在 macOS arm64、满足 desktop README 的捆绑运行时与构建依赖后，运行 `bash desktop/scripts/build-macos-installer.sh --unsigned-prerelease` 生成本地未签名候选。默认不带该参数的签名构建需要 Developer ID 和公证配置，缺失时应失败，**实际签名路径未验证**。本次文档整理未重建安装包；核心安装、version/health/platforms 与公开 v0.5.4 校验命令已在前轮实跑；其余入口按源码/CI 核对，完整构建结果见历史证据。
 
 ## 授权、隐私与许可
 
