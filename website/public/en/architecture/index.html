@@ -37,26 +37,27 @@
       <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
     </a>
     <div class="nav-links">
-<a href="/en/start/">Quick start</a>
-      <a href="/en/architecture/" aria-current="page">Architecture</a>
-      <a href="/en/mcp/">Agent</a>
-      <a href="/en/platforms/">Platform matrix</a>
+<a href="/en/macos/">Download</a>
+      <a href="/en/start/">Help</a>
+      <a href="/en/platforms/">Platform limits</a>
+      <a href="/en/architecture/" aria-current="page">Developers</a>
     </div>
     <div class="nav-actions">
       <a class="lang-switch" href="/zh/architecture/" hreflang="zh-CN" lang="zh-CN">简体中文</a>
       <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
-      <a class="nav-cta" href="/en/start/">Get started</a>
+      <a class="nav-cta" href="/en/macos/">Download</a>
       <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
         <span></span><span></span>
       </button>
     </div>
   </nav>
   <div class="mobile-menu" id="mobile-menu" hidden>
-<a href="/en/start/">Quick start</a>
-    <a href="/en/macos/">macOS install</a>
+<a class="mobile-download" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg">Download v0.5.4 · Apple Silicon</a>
+    <a href="/en/macos/">Download &amp; install</a>
+    <a href="/en/start/">Help</a>
+    <a href="/en/platforms/">Platform limits</a>
     <a href="/en/mcp/">MCP quick start</a>
     <a href="/en/architecture/" aria-current="page">Architecture</a>
-    <a href="/en/platforms/">Platform matrix</a>
     <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
   </div>
 </header>
@@ -73,21 +74,21 @@
       <kbd>⌘K</kbd>
     </button>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">GET STARTED</p>
-      <nav class="docs-nav" aria-label="GET STARTED">
-        <a href="/en/start/">Quick start</a>
-        <a href="/en/macos/">macOS install</a>
-        <a href="/en/mcp/">MCP quick start</a>
+      <p class="docs-nav-title">DOWNLOAD &amp; USE</p>
+      <nav class="docs-nav" aria-label="DOWNLOAD &amp; USE">
+        <a href="/en/macos/">Download &amp; install</a>
+        <a href="/en/start/">Help</a>
       </nav>
     </div>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">REFERENCE</p>
-      <nav class="docs-nav" aria-label="REFERENCE">
+      <p class="docs-nav-title">PLATFORMS &amp; DEVELOPERS</p>
+      <nav class="docs-nav" aria-label="PLATFORMS &amp; DEVELOPERS">
+        <a href="/en/platforms/">Platform limits</a>
+        <a href="/en/mcp/">MCP quick start</a>
         <a href="/en/architecture/" aria-current="page">Architecture</a>
-        <a href="/en/platforms/">Platform matrix</a>
       </nav>
     </div>
-    <div class="docs-sidebar-foot">Technical preview · status checked 2026-12-28<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+    <div class="docs-sidebar-foot">Technical preview · status checked 2026-12-30<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
   </aside>
   <div class="docs-content">
     <div class="docs-mobile-bar">
@@ -108,10 +109,10 @@
       <nav class="breadcrumbs" aria-label="Breadcrumbs">
       <ol>
         <li><a href="/en/">Home</a></li>
-        <li><a href="/en/start/">Docs</a></li>
+        <li><a href="/en/macos/">Docs</a></li>
         <li aria-current="page">Architecture</li>
       </ol>
-      <span class="doc-updated">Updated 2026-12-28</span>
+      <span class="doc-updated">Updated 2026-12-30</span>
     </nav>
       <section class="hero">
   <p class="eyebrow">ARCHITECTURE · SYSTEM MAP</p>
@@ -134,7 +135,7 @@
 
 <section>
 <h2 id="s2">Layered structure<a class="heading-anchor" href="#s2" aria-label="Link to this section">#</a></h2>
-<div class="table-wrap">
+<div class="table-wrap" role="region" aria-label="Data table, scroll horizontally" tabindex="0">
 <table>
 <thead><tr><th>Layer</th><th>Components</th><th>Responsibility &amp; boundaries</th></tr></thead>
 <tbody>
@@ -166,7 +167,7 @@
 
 <section>
 <h2 id="s3">Entry-point matrix<a class="heading-anchor" href="#s3" aria-label="Link to this section">#</a></h2>
-<div class="table-wrap">
+<div class="table-wrap" role="region" aria-label="Data table, scroll horizontally" tabindex="0">
 <table>
 <thead><tr><th>Entry</th><th>Transport / auth</th><th>Default state</th><th>Boundaries</th></tr></thead>
 <tbody>
@@ -258,7 +259,6 @@
 </section>
       <nav class="page-nav" aria-label="Docs pagination">
       <a class="page-nav-link prev" href="/en/mcp/"><span>← Previous</span><strong>MCP quick start</strong></a>
-      <a class="page-nav-link next" href="/en/platforms/"><span>Next →</span><strong>Platform matrix</strong></a>
     </nav>
     </article>
   </div>
@@ -275,30 +275,30 @@
         <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
         <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
       </a>
-      <p>An open-source technical reference for lawful, authorized content workflows. One Python core, thin adapters, strict defaults.</p>
+      <p>An open-source macOS downloader for lawful, authorized content. Resolve, choose a format, queue, and save locally in one clear flow.</p>
     </div>
     <div class="footer-col">
-      <h4>DOCS</h4>
-      <a href="/en/start/">Quick start</a>
-      <a href="/en/macos/">macOS install</a>
+      <h4>USE</h4>
+      <a href="/en/macos/">Download &amp; install</a>
+      <a href="/en/start/">Help</a>
+      <a href="/en/platforms/">Platform limits</a>
+    </div>
+    <div class="footer-col">
+      <h4>DEVELOPERS</h4>
       <a href="/en/mcp/">MCP quick start</a>
-    </div>
-    <div class="footer-col">
-      <h4>REFERENCE</h4>
       <a href="/en/architecture/">Architecture</a>
-      <a href="/en/platforms/">Platform matrix</a>
       <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
     </div>
     <div class="footer-col">
       <h4>PROJECT</h4>
-      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4">v0.5.4 Release</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">Security</a>
     </div>
   </div>
   <div class="container footer-bottom">
     <span>© 2026 litchi-download · Apache-2.0</span>
-    <span class="footer-legal">For lawful, authorized content and technical research only. Based on repository docs and release status checked 2026-12-28.</span>
+    <span class="footer-legal">For lawful, authorized content and technical research only. Release status and checksums checked 2026-12-30.</span>
   </div>
 </footer>
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">

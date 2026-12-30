@@ -1,10 +1,23 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadSiteData, sha256 } from './site-config.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'website', 'public');
 const BASE_URL = (process.env.SITE_BASE_URL || 'https://litchi-download.litchiuniverse.com').replace(/\/+$/, '');
+const REPO_URL = 'https://github.com/Brath1024/litchi-download';
+let SITE;
+try {
+  SITE = loadSiteData(ROOT);
+} catch (error) {
+  console.error(`CONFIG FAIL ${error.message}`);
+  process.exit(1);
+}
+const RELEASE = SITE.release;
+const SCREENSHOT = SITE.screenshot;
+const RELEASE_URL = `${REPO_URL}/releases/tag/${RELEASE.tag}`;
+const DOWNLOAD_URL = `${REPO_URL}/releases/download/${RELEASE.tag}/${RELEASE.macos.asset}`;
 
 const ROUTES = {
   home: { zh: '/zh/', en: '/en/' },
@@ -23,6 +36,17 @@ let externalLinks = 0;
 const titles = new Map();
 
 const fail = (msg) => errors.push(msg);
+const compareState = (expected, actual, prefix = '') => {
+  for (const [key, value] of Object.entries(expected)) {
+    const name = prefix ? `${prefix}.${key}` : key;
+    const current = actual && typeof actual === 'object' ? actual[key] : undefined;
+    if (value && typeof value === 'object') {
+      compareState(value, current, name);
+    } else if (!Object.is(current, value)) {
+      fail(`stale build: ${name} is ${JSON.stringify(current)}, current config is ${JSON.stringify(value)}; rerun node scripts/build-site.mjs`);
+    }
+  }
+};
 const decode = (s) => s
   .replaceAll('&amp;', '&')
   .replaceAll('&lt;', '<')
@@ -62,6 +86,7 @@ for (const file of files) {
 
 const htmlByRoute = new Map();
 const canonicalByRoute = new Map();
+const descriptionByRoute = new Map();
 for (const [id, routes] of Object.entries(ROUTES)) {
   for (const lang of ['zh', 'en']) {
     const rel = path.join(routes[lang], 'index.html');
@@ -85,7 +110,11 @@ for (const [id, routes] of Object.entries(ROUTES)) {
     }
     const description = matchOne(html, /<meta name="description" content="([^"]*)"/, 'meta description', label);
     if (description) {
+      descriptionByRoute.set(`${id}:${lang}`, description);
       if (description.length < 40 || description.length > 170) warnings.push(`${label}: description length ${description.length} (recommended 40-160)`);
+      if ((id === 'home' || id === 'macos') && !description.includes(RELEASE.version)) {
+        fail(`${label}: meta description does not mention current release ${RELEASE.version}`);
+      }
     }
 
     const expectedCanonical = `${BASE_URL}${routes[lang]}`;
@@ -108,12 +137,24 @@ for (const [id, routes] of Object.entries(ROUTES)) {
     if (/\son[a-z]+\s*=\s*["']/i.test(html)) warnings.push(`${label}: inline event handler found; verify CSP`);
     if (/href="javascript:/i.test(html)) fail(`${label}: javascript: link not allowed`);
 
+    if (id === 'home' || id === 'macos') {
+      if (!html.includes(`href="${DOWNLOAD_URL}"`)) fail(`${label}: missing current DMG download link`);
+      if (!html.includes(`href="${RELEASE_URL}"`)) fail(`${label}: missing current explicit release tag link`);
+    }
+
     for (const m of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
       const raw = decode(m[1]);
       if (raw.startsWith('http://') || raw.startsWith('https://')) {
         externalLinks += 1;
-        if (/releases\/(tag|download)\/v0\.5\.1/.test(raw) || /\.dmg(\?|$)/i.test(raw)) {
-          fail(`${label}: links to unpublished v0.5.1 DMG or release: ${raw}`);
+        if (/\/releases\/latest(?:\/|$)/.test(raw)) {
+          fail(`${label}: release link must name the pre-release tag, not releases/latest: ${raw}`);
+        }
+        const releaseVersion = raw.match(/\/releases\/(?:tag|download)\/(v[^/#?]+)/);
+        if (releaseVersion && releaseVersion[1] !== RELEASE.tag) {
+          fail(`${label}: release link version ${releaseVersion[1]} does not match ${RELEASE.tag}: ${raw}`);
+        }
+        if (/\.dmg(\?|$)/i.test(raw) && raw !== DOWNLOAD_URL) {
+          fail(`${label}: DMG link does not match website/release.json: ${raw}`);
         }
         continue;
       }
@@ -137,8 +178,21 @@ for (const [id, routes] of Object.entries(ROUTES)) {
     }
 
     if (id === 'home') {
-      for (const cls of ['home-hero', 'hero-visual', 'orbit-stage', 'manifesto', 'bento', 'doc-entries', 'status-panel', 'cta-band']) {
+      for (const cls of ['home-hero', 'hero-visual', 'product-shot', 'manifesto', 'bento', 'doc-entries', 'status-panel', 'cta-band']) {
         if (!html.includes(`class="${cls}`) && !html.includes(` ${cls}"`)) fail(`${label}: home page missing ${cls}`);
+      }
+      const figure = html.match(/<figure class="product-shot">[\s\S]*?<\/figure>/)?.[0] || '';
+      const screenshotAlt = figure.match(/<img[^>]*\balt="([^"]*)"/)?.[1] || '';
+      const screenshotCaption = figure.match(/<figcaption>([\s\S]*?)<\/figcaption>/)?.[1] || '';
+      if (!screenshotAlt.includes(`v${SCREENSHOT.version}`)) {
+        fail(`${label}: product screenshot alt text is not labeled v${SCREENSHOT.version}`);
+      }
+      if (!screenshotCaption.includes(`v${SCREENSHOT.version}`)) {
+        fail(`${label}: product screenshot caption is not labeled v${SCREENSHOT.version}`);
+      }
+      if (SCREENSHOT.version !== RELEASE.version
+        && (screenshotAlt.includes(`v${RELEASE.version}`) || screenshotCaption.includes(`v${RELEASE.version}`))) {
+        fail(`${label}: product screenshot uses current release v${RELEASE.version} instead of screenshot v${SCREENSHOT.version}`);
       }
     } else {
       for (const marker of ['class="doc-shell"', 'class="docs-sidebar"', 'class="doc-sheet"', 'class="docs-toc"', 'class="breadcrumbs"', 'class="page-nav"', 'id="search-dialog"', 'data-docs-toggle', 'data-search-open']) {
@@ -155,6 +209,12 @@ for (const [id, routes] of Object.entries(ROUTES)) {
       if (!/<(h2|h3)[^>]*>[\s\S]*?<a class="heading-anchor"/.test(html)) fail(`${label}: headings missing anchor links`);
       const pageNavLinks = (html.match(/class="page-nav-link/g) || []).length;
       if (pageNavLinks < 1) fail(`${label}: missing prev/next link`);
+    }
+
+    const tableWraps = (html.match(/<div class="table-wrap"/g) || []).length;
+    const accessibleTables = (html.match(/<div class="table-wrap" role="region" aria-label="[^"]+" tabindex="0">/g) || []).length;
+    if (accessibleTables !== tableWraps) {
+      fail(`${label}: ${tableWraps - accessibleTables} scrollable table wrapper(s) missing role="region", aria-label, or tabindex="0"`);
     }
   }
 }
@@ -209,8 +269,12 @@ else {
   }
 }
 
-for (const name of ['style.css', 'site.js', 'mark.svg', 'favicon.svg', 'search-index.json']) {
+for (const name of ['style.css', 'site.js', 'mark.svg', 'favicon.svg', 'app.png', 'search-index.json']) {
   if (!fs.existsSync(path.join(OUT, 'assets', name))) fail(`missing assets/${name}`);
+}
+const appPng = path.join(OUT, 'assets', 'app.png');
+if (fs.existsSync(appPng) && sha256(appPng) !== SCREENSHOT.sha256) {
+  fail('assets/app.png does not match website/screenshot.json sha256');
 }
 const favicon = fs.existsSync(path.join(OUT, 'assets', 'favicon.svg')) ? fs.readFileSync(path.join(OUT, 'assets', 'favicon.svg'), 'utf8') : '';
 if (!favicon.includes('lychee') || !favicon.includes('stream')) fail('favicon.svg does not look like the lychee-ring brand icon');
@@ -243,6 +307,9 @@ else {
         }
         const expectedUrl = `${BASE_URL}${ROUTES[id][lang]}`;
         if (entry.url !== expectedUrl) fail(`search-index.json ${id}:${lang} url ${entry.url} != ${expectedUrl}`);
+        if (entry.description !== descriptionByRoute.get(`${id}:${lang}`)) {
+          fail(`search-index.json ${id}:${lang} description differs from page meta description`);
+        }
         if (!entry.headings || !entry.headings.length) fail(`search-index.json ${id}:${lang} has no headings`);
         if (!entry.body || entry.body.length < 200) fail(`search-index.json ${id}:${lang} has no body text`);
         const html = htmlByRoute.get(`${id}:${lang}`) || '';
@@ -254,6 +321,19 @@ else {
   } else if (index !== null) {
     fail('search-index.json must be a JSON array');
   }
+}
+
+const stateFile = path.join(OUT, 'assets', 'build-state.json');
+if (!fs.existsSync(stateFile)) {
+  fail('missing assets/build-state.json; run node scripts/build-site.mjs');
+} else {
+  let state = null;
+  try {
+    state = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+  } catch (err) {
+    fail(`assets/build-state.json is not valid JSON: ${err.message}`);
+  }
+  if (state) compareState(SITE.state, state);
 }
 
 for (const file of files) {

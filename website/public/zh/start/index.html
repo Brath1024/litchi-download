@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>快速开始 — litchi-download 文档</title>
-<meta name="description" content="从本机合成媒体开始 litchi-download：安装 Python 核心与 yt-dlp、运行 CLI 与 stdio MCP、执行 60 个本机回环回归用例，并了解默认网络与安全边界。">
+<title>使用帮助 — litchi-download</title>
+<meta name="description" content="litchi-download 首次使用与失败排查：确认系统与签名状态、解析并下载链接、找到文件与 manifest，处理 Gatekeeper、Cookie、ffmpeg 与取消问题。">
 <link rel="canonical" href="https://litchi-download.litchiuniverse.com/zh/start/">
 <link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/start/">
 <link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/start/">
 <link rel="alternate" hreflang="x-default" href="https://litchi-download.litchiuniverse.com/zh/start/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="litchi-download">
-<meta property="og:title" content="快速开始 — litchi-download 文档">
-<meta property="og:description" content="从本机合成媒体开始 litchi-download：安装 Python 核心与 yt-dlp、运行 CLI 与 stdio MCP、执行 60 个本机回环回归用例，并了解默认网络与安全边界。">
+<meta property="og:title" content="使用帮助 — litchi-download">
+<meta property="og:description" content="litchi-download 首次使用与失败排查：确认系统与签名状态、解析并下载链接、找到文件与 manifest，处理 Gatekeeper、Cookie、ffmpeg 与取消问题。">
 <meta property="og:url" content="https://litchi-download.litchiuniverse.com/zh/start/">
 <meta property="og:locale" content="zh_CN">
 <meta name="twitter:card" content="summary">
@@ -37,26 +37,27 @@
       <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
     </a>
     <div class="nav-links">
-<a href="/zh/start/" aria-current="page">快速开始</a>
-      <a href="/zh/architecture/">架构</a>
-      <a href="/zh/mcp/">Agent 接入</a>
-      <a href="/zh/platforms/">平台矩阵</a>
+<a href="/zh/macos/">下载</a>
+      <a href="/zh/start/" aria-current="page">帮助</a>
+      <a href="/zh/platforms/">平台边界</a>
+      <a href="/zh/architecture/">开发者</a>
     </div>
     <div class="nav-actions">
       <a class="lang-switch" href="/en/start/" hreflang="en" lang="en">English</a>
       <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
-      <a class="nav-cta" href="/zh/start/">开始使用</a>
+      <a class="nav-cta" href="/zh/macos/">下载</a>
       <button class="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="mobile-menu">
         <span></span><span></span>
       </button>
     </div>
   </nav>
   <div class="mobile-menu" id="mobile-menu" hidden>
-<a href="/zh/start/" aria-current="page">快速开始</a>
-    <a href="/zh/macos/">macOS 安装</a>
+<a class="mobile-download" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg">下载 v0.5.4 · Apple Silicon</a>
+    <a href="/zh/macos/">下载与安装</a>
+    <a href="/zh/start/" aria-current="page">使用帮助</a>
+    <a href="/zh/platforms/">平台与边界</a>
     <a href="/zh/mcp/">MCP 快速入门</a>
     <a href="/zh/architecture/">架构总览</a>
-    <a href="/zh/platforms/">平台实测矩阵</a>
     <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
   </div>
 </header>
@@ -73,21 +74,21 @@
       <kbd>⌘K</kbd>
     </button>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">开始使用</p>
-      <nav class="docs-nav" aria-label="开始使用">
-        <a href="/zh/start/" aria-current="page">快速开始</a>
-        <a href="/zh/macos/">macOS 安装</a>
-        <a href="/zh/mcp/">MCP 快速入门</a>
+      <p class="docs-nav-title">下载与使用</p>
+      <nav class="docs-nav" aria-label="下载与使用">
+        <a href="/zh/macos/">下载与安装</a>
+        <a href="/zh/start/" aria-current="page">使用帮助</a>
       </nav>
     </div>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">参考</p>
-      <nav class="docs-nav" aria-label="参考">
+      <p class="docs-nav-title">平台与开发</p>
+      <nav class="docs-nav" aria-label="平台与开发">
+        <a href="/zh/platforms/">平台与边界</a>
+        <a href="/zh/mcp/">MCP 快速入门</a>
         <a href="/zh/architecture/">架构总览</a>
-        <a href="/zh/platforms/">平台实测矩阵</a>
       </nav>
     </div>
-    <div class="docs-sidebar-foot">技术预览 · 状态核对 2026-12-28<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+    <div class="docs-sidebar-foot">技术预览 · 状态核对 2026-12-30<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
   </aside>
   <div class="docs-content">
     <div class="docs-mobile-bar">
@@ -103,113 +104,107 @@
     <article class="doc-sheet">
       <details class="toc-mobile">
         <summary>本页目录</summary>
-        <ul class="toc-list"><li><a href="#s1">前置条件</a></li><li><a href="#s2">1. 安装 Python 核心</a></li><li><a href="#s3">2. 自制媒体 quickstart（仅本机）</a></li><li><a href="#s4">3. 接入 stdio MCP</a></li><li><a href="#s5">4. 运行本机回归</a></li><li><a href="#s6">接下来</a></li></ul>
+        <ul class="toc-list"><li><a href="#s1">开始前确认</a></li><li><a href="#s2">完成第一次下载</a></li><li><a href="#s3">失败排查</a><ul><li class="toc-h3"><a href="#s3-1">macOS 无法验证，或阻止打开应用</a></li><li class="toc-h3"><a href="#s3-2">顶部没有显示“核心已连接”</a></li><li class="toc-h3"><a href="#s3-3">解析失败或不支持该链接</a></li><li class="toc-h3"><a href="#s3-4">提示需要 Cookie，或钥匙串权限不足</a></li><li class="toc-h3"><a href="#s3-5">下载后没有声音，或提示 ffmpeg 不可用</a></li><li class="toc-h3"><a href="#s3-6">无法取消，或任务长期没有结束</a></li><li class="toc-h3"><a href="#s3-7">任务显示已完成，但找不到文件</a></li><li class="toc-h3"><a href="#s3-8">CLI 或 MCP 返回 network_disabled</a></li></ul></li><li><a href="#s4">隐私与数据</a></li><li><a href="#s5">开发者入口</a></li></ul>
       </details>
       <nav class="breadcrumbs" aria-label="面包屑">
       <ol>
         <li><a href="/zh/">首页</a></li>
-        <li><a href="/zh/start/">文档</a></li>
-        <li aria-current="page">快速开始</li>
+        <li><a href="/zh/macos/">文档</a></li>
+        <li aria-current="page">使用帮助</li>
       </ol>
-      <span class="doc-updated">更新于 2026-12-28</span>
+      <span class="doc-updated">更新于 2026-12-30</span>
     </nav>
       <section class="hero">
-  <p class="eyebrow">快速开始 · START HERE</p>
-  <h1>快速开始</h1>
-  <p class="lead">从本机合成媒体跑通一条完整链路：安装 Python 核心与锁定版本的 yt-dlp，通过 CLI 解析并下载自制 1 秒视频，再按需接入 stdio MCP。<strong>以下步骤只使用本机回环 fixtures 与合成媒体，不访问第三方站点。</strong></p>
+  <p class="eyebrow">HELP · FIRST RUN &amp; TROUBLESHOOTING</p>
+  <h1>首次使用与排查</h1>
+  <p class="lead">先在桌面端完成一次下载：解析、选择格式、进入队列、取得本地文件。遇到问题时，先确认你卡在哪一步，再按对应原因处理；不要用绕过安全或访问控制来“恢复正常”。</p>
   <p class="actions">
-    <a class="button primary" href="/zh/macos/">macOS 安装</a>
-    <a class="button" href="/zh/mcp/">MCP 快速入门</a>
-    <a class="button" href="/zh/architecture/">架构总览</a>
+    <a class="button primary" href="/zh/macos/">下载与安装</a>
+    <a class="button" href="#troubleshooting">失败排查</a>
+    <a class="button" href="#privacy">隐私与数据</a>
+    <a class="button" href="#developer">开发者入口</a>
   </p>
 </section>
 
 <div class="callout warn">
-  <p><strong>仅用于合法、获授权的内容与技术研究。</strong>请遵守目标平台服务条款、robots 协议与著作权法律；不绕过 DRM、付费墙、验证码、风控或访问控制；不内置账号、Cookie 或任何密钥。</p>
+  <p><strong>仅用于合法、获授权的内容。</strong>请遵守目标平台条款、robots 规则与著作权法律；不绕过 DRM、付费墙、验证码、风控或访问控制。安装包不内置账号、Cookie 或密钥。</p>
 </div>
 
-<section>
-<h2 id="s1">前置条件<a class="heading-anchor" href="#s1" aria-label="链接到本节">#</a></h2>
+<section id="before">
+<h2 id="s1">开始前确认<a class="heading-anchor" href="#s1" aria-label="链接到本节">#</a></h2>
 <ul class="list">
-  <li>Python ≥ 3.11（项目以 uv 管理 CPython 3.12）与 <code>uv</code>；</li>
-  <li><code>ffmpeg</code> / <code>ffprobe</code>（用于音视频合并与合成测试媒体）；</li>
-  <li>Go ≥ 1.22（仅可选构建回环采集服务）。</li>
+  <li><strong>桌面系统：</strong>仅 macOS 11.0+ Apple Silicon（arm64）。没有 x86_64、universal、Windows 或 Linux 桌面安装包。</li>
+  <li><strong>发布状态：</strong>当前是 v0.5.4 GitHub 预发行版，<strong>未签名、未公证</strong>。macOS 可能阻止运行；先核对来源与 SHA-256，本项目不提供 Gatekeeper 绕过步骤。</li>
+  <li><strong>ffmpeg：</strong>单文件下载无需 ffmpeg；合并独立音视频流时需要你自行安装，应用不会捆绑或静默安装。</li>
+  <li><strong>链接：</strong>只处理你有权下载的公开或本机授权目标。平台登记不等于已经实测支持，详见 <a href="/zh/platforms/">平台实测边界</a>。</li>
 </ul>
-<p>以下命令均从仓库根目录开始。仓库地址：<a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a>。</p>
 </section>
 
-<section>
-<h2 id="s2">1. 安装 Python 核心<a class="heading-anchor" href="#s2" aria-label="链接到本节">#</a></h2>
-<pre><code>cd core
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python 'yt-dlp==2026.12.12'
-
-PYTHONPATH=src .venv/bin/python -m litchi_download version
-PYTHONPATH=src .venv/bin/python -m litchi_download health
-PYTHONPATH=src .venv/bin/python -m litchi_download platforms --json</code></pre>
-<p><code>platforms --json</code> 离线读取 15 个平台的登记与合规探测快照；<strong>不代表平台可用或已覆盖</strong>。</p>
+<section id="first-run">
+<h2 id="s2">完成第一次下载<a class="heading-anchor" href="#s2" aria-label="链接到本节">#</a></h2>
+<ol class="list">
+  <li><strong>下载并校验：</strong>从 <a href="/zh/macos/#download">下载与安装</a> 取得 v0.5.4 DMG 与同一 Release 的校验文件，并完成 <a href="/zh/macos/#verify">SHA-256 校验</a>。</li>
+  <li><strong>打开应用：</strong>顶部应显示 <strong>核心已连接 · v0.5.4</strong>。这表示随包核心已通过固定 <code>127.0.0.1</code> 接口连接；应用启动时不会访问你的默认浏览器 Cookie。</li>
+  <li><strong>粘贴并解析：</strong>输入合法、获授权的 http(s) 链接，Cookie 保持“不使用（匿名）”，点击<strong>解析链接</strong>。解析只读取标题、来源与格式，不会自动下载。</li>
+  <li><strong>选择格式：</strong>解析成功后检查标题和来源，选择默认最佳或列表中的具体格式；确认后点击<strong>下载所选格式</strong>。</li>
+  <li><strong>查看队列：</strong>任务会显示排队中、下载中、已完成、失败或已取消，并显示进度；活动任务可以取消。失败原因会显示在队列或解析区，不会伪装成成功。</li>
+  <li><strong>找到文件：</strong>输出位于 <code>~/Downloads/litchi-download/&lt;taskId&gt;</code>。任务行会显示保存的文件数；目录中的 <code>manifest.json</code> 记录文件大小与 SHA-256，可用于核对文件完整性。</li>
+</ol>
+<div class="callout">
+  <p><strong>解析成功不等于平台长期可用。</strong>第三方页面与提取器会变化。解析或下载失败时，请按下方清单检查链接、格式、Cookie 与 ffmpeg，而不是关闭防护或绕过限制。</p>
+</div>
 </section>
 
-<section>
-<h2 id="s3">2. 自制媒体 quickstart（仅本机）<a class="heading-anchor" href="#s3" aria-label="链接到本节">#</a></h2>
-<p>用 ffmpeg 生成 1 秒合成视频，并通过 <code>127.0.0.1</code> 回环 HTTP 提供，再用 CLI 解析并下载；不访问任何第三方站点。</p>
-<pre><code>DEMO="$(mktemp -d)"
-mkdir -p "$DEMO/out"
-ffmpeg -hide_banner -loglevel error -y \
-  -f lavfi -i "testsrc=size=320x240:rate=15:duration=1" \
-  -f lavfi -i "sine=frequency=440:duration=1" \
-  -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$DEMO/clip.mp4"
-python3 -m http.server 18765 --bind 127.0.0.1 --directory "$DEMO" >/dev/null 2>&1 &
-SERVER_PID=$!
-sleep 0.5
-cd core
-PYTHONPATH=src .venv/bin/python -m litchi_download resolve http://127.0.0.1:18765/clip.mp4
-PYTHONPATH=src .venv/bin/python -m litchi_download download http://127.0.0.1:18765/clip.mp4 --output "$DEMO/out"
-cd ..
-kill "$SERVER_PID"
-ls "$DEMO/out"</code></pre>
-<p>输出目录会包含媒体文件与 <code>manifest.json</code>（含文件大小与 SHA-256 校验值，符合 <code>contracts/manifest.schema.json</code>）。若 <code>18765</code> 端口被占用，替换为其他本机端口即可。</p>
+<section id="troubleshooting">
+<h2 id="s3">失败排查<a class="heading-anchor" href="#s3" aria-label="链接到本节">#</a></h2>
+<h3 id="s3-1">macOS 无法验证，或阻止打开应用<a class="heading-anchor" href="#s3-1" aria-label="链接到本节">#</a></h3>
+<p>这是当前预发行版<strong>未签名、未公证</strong>的已知边界。先确认文件来自 <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4">v0.5.4 Release</a> 且 SHA-256 一致；若 macOS 仍阻止，请停止操作。不要关闭 Gatekeeper 或修改系统安全设置；需要系统完整信任时，等待签名版本或从源码了解构建。</p>
+<h3 id="s3-2">顶部没有显示“核心已连接”<a class="heading-anchor" href="#s3-2" aria-label="链接到本节">#</a></h3>
+<p>先退出并重新打开应用。若仍失败，重新核对 DMG 哈希后重新安装应用；不要用未经验证的文件替换随包组件。开发者环境检查见 <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a>。</p>
+<h3 id="s3-3">解析失败或不支持该链接<a class="heading-anchor" href="#s3-3" aria-label="链接到本节">#</a></h3>
+<p>先在浏览器确认链接可访问且你有权处理该内容，并检查是否使用了受支持的页面地址。错误会显示在解析区。平台页面可能改版，短链、图文、图集、直播或受保护内容不一定受支持；不要用 Cookie 或登录态绕过访问控制。</p>
+<h3 id="s3-4">提示需要 Cookie，或钥匙串权限不足<a class="heading-anchor" href="#s3-4" aria-label="链接到本节">#</a></h3>
+<p>默认请求是匿名的。只有确有需要时，才在“Cookie 来源”中显式选择一个本机浏览器，或点击按钮选择自己的 cookie 文件；两者互斥，可清除以恢复匿名。若 macOS 钥匙串拒绝访问，按系统提示决定是否授权，或改用自己的 cookie 文件。失败不会自动读取默认浏览器。</p>
+<h3 id="s3-5">下载后没有声音，或提示 ffmpeg 不可用<a class="heading-anchor" href="#s3-5" aria-label="链接到本节">#</a></h3>
+<p>应用不捆绑 ffmpeg / ffprobe。单文件格式可以直接下载；需要合并独立音视频流时，请自行安装 ffmpeg，并确认应用能够找到它，然后重新解析和下载。</p>
+<h3 id="s3-6">无法取消，或任务长期没有结束<a class="heading-anchor" href="#s3-6" aria-label="链接到本节">#</a></h3>
+<p>活动任务支持协作取消，取消后应进入“已取消”。如果源站完全停止发送数据，取消可能等待下一次读取返回或超时，不会瞬间结束。不要同时反复点击取消；先检查网络与源站状态。</p>
+<h3 id="s3-7">任务显示已完成，但找不到文件<a class="heading-anchor" href="#s3-7" aria-label="链接到本节">#</a></h3>
+<p>在 <code>~/Downloads/litchi-download/</code> 下查找对应任务目录，目录内应有媒体文件和 <code>manifest.json</code>。核对任务行中的目录提示与 manifest 中的文件名、大小、SHA-256；路径由启动核心时的输出目录固定控制，页面不能提交任意路径。</p>
+<h3 id="s3-8">CLI 或 MCP 返回 <code>network_disabled</code><a class="heading-anchor" href="#s3-8" aria-label="链接到本节">#</a></h3>
+<p>这是有意默认值。只有你在受信本机流程中显式启动核心并传入 <code>--allow-network</code>，URL 解析、格式与下载工具才会启用；该开关不是沙箱。详见 <a href="/zh/mcp/">MCP 快速入门</a>。</p>
 </section>
 
-<section>
-<h2 id="s4">3. 接入 stdio MCP<a class="heading-anchor" href="#s4" aria-label="链接到本节">#</a></h2>
-<p>MCP 客户端显式拉起 <code>python -m litchi_download mcp</code>，通过 stdio JSON-RPC 2.0 暴露 11 个固定工具，不监听网络。</p>
-<pre><code>cd &lt;repo&gt;
-PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
-  --output-dir /absolute/path/to/downloads
-
-# 仅受信本机测试/桌面流程需要 URL 网络工具时显式追加：
-#   --allow-network</code></pre>
-<p>URL 解析、格式与下载默认返回 <code>network_disabled</code>，只有受信本机 / 桌面流程显式加 <code>--allow-network</code> 才开启。<a href="/zh/mcp/">查看 11 个工具与 Claude Code / Codex / Cursor 配置 →</a></p>
-</section>
-
-<section>
-<h2 id="s5">4. 运行本机回归<a class="heading-anchor" href="#s5" aria-label="链接到本节">#</a></h2>
-<pre><code>cd capture
-test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./... && go build -o bin/litchi-capture ./cmd/litchi-capture
-
-cd ../core
-LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin/python -m unittest discover -s tests</code></pre>
-<p>Python 核心包含 60 个本机回环 / 防御性回归用例；Go 采集服务默认禁用，仅面向显式配置的本机回环 HTTP 测试源。</p>
-</section>
-
-<section>
-<h2 id="s6">接下来<a class="heading-anchor" href="#s6" aria-label="链接到本节">#</a></h2>
+<section id="privacy">
+<h2 id="s4">隐私与数据<a class="heading-anchor" href="#s4" aria-label="链接到本节">#</a></h2>
 <ul class="list">
-  <li><a href="/zh/macos/">macOS 安装与发布状态</a> — 已发布的 v0.5.0 prerelease、校验值与未发布项说明。</li>
-  <li><a href="/zh/mcp/">MCP 快速入门</a> — 11 个工具、默认安全边界与客户端配置。</li>
-  <li><a href="/zh/architecture/">架构总览</a> — 分层、入口矩阵、共享契约与桌面端同栈关系。</li>
-  <li><a href="/zh/platforms/">平台实测矩阵</a> — 15 平台只读登记与合规探测快照。</li>
+  <li><strong>固定回环桥接：</strong>桌面页面只调用固定 <code>127.0.0.1</code> 核心；不开放 shell、任意路径、任意本机请求或远端 UI。</li>
+  <li><strong>Cookie 默认匿名：</strong>只有你显式选择浏览器或 cookie 文件后，该来源才在本机交给 yt-dlp；不打印、保存、上传，也不写入 payload、manifest 或日志。选择 cookie 文件时，界面只显示文件名。</li>
+  <li><strong>本地文件：</strong>下载结果与 <code>manifest.json</code> 保存在本机下载目录；应用不内置账号、Cookie 或密钥，也没有远端 UI。</li>
+  <li><strong>不接管网络：</strong>不安装 CA、不做 TLS 拦截或解密、不修改系统代理、不采集第三方流量。</li>
+  <li><strong>核心状态：</strong>状态目录按用户隔离；日志不记录令牌、查询参数、请求头或请求体。</li>
+</ul>
+<p>安全策略与报告方式见 <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">SECURITY.md</a>。</p>
+</section>
+
+<section id="developer">
+<h2 id="s5">开发者入口<a class="heading-anchor" href="#s5" aria-label="链接到本节">#</a></h2>
+<p>桌面端、CLI、stdio MCP 与仅回环 REST 共用同一个 Python 核心，读取同一套 JSON 契约。桌面端内置 CPython 与 yt-dlp，使用它不需要另外安装 Python；从源码开发、运行本机合成媒体示例或接回环采集时，按仓库文档准备工具链。</p>
+<ul class="list">
+  <li><a href="/zh/mcp/">MCP 快速入门</a>：11 个固定工具、客户端配置、默认网络边界。</li>
+  <li><a href="/zh/architecture/">架构总览</a>：分层、入口矩阵、共享契约与桌面端同栈关系。</li>
+  <li><a href="https://github.com/Brath1024/litchi-download#快速开始">README · 快速开始</a>：Python 核心、CLI 与本机回环合成媒体命令。</li>
+  <li><a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a>：桌面端实现、验证证据与工具链。</li>
 </ul>
 </section>
       <nav class="page-nav" aria-label="文档翻页">
-      
-      <a class="page-nav-link next" href="/zh/macos/"><span>下一页 →</span><strong>macOS 安装</strong></a>
+      <a class="page-nav-link prev" href="/zh/macos/"><span>← 上一页</span><strong>下载与安装</strong></a>
+      <a class="page-nav-link next" href="/zh/platforms/"><span>下一页 →</span><strong>平台与边界</strong></a>
     </nav>
     </article>
   </div>
   <aside class="docs-toc" aria-label="本页目录">
-    <p class="toc-title">本页目录</p><ul class="toc-list"><li><a href="#s1">前置条件</a></li><li><a href="#s2">1. 安装 Python 核心</a></li><li><a href="#s3">2. 自制媒体 quickstart（仅本机）</a></li><li><a href="#s4">3. 接入 stdio MCP</a></li><li><a href="#s5">4. 运行本机回归</a></li><li><a href="#s6">接下来</a></li></ul>
+    <p class="toc-title">本页目录</p><ul class="toc-list"><li><a href="#s1">开始前确认</a></li><li><a href="#s2">完成第一次下载</a></li><li><a href="#s3">失败排查</a><ul><li class="toc-h3"><a href="#s3-1">macOS 无法验证，或阻止打开应用</a></li><li class="toc-h3"><a href="#s3-2">顶部没有显示“核心已连接”</a></li><li class="toc-h3"><a href="#s3-3">解析失败或不支持该链接</a></li><li class="toc-h3"><a href="#s3-4">提示需要 Cookie，或钥匙串权限不足</a></li><li class="toc-h3"><a href="#s3-5">下载后没有声音，或提示 ffmpeg 不可用</a></li><li class="toc-h3"><a href="#s3-6">无法取消，或任务长期没有结束</a></li><li class="toc-h3"><a href="#s3-7">任务显示已完成，但找不到文件</a></li><li class="toc-h3"><a href="#s3-8">CLI 或 MCP 返回 network_disabled</a></li></ul></li><li><a href="#s4">隐私与数据</a></li><li><a href="#s5">开发者入口</a></li></ul>
   </aside>
 </div>
 <div class="docs-scrim" data-docs-scrim hidden></div>
@@ -221,30 +216,30 @@ LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin
         <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
         <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
       </a>
-      <p>面向合法、获授权内容工作流的开源技术参考实现。Python 统一核心，薄适配器，默认收紧。</p>
+      <p>面向合法、获授权内容的开源 macOS 下载器。解析、格式、队列与本地文件，一套清晰流程。</p>
     </div>
     <div class="footer-col">
-      <h4>文档</h4>
-      <a href="/zh/start/">快速开始</a>
-      <a href="/zh/macos/">macOS 安装</a>
+      <h4>使用</h4>
+      <a href="/zh/macos/">下载与安装</a>
+      <a href="/zh/start/">使用帮助</a>
+      <a href="/zh/platforms/">平台与边界</a>
+    </div>
+    <div class="footer-col">
+      <h4>开发</h4>
       <a href="/zh/mcp/">MCP 快速入门</a>
-    </div>
-    <div class="footer-col">
-      <h4>参考</h4>
       <a href="/zh/architecture/">架构总览</a>
-      <a href="/zh/platforms/">平台实测矩阵</a>
       <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
     </div>
     <div class="footer-col">
       <h4>项目</h4>
-      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4">v0.5.4 Release</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">安全策略</a>
     </div>
   </div>
   <div class="container footer-bottom">
     <span>© 2026 litchi-download · Apache-2.0</span>
-    <span class="footer-legal">仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。</span>
+    <span class="footer-legal">仅用于合法、获授权的内容与技术研究。发布状态与校验值核对至 2026-12-30。</span>
   </div>
 </footer>
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">

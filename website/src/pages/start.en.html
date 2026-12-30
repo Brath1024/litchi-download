@@ -1,93 +1,87 @@
 <!--
-title: Quick start — litchi-download Docs
-description: Start litchi-download with local synthetic media: install the Python core and yt-dlp, run CLI and stdio MCP, run 60 local tests, and review network boundaries.
+title: Help — litchi-download
+description: First use and troubleshooting for litchi-download: confirm requirements, download a link, find files, and handle system, cookie, ffmpeg, and cancel issues.
 -->
 <section class="hero">
-  <p class="eyebrow">QUICK START · START HERE</p>
-  <h1>Quick start</h1>
-  <p class="lead">Run one complete path with local synthetic media: install the Python core and the pinned yt-dlp version, resolve and download a 1-second self-made clip through the CLI, then connect stdio MCP if needed. <strong>Every step below uses only local loopback fixtures and synthetic media — no third-party site is contacted.</strong></p>
+  <p class="eyebrow">HELP · FIRST RUN &amp; TROUBLESHOOTING</p>
+  <h1>First use &amp; troubleshooting</h1>
+  <p class="lead">Complete one download in the desktop app: resolve, choose a format, enter the queue, and find the local files. When something fails, identify the step first and handle its cause; do not “fix” it by bypassing security or access controls.</p>
   <p class="actions">
-    <a class="button primary" href="/en/macos/">macOS install</a>
-    <a class="button" href="/en/mcp/">MCP quick start</a>
-    <a class="button" href="/en/architecture/">Architecture</a>
+    <a class="button primary" href="/en/macos/">Download &amp; install</a>
+    <a class="button" href="#troubleshooting">Troubleshooting</a>
+    <a class="button" href="#privacy">Privacy &amp; data</a>
+    <a class="button" href="#developer">Developer entry</a>
   </p>
 </section>
 
 <div class="callout warn">
-  <p><strong>For lawful, authorized content and technical research only.</strong> Respect target-platform terms, robots rules, and copyright law; never bypass DRM, paywalls, CAPTCHAs, risk controls, or access controls. The repository contains no accounts, cookies, or secrets.</p>
+  <p><strong>For lawful, authorized content only.</strong> Respect target-platform terms, robots rules, and copyright law; do not bypass DRM, paywalls, CAPTCHAs, risk controls, or access controls. The installer contains no built-in accounts, cookies, or keys.</p>
 </div>
 
-<section>
-<h2>Prerequisites</h2>
+<section id="before">
+<h2>Before you start</h2>
 <ul class="list">
-  <li>Python ≥ 3.11 (the project manages CPython 3.12 with uv) and <code>uv</code>;</li>
-  <li><code>ffmpeg</code> / <code>ffprobe</code> (media merging and synthetic test media);</li>
-  <li>Go ≥ 1.22 (optional, only to build the loopback capture service).</li>
+  <li><strong>Desktop system:</strong> macOS {{macos_min}}+ Apple Silicon ({{macos_arch}}) only. There are no x86_64, universal, Windows, or Linux desktop installers.</li>
+  <li><strong>Release state:</strong> the current build is a v{{release_version}} GitHub pre-release and is <strong>unsigned and unnotarized</strong>. macOS may block it; check the source and SHA-256 first. This project provides no Gatekeeper bypass steps.</li>
+  <li><strong>ffmpeg:</strong> single-file downloads do not need it; merging separate audio and video streams uses a user-installed ffmpeg. The app neither bundles nor silently installs it.</li>
+  <li><strong>Links:</strong> process only public or locally authorized targets you are entitled to download. A registry entry is not proof of tested support; see <a href="/en/platforms/">platform tested limits</a>.</li>
 </ul>
-<p>Run the commands below from the repository root: <a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a>.</p>
 </section>
 
-<section>
-<h2>1. Install the Python core</h2>
-<pre><code>cd core
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python 'yt-dlp==2026.12.12'
-
-PYTHONPATH=src .venv/bin/python -m litchi_download version
-PYTHONPATH=src .venv/bin/python -m litchi_download health
-PYTHONPATH=src .venv/bin/python -m litchi_download platforms --json</code></pre>
-<p><code>platforms --json</code> reads the 15-platform registry and compliance probe snapshot offline; <strong>it is not proof of availability or coverage</strong>.</p>
+<section id="first-run">
+<h2>Complete your first download</h2>
+<ol class="list">
+  <li><strong>Download and verify:</strong> get the v{{release_version}} DMG and checksum file from the same release on <a href="/en/macos/#download">Download &amp; install</a>, then complete the <a href="/en/macos/#verify">SHA-256 check</a>.</li>
+  <li><strong>Open the app:</strong> the header should show <strong>Core connected · v{{release_version}}</strong>. This means the bundled core is connected through the fixed <code>127.0.0.1</code> endpoint. Startup does not read your default-browser cookies.</li>
+  <li><strong>Paste and resolve:</strong> enter a lawful, authorized http(s) link, leave Cookie source at “Not used (anonymous),” and select <strong>Resolve link</strong>. Resolve reads the title, source, and formats; it never downloads automatically.</li>
+  <li><strong>Choose a format:</strong> review the title and source, then keep the default best format or choose a listed format. Select <strong>Download selected format</strong> to submit it.</li>
+  <li><strong>Follow the queue:</strong> a task shows queued, downloading, completed, failed, or canceled with progress. Active tasks can be canceled. Failures remain visible in the queue or resolve area and are never shown as success.</li>
+  <li><strong>Find the files:</strong> output goes to <code>~/Downloads/litchi-download/&lt;taskId&gt;</code>. The task row shows the saved file count; <code>manifest.json</code> in that directory records file size and SHA-256 for checking integrity.</li>
+</ol>
+<div class="callout">
+  <p><strong>Successful resolve does not promise lasting platform availability.</strong> Third-party pages and extractors change. If resolve or download fails, use the checklist below to check the link, format, cookies, and ffmpeg instead of disabling protection or bypassing limits.</p>
+</div>
 </section>
 
-<section>
-<h2>2. Synthetic media quickstart (local only)</h2>
-<p>Generate a 1-second clip with ffmpeg, serve it over <code>127.0.0.1</code> loopback HTTP, then resolve and download it with the CLI. No third-party site is contacted.</p>
-<pre><code>DEMO="$(mktemp -d)"
-mkdir -p "$DEMO/out"
-ffmpeg -hide_banner -loglevel error -y \
-  -f lavfi -i "testsrc=size=320x240:rate=15:duration=1" \
-  -f lavfi -i "sine=frequency=440:duration=1" \
-  -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest "$DEMO/clip.mp4"
-python3 -m http.server 18765 --bind 127.0.0.1 --directory "$DEMO" >/dev/null 2>&1 &
-SERVER_PID=$!
-sleep 0.5
-cd core
-PYTHONPATH=src .venv/bin/python -m litchi_download resolve http://127.0.0.1:18765/clip.mp4
-PYTHONPATH=src .venv/bin/python -m litchi_download download http://127.0.0.1:18765/clip.mp4 --output "$DEMO/out"
-cd ..
-kill "$SERVER_PID"
-ls "$DEMO/out"</code></pre>
-<p>The output directory contains the media file plus <code>manifest.json</code> with sizes and SHA-256 checksums, matching <code>contracts/manifest.schema.json</code>. If port <code>18765</code> is busy, pick another local port.</p>
+<section id="troubleshooting">
+<h2>Troubleshooting</h2>
+<h3>macOS cannot verify or blocks the app</h3>
+<p>This is the known boundary of an <strong>unsigned, unnotarized</strong> pre-release. Confirm that the file came from the <a href="{{release_url}}">{{release_tag}} release</a> and that its SHA-256 matches. If macOS still blocks it, stop. Do not disable Gatekeeper or weaken system security. If you need full system trust, wait for a signed release or review the source build.</p>
+<h3>The header does not show “Core connected”</h3>
+<p>Quit and launch again once. If it still fails, recheck the DMG hash and reinstall the app. Do not replace bundled components with unverified files. For developer-environment checks, see <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a>.</p>
+<h3>Resolve fails or the link is unsupported</h3>
+<p>First confirm the link opens and that you may process the content, then check whether it is a supported page URL. The error appears in the resolve area. Platform pages can change; short links, image notes, galleries, live streams, or protected content may not be supported. Do not use cookies or a logged-in session to bypass access controls.</p>
+<h3>Cookies are required or Keychain permission is denied</h3>
+<p>Requests are anonymous by default. When genuinely needed, explicitly choose a local browser under Cookie source or use the button to choose your own cookie file. They are mutually exclusive and can be cleared to return to anonymous mode. If macOS Keychain denies access, decide whether to grant it from the system prompt, or use your own cookie file. The default browser is never read automatically.</p>
+<h3>Audio or video is missing, or ffmpeg is unavailable</h3>
+<p>The app does not bundle ffmpeg / ffprobe. A single-file format can download directly; merging separate audio and video streams requires a user-installed ffmpeg that the app can find. Install it, then resolve and download again.</p>
+<h3>Cancel appears stuck or a task never finishes</h3>
+<p>Active tasks use cooperative cancellation and should end in Canceled. If the source completely stops sending data, cancellation may wait for the next read or timeout instead of finishing instantly. Do not repeatedly click cancel; check the network and source state first.</p>
+<h3>A task says Completed but the file is missing</h3>
+<p>Look under <code>~/Downloads/litchi-download/</code> for the task directory; it should contain the media file and <code>manifest.json</code>. Compare the directory shown on the row and the file name, size, and SHA-256 in the manifest. The output root is fixed when the core starts; the page cannot submit arbitrary paths.</p>
+<h3>CLI or MCP returns <code>network_disabled</code></h3>
+<p>That is the intentional default. URL resolve, formats, and download tools are enabled only when a trusted local workflow explicitly starts the core with <code>--allow-network</code>; the flag is not a sandbox. See <a href="/en/mcp/">MCP quick start</a>.</p>
 </section>
 
-<section>
-<h2>3. Connect stdio MCP</h2>
-<p>An MCP client explicitly launches <code>python -m litchi_download mcp</code>, exposing 11 fixed tools over stdio JSON-RPC 2.0 with no network listener.</p>
-<pre><code>cd &lt;repo&gt;
-PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
-  --output-dir /absolute/path/to/downloads
-
-# Only for trusted local tests / desktop flows that need URL network tools:
-#   --allow-network</code></pre>
-<p>URL resolve, formats, and download return <code>network_disabled</code> by default; only a trusted local / desktop flow that passes <code>--allow-network</code> enables them. <a href="/en/mcp/">See the 11 tools and Claude Code / Codex / Cursor setup →</a></p>
-</section>
-
-<section>
-<h2>4. Run local regression tests</h2>
-<pre><code>cd capture
-test -z "$(gofmt -l .)" && go vet ./... && go test -count=1 ./... && go build -o bin/litchi-capture ./cmd/litchi-capture
-
-cd ../core
-LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin/python -m unittest discover -s tests</code></pre>
-<p>The Python core covers 60 local loopback / defensive regression tests. The Go capture service is disabled by default and only targets an explicitly configured local loopback HTTP test upstream.</p>
-</section>
-
-<section>
-<h2>Next steps</h2>
+<section id="privacy">
+<h2>Privacy &amp; data</h2>
 <ul class="list">
-  <li><a href="/en/macos/">macOS install &amp; release status</a> — published v0.5.0 prerelease, checksums, and unpublished items.</li>
-  <li><a href="/en/mcp/">MCP quick start</a> — 11 tools, default security boundaries, and client configuration.</li>
-  <li><a href="/en/architecture/">Architecture overview</a> — layers, entry-point matrix, shared contracts, and the desktop shell.</li>
-  <li><a href="/en/platforms/">Platform test matrix</a> — 15-platform read-only registry and compliance probe snapshot.</li>
+  <li><strong>Fixed loopback bridge:</strong> the desktop page calls only a fixed <code>127.0.0.1</code> core. No shell, arbitrary paths, arbitrary local requests, or remote UI are exposed.</li>
+  <li><strong>Anonymous cookies by default:</strong> only after you explicitly choose a browser or cookie file is that source passed locally to yt-dlp. Its contents are not printed, saved, uploaded, or written to payload, manifest, or logs. A selected cookie file is shown by basename only.</li>
+  <li><strong>Local files:</strong> downloads and <code>manifest.json</code> stay in the local download directory. The app includes no account, cookie, key, or remote UI.</li>
+  <li><strong>No network takeover:</strong> no CA installation, TLS interception/decryption, system-proxy edits, or third-party traffic capture.</li>
+  <li><strong>Core state:</strong> state directories are isolated per user; logs omit tokens, query parameters, request headers, and request bodies.</li>
+</ul>
+<p>See <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">SECURITY.md</a> for the security policy and reporting guidance.</p>
+</section>
+
+<section id="developer">
+<h2>Developer entry</h2>
+<p>The desktop app, CLI, stdio MCP, and loopback-only REST share one Python core and one JSON contract family. The desktop app bundles CPython and yt-dlp, so no separate Python install is required to use it. For source development, local synthetic-media examples, or loopback capture, follow the repository documentation.</p>
+<ul class="list">
+  <li><a href="/en/mcp/">MCP quick start</a>: 11 fixed tools, client configuration, and default network boundaries.</li>
+  <li><a href="/en/architecture/">Architecture overview</a>: layers, entry-point matrix, shared contracts, and the same-stack desktop app.</li>
+  <li><a href="https://github.com/Brath1024/litchi-download/blob/main/README.en.md#quick-start">README · Quick start</a>: Python core, CLI, and local loopback synthetic-media commands.</li>
+  <li><a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a>: desktop implementation, verification evidence, and toolchain.</li>
 </ul>
 </section>

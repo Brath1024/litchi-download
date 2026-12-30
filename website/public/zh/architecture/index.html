@@ -37,26 +37,27 @@
       <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
     </a>
     <div class="nav-links">
-<a href="/zh/start/">快速开始</a>
-      <a href="/zh/architecture/" aria-current="page">架构</a>
-      <a href="/zh/mcp/">Agent 接入</a>
-      <a href="/zh/platforms/">平台矩阵</a>
+<a href="/zh/macos/">下载</a>
+      <a href="/zh/start/">帮助</a>
+      <a href="/zh/platforms/">平台边界</a>
+      <a href="/zh/architecture/" aria-current="page">开发者</a>
     </div>
     <div class="nav-actions">
       <a class="lang-switch" href="/en/architecture/" hreflang="en" lang="en">English</a>
       <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
-      <a class="nav-cta" href="/zh/start/">开始使用</a>
+      <a class="nav-cta" href="/zh/macos/">下载</a>
       <button class="menu-btn" type="button" aria-label="打开菜单" aria-expanded="false" aria-controls="mobile-menu">
         <span></span><span></span>
       </button>
     </div>
   </nav>
   <div class="mobile-menu" id="mobile-menu" hidden>
-<a href="/zh/start/">快速开始</a>
-    <a href="/zh/macos/">macOS 安装</a>
+<a class="mobile-download" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg">下载 v0.5.4 · Apple Silicon</a>
+    <a href="/zh/macos/">下载与安装</a>
+    <a href="/zh/start/">使用帮助</a>
+    <a href="/zh/platforms/">平台与边界</a>
     <a href="/zh/mcp/">MCP 快速入门</a>
     <a href="/zh/architecture/" aria-current="page">架构总览</a>
-    <a href="/zh/platforms/">平台实测矩阵</a>
     <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
   </div>
 </header>
@@ -73,21 +74,21 @@
       <kbd>⌘K</kbd>
     </button>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">开始使用</p>
-      <nav class="docs-nav" aria-label="开始使用">
-        <a href="/zh/start/">快速开始</a>
-        <a href="/zh/macos/">macOS 安装</a>
-        <a href="/zh/mcp/">MCP 快速入门</a>
+      <p class="docs-nav-title">下载与使用</p>
+      <nav class="docs-nav" aria-label="下载与使用">
+        <a href="/zh/macos/">下载与安装</a>
+        <a href="/zh/start/">使用帮助</a>
       </nav>
     </div>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">参考</p>
-      <nav class="docs-nav" aria-label="参考">
+      <p class="docs-nav-title">平台与开发</p>
+      <nav class="docs-nav" aria-label="平台与开发">
+        <a href="/zh/platforms/">平台与边界</a>
+        <a href="/zh/mcp/">MCP 快速入门</a>
         <a href="/zh/architecture/" aria-current="page">架构总览</a>
-        <a href="/zh/platforms/">平台实测矩阵</a>
       </nav>
     </div>
-    <div class="docs-sidebar-foot">技术预览 · 状态核对 2026-12-28<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+    <div class="docs-sidebar-foot">技术预览 · 状态核对 2026-12-30<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
   </aside>
   <div class="docs-content">
     <div class="docs-mobile-bar">
@@ -108,10 +109,10 @@
       <nav class="breadcrumbs" aria-label="面包屑">
       <ol>
         <li><a href="/zh/">首页</a></li>
-        <li><a href="/zh/start/">文档</a></li>
+        <li><a href="/zh/macos/">文档</a></li>
         <li aria-current="page">架构总览</li>
       </ol>
-      <span class="doc-updated">更新于 2026-12-28</span>
+      <span class="doc-updated">更新于 2026-12-30</span>
     </nav>
       <section class="hero">
   <p class="eyebrow">架构 · ARCHITECTURE</p>
@@ -134,7 +135,7 @@
 
 <section>
 <h2 id="s2">分层结构<a class="heading-anchor" href="#s2" aria-label="链接到本节">#</a></h2>
-<div class="table-wrap">
+<div class="table-wrap" role="region" aria-label="数据表格，可横向滚动" tabindex="0">
 <table>
 <thead><tr><th>层级</th><th>组成</th><th>职责与边界</th></tr></thead>
 <tbody>
@@ -166,7 +167,7 @@
 
 <section>
 <h2 id="s3">入口矩阵<a class="heading-anchor" href="#s3" aria-label="链接到本节">#</a></h2>
-<div class="table-wrap">
+<div class="table-wrap" role="region" aria-label="数据表格，可横向滚动" tabindex="0">
 <table>
 <thead><tr><th>入口</th><th>传输 / 鉴权</th><th>默认状态</th><th>边界</th></tr></thead>
 <tbody>
@@ -258,7 +259,6 @@
 </section>
       <nav class="page-nav" aria-label="文档翻页">
       <a class="page-nav-link prev" href="/zh/mcp/"><span>← 上一页</span><strong>MCP 快速入门</strong></a>
-      <a class="page-nav-link next" href="/zh/platforms/"><span>下一页 →</span><strong>平台实测矩阵</strong></a>
     </nav>
     </article>
   </div>
@@ -275,30 +275,30 @@
         <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
         <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
       </a>
-      <p>面向合法、获授权内容工作流的开源技术参考实现。Python 统一核心，薄适配器，默认收紧。</p>
+      <p>面向合法、获授权内容的开源 macOS 下载器。解析、格式、队列与本地文件，一套清晰流程。</p>
     </div>
     <div class="footer-col">
-      <h4>文档</h4>
-      <a href="/zh/start/">快速开始</a>
-      <a href="/zh/macos/">macOS 安装</a>
+      <h4>使用</h4>
+      <a href="/zh/macos/">下载与安装</a>
+      <a href="/zh/start/">使用帮助</a>
+      <a href="/zh/platforms/">平台与边界</a>
+    </div>
+    <div class="footer-col">
+      <h4>开发</h4>
       <a href="/zh/mcp/">MCP 快速入门</a>
-    </div>
-    <div class="footer-col">
-      <h4>参考</h4>
       <a href="/zh/architecture/">架构总览</a>
-      <a href="/zh/platforms/">平台实测矩阵</a>
       <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
     </div>
     <div class="footer-col">
       <h4>项目</h4>
-      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4">v0.5.4 Release</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">安全策略</a>
     </div>
   </div>
   <div class="container footer-bottom">
     <span>© 2026 litchi-download · Apache-2.0</span>
-    <span class="footer-legal">仅用于合法、获授权的内容与技术研究。本页内容基于仓库文档与 2026-12-28 发布状态核对。</span>
+    <span class="footer-legal">仅用于合法、获授权的内容与技术研究。发布状态与校验值核对至 2026-12-30。</span>
   </div>
 </footer>
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">

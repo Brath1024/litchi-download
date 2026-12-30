@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>macOS install and release status — litchi-download Docs</title>
-<meta name="description" content="litchi-download v0.5.0 unsigned/unnotarized macOS arm64 .pkg preview notes. The v0.5.1 DMG is unpublished; macOS may block it; no Gatekeeper bypass guidance.">
+<title>Download &amp; install — litchi-download</title>
+<meta name="description" content="Download litchi-download v0.5.4 for Apple Silicon, verify its SHA-256, and review the unsigned status, first launch, privacy, and troubleshooting notes.">
 <link rel="canonical" href="https://litchi-download.litchiuniverse.com/en/macos/">
 <link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/macos/">
 <link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/macos/">
 <link rel="alternate" hreflang="x-default" href="https://litchi-download.litchiuniverse.com/zh/macos/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="litchi-download">
-<meta property="og:title" content="macOS install and release status — litchi-download Docs">
-<meta property="og:description" content="litchi-download v0.5.0 unsigned/unnotarized macOS arm64 .pkg preview notes. The v0.5.1 DMG is unpublished; macOS may block it; no Gatekeeper bypass guidance.">
+<meta property="og:title" content="Download &amp; install — litchi-download">
+<meta property="og:description" content="Download litchi-download v0.5.4 for Apple Silicon, verify its SHA-256, and review the unsigned status, first launch, privacy, and troubleshooting notes.">
 <meta property="og:url" content="https://litchi-download.litchiuniverse.com/en/macos/">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary">
@@ -37,26 +37,27 @@
       <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
     </a>
     <div class="nav-links">
-<a href="/en/start/">Quick start</a>
-      <a href="/en/architecture/">Architecture</a>
-      <a href="/en/mcp/">Agent</a>
-      <a href="/en/platforms/">Platform matrix</a>
+<a href="/en/macos/" aria-current="page">Download</a>
+      <a href="/en/start/">Help</a>
+      <a href="/en/platforms/">Platform limits</a>
+      <a href="/en/architecture/">Developers</a>
     </div>
     <div class="nav-actions">
       <a class="lang-switch" href="/zh/macos/" hreflang="zh-CN" lang="zh-CN">简体中文</a>
       <a class="nav-ghost" href="https://github.com/Brath1024/litchi-download">GitHub</a>
-      <a class="nav-cta" href="/en/start/">Get started</a>
+      <a class="nav-cta" href="/en/macos/">Download</a>
       <button class="menu-btn" type="button" aria-label="Open menu" aria-expanded="false" aria-controls="mobile-menu">
         <span></span><span></span>
       </button>
     </div>
   </nav>
   <div class="mobile-menu" id="mobile-menu" hidden>
-<a href="/en/start/">Quick start</a>
-    <a href="/en/macos/" aria-current="page">macOS install</a>
+<a class="mobile-download" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg">Download v0.5.4 · Apple Silicon</a>
+    <a href="/en/macos/" aria-current="page">Download &amp; install</a>
+    <a href="/en/start/">Help</a>
+    <a href="/en/platforms/">Platform limits</a>
     <a href="/en/mcp/">MCP quick start</a>
     <a href="/en/architecture/">Architecture</a>
-    <a href="/en/platforms/">Platform matrix</a>
     <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
   </div>
 </header>
@@ -73,21 +74,21 @@
       <kbd>⌘K</kbd>
     </button>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">GET STARTED</p>
-      <nav class="docs-nav" aria-label="GET STARTED">
-        <a href="/en/start/">Quick start</a>
-        <a href="/en/macos/" aria-current="page">macOS install</a>
-        <a href="/en/mcp/">MCP quick start</a>
+      <p class="docs-nav-title">DOWNLOAD &amp; USE</p>
+      <nav class="docs-nav" aria-label="DOWNLOAD &amp; USE">
+        <a href="/en/macos/" aria-current="page">Download &amp; install</a>
+        <a href="/en/start/">Help</a>
       </nav>
     </div>
     <div class="docs-nav-group">
-      <p class="docs-nav-title">REFERENCE</p>
-      <nav class="docs-nav" aria-label="REFERENCE">
+      <p class="docs-nav-title">PLATFORMS &amp; DEVELOPERS</p>
+      <nav class="docs-nav" aria-label="PLATFORMS &amp; DEVELOPERS">
+        <a href="/en/platforms/">Platform limits</a>
+        <a href="/en/mcp/">MCP quick start</a>
         <a href="/en/architecture/">Architecture</a>
-        <a href="/en/platforms/">Platform matrix</a>
       </nav>
     </div>
-    <div class="docs-sidebar-foot">Technical preview · status checked 2026-12-28<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
+    <div class="docs-sidebar-foot">Technical preview · status checked 2026-12-30<br><a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a></div>
   </aside>
   <div class="docs-content">
     <div class="docs-mobile-bar">
@@ -103,76 +104,130 @@
     <article class="doc-sheet">
       <details class="toc-mobile">
         <summary>On this page</summary>
-        <ul class="toc-list"><li><a href="#s1">Published artifact (v0.5.0)</a></li><li><a href="#s2">Not published / do not treat as released</a></li><li><a href="#s3">Usage boundaries and untested items</a></li><li><a href="#s4">Source and developer build</a></li></ul>
+        <ul class="toc-list"><li><a href="#s1">Current download</a></li><li><a href="#s2">Verify before opening</a></li><li><a href="#s3">Open and first launch</a></li><li><a href="#s4">Common questions and troubleshooting</a><ul><li class="toc-h3"><a href="#s4-1">macOS cannot verify or blocks the app</a></li><li class="toc-h3"><a href="#s4-2">The header does not show “Core connected”</a></li><li class="toc-h3"><a href="#s4-3">Download completes without merged audio or video</a></li><li class="toc-h3"><a href="#s4-4">Login is required or cookie permission is denied</a></li><li class="toc-h3"><a href="#s4-5">Resolve or download fails</a></li></ul></li><li><a href="#s5">Privacy and data boundaries</a></li><li><a href="#s6">Tested scope and platform limits</a></li><li><a href="#s7">Source and build notes</a></li></ul>
       </details>
       <nav class="breadcrumbs" aria-label="Breadcrumbs">
       <ol>
         <li><a href="/en/">Home</a></li>
-        <li><a href="/en/start/">Docs</a></li>
-        <li aria-current="page">macOS install</li>
+        <li><a href="/en/macos/">Docs</a></li>
+        <li aria-current="page">Download &amp; install</li>
       </ol>
-      <span class="doc-updated">Updated 2026-12-28</span>
+      <span class="doc-updated">Updated 2026-12-30</span>
     </nav>
       <section class="hero">
-  <p class="eyebrow">macOS · Apple Silicon</p>
-  <h1>macOS install and release status</h1>
-  <p class="lead">litchi-download currently ships only an <strong>unsigned, unnotarized</strong> technical preview installer for macOS arm64. Rely on the actual release status below and do not treat unpublished artifacts as available installers.</p>
+  <p class="eyebrow">MACOS · APPLE SILICON · v0.5.4</p>
+  <h1>Download &amp; install</h1>
+  <p class="lead">The current public build is <strong>v0.5.4 pre-release</strong>, a macOS 11.0+ Apple Silicon (arm64) DMG. It is an open-source downloader for lawful, authorized content; the installer is <strong>unsigned and unnotarized</strong>, so macOS may block it.</p>
+  <p class="actions">
+    <a class="button primary" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg">Download v0.5.4 DMG</a>
+    <a class="button" href="https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/SHA256SUMS.txt">Download SHA256SUMS.txt</a>
+    <a class="button" href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4">GitHub pre-release</a>
+  </p>
 </section>
 
-<div class="callout ok">
-  <p><strong>Currently published: v0.5.0 GitHub prerelease</strong> (checked 2026-12-28). Assets are an unsigned/unnotarized macOS arm64 <code>.pkg</code>; macOS may block it. See <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">Releases · v0.5.0</a> for downloads and notes.</p>
+<div class="callout warn">
+  <p><strong>v0.5.4 is a public technical preview (GitHub pre-release).</strong> It has no Developer ID signature or Apple notarization; Gatekeeper rejected the final package in testing. Stop and verify the source and SHA-256 if macOS blocks it. This project provides no Gatekeeper bypass steps. ffmpeg is not bundled.</p>
 </div>
 
-<section>
-<h2 id="s1">Published artifact (v0.5.0)<a class="heading-anchor" href="#s1" aria-label="Link to this section">#</a></h2>
-<div class="table-wrap">
+<section id="download">
+<h2 id="s1">Current download<a class="heading-anchor" href="#s1" aria-label="Link to this section">#</a></h2>
+<div class="table-wrap" role="region" aria-label="Data table, scroll horizontally" tabindex="0">
 <table>
 <thead><tr><th>Item</th><th>Details</th></tr></thead>
 <tbody>
-<tr><td>Release type</td><td>GitHub prerelease (technical preview, not a stable release)</td></tr>
-<tr><td>File name</td><td><code>litchi-download-0.5.0-macos-arm64-unsigned-unnotarized.pkg</code></td></tr>
-<tr><td>Size</td><td>14,919,198 bytes</td></tr>
-<tr><td>SHA-256</td><td><code>15c1f6397bfa083e1dcc237536a4a5b5929f95f3a76ed2ff65e7a34cada123aa</code></td></tr>
-<tr><td>Checksums</td><td>Release asset <code>SHA256SUMS.txt</code></td></tr>
-<tr><td>Platform</td><td>macOS arm64 (Apple Silicon) only; no x86_64 / universal / Windows / Linux installers</td></tr>
-<tr><td>Signing / notarization</td><td><span class="pill warn">unsigned / unnotarized</span> macOS may block it; Gatekeeper rejects the unsigned package</td></tr>
+<tr><td>Version</td><td><strong>v0.5.4</strong> · GitHub pre-release (published 2026-12-30)</td></tr>
+<tr><td>File name</td><td><code>litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg</code></td></tr>
+<tr><td>Size</td><td>38,854,030 bytes</td></tr>
+<tr><td>SHA-256</td><td><code>c65be26956dd402848eea5a26bb12a9863753e029cff319cbcddfe885bf2bbcd</code></td></tr>
+<tr><td>Checksum</td><td><code>SHA256SUMS.txt</code> from the same release</td></tr>
+<tr><td>System</td><td>macOS 11.0+, Apple Silicon (arm64) only; no x86_64, universal, Windows, or Linux installer</td></tr>
+<tr><td>Signing / notarization</td><td><span class="pill warn">unsigned / unnotarized</span>; macOS may block it</td></tr>
+<tr><td>Bundled runtime</td><td>CPython 3.12.16 and yt-dlp 2026.12.12; ffmpeg / ffprobe are not bundled</td></tr>
 </tbody>
 </table>
 </div>
-<p>The release page also includes bundled licenses and source offers (project Apache-2.0, CPython PSF-2.0, yt-dlp Unlicense, and more).</p>
+<p>The download points directly to an asset on the <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4">v0.5.4 release</a>; do not infer the current build from a generic latest link, which skips pre-releases.</p>
 </section>
 
-<section>
-<h2 id="s2">Not published / do not treat as released<a class="heading-anchor" href="#s2" aria-label="Link to this section">#</a></h2>
-<div class="callout warn">
-  <p><strong>The v0.5.1 DMG is not published.</strong> It has only been verified locally in the repository (read-only mount/unpack + hidden native WKWebView checks). As of 2026-12-28 there is <strong>no v0.5.1 GitHub Release and no public download link</strong>. Until it is formally published, use the v0.5.0 prerelease above or build from source.</p>
+<section id="verify">
+<h2 id="s2">Verify before opening<a class="heading-anchor" href="#s2" aria-label="Link to this section">#</a></h2>
+<p>Keep the DMG and <code>SHA256SUMS.txt</code> in the same directory (usually <code>~/Downloads</code>), then run:</p>
+<pre><code>cd ~/Downloads
+shasum -a 256 -c SHA256SUMS.txt</code></pre>
+<p>The expected result is:</p>
+<pre><code>litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg: OK</code></pre>
+<p>You can also hash the file directly and compare every character. If it does not match, do not open the installer: remove it and download it again from the official entry above.</p>
+<pre><code>shasum -a 256 litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg
+# expected
+c65be26956dd402848eea5a26bb12a9863753e029cff319cbcddfe885bf2bbcd</code></pre>
+<p>Optionally check the disk image container with <code>hdiutil verify litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg</code>. That checks container integrity, not the SHA-256 or the source.</p>
+</section>
+
+<section id="install">
+<h2 id="s3">Open and first launch<a class="heading-anchor" href="#s3" aria-label="Link to this section">#</a></h2>
+<ol class="list">
+  <li>Double-click the DMG. Because it is unsigned and unnotarized, macOS may warn or block opening; do not disable Gatekeeper or weaken security settings to get past it.</li>
+  <li>If macOS allows opening, copy <code>litchi-download.app</code> to Applications and launch it there.</li>
+  <li>Confirm the window shows <strong>Core connected · v0.5.4</strong>. The app starts its bundled core and reaches only a fixed <code>127.0.0.1</code> endpoint.</li>
+  <li>Paste a lawful, authorized http(s) link. Cookies default to anonymous. <strong>Resolve link</strong> reads metadata only and never starts a download by itself.</li>
+  <li>Choose a format and select <strong>Download selected format</strong>, then follow progress or cancel from the queue. Finished files and <code>manifest.json</code> are saved under <code>~/Downloads/litchi-download/&lt;taskId&gt;</code>.</li>
+</ol>
+<div class="callout">
+  <p><strong>ffmpeg is optional, but not for every format.</strong> Single-file downloads do not need it; merging separate audio and video streams uses a user-installed ffmpeg. The app does not install it silently.</p>
 </div>
-<p>The published v0.5.0 release is retained untouched. Any future DMG must go through merge, tag, CI build, and hash/license verification before being published as a GitHub prerelease.</p>
+<p>See the <a href="/en/start/#first-run">first-use guide</a> for the complete walkthrough.</p>
 </section>
 
-<section>
-<h2 id="s3">Usage boundaries and untested items<a class="heading-anchor" href="#s3" aria-label="Link to this section">#</a></h2>
+<section id="troubleshooting">
+<h2 id="s4">Common questions and troubleshooting<a class="heading-anchor" href="#s4" aria-label="Link to this section">#</a></h2>
+<h3 id="s4-1">macOS cannot verify or blocks the app<a class="heading-anchor" href="#s4-1" aria-label="Link to this section">#</a></h3>
+<p>That is the documented boundary of this unsigned, unnotarized pre-release; it does not verify the download for you. Check the source and SHA-256 first. If macOS still blocks it, do not bypass or disable security protection. If you need an installer fully trusted by the system, wait for a signed release or review the source build.</p>
+<h3 id="s4-2">The header does not show “Core connected”<a class="heading-anchor" href="#s4-2" aria-label="Link to this section">#</a></h3>
+<p>Quit and relaunch once. If it still fails, the bundled runtime or its local launch failed; recheck the DMG hash, then copy the app again. Do not replace bundled components with unverified files.</p>
+<h3 id="s4-3">Download completes without merged audio or video<a class="heading-anchor" href="#s4-3" aria-label="Link to this section">#</a></h3>
+<p>Confirm ffmpeg is installed where the app can find it, or choose a single-file format. ffmpeg / ffprobe are not bundled; single-file downloads do not depend on them.</p>
+<h3 id="s4-4">Login is required or cookie permission is denied<a class="heading-anchor" href="#s4-4" aria-label="Link to this section">#</a></h3>
+<p>Requests are anonymous by default. When needed, explicitly choose a local browser or cookie file under Cookie source. If macOS Keychain denies access, decide whether to grant it using the system prompt, or use your own cookie file.</p>
+<h3 id="s4-5">Resolve or download fails<a class="heading-anchor" href="#s4-5" aria-label="Link to this section">#</a></h3>
+<p>First check that the link opens and that you may process the content, then read the visible error (unsupported link, canceled task, extractor change, or unavailable format). Never use a login to bypass access controls or DRM.</p>
+<p>See the full <a href="/en/start/#troubleshooting">help checklist</a>, and <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a> for source and developer details.</p>
+</section>
+
+<section id="privacy">
+<h2 id="s5">Privacy and data boundaries<a class="heading-anchor" href="#s5" aria-label="Link to this section">#</a></h2>
 <ul class="list">
-  <li><strong>unsigned / unnotarized</strong>: no Gatekeeper bypass guidance is provided, and changing system security settings is not recommended; macOS may block the installer. Use it only if you explicitly trust the source and accept the risk.</li>
-  <li><strong>Desktop verified</strong>: headless build/tests and hidden-window native WKWebView real IPC verification (first-launch health, resolve, local synthetic media download/cancel, error paths, 10k queue).</li>
-  <li><strong>Desktop untested</strong>: visible foreground window, real rAF frame time, 4-hour/50,000-event run and idle memory/CPU, cooperative cancellation with a fully stalled server; no real double-click install or visible first launch; ffmpeg is not bundled; no <code>.icns</code> icon; no auto-update.</li>
-  <li><strong>Capability boundaries</strong>: real third-party platform extractors / downloads remain untested; no promise of full platform coverage, original/lossless quality, watermark removal, or any protected-content bypass.</li>
-  <li><strong>Licensing and safety</strong>: for lawful, authorized content and technical research only; the repository contains no accounts, cookies, or secrets.</li>
+  <li><strong>Local queue:</strong> the UI calls its bundled core only through a fixed <code>http://127.0.0.1</code> loopback endpoint. It does not expose a shell, arbitrary paths, arbitrary remote UI, or arbitrary local requests.</li>
+  <li><strong>Anonymous cookies by default:</strong> the default browser is never read automatically. Only after you explicitly choose a browser or cookie file is that source passed locally to yt-dlp; its contents are not printed, saved, uploaded, or written to payload, manifest, or logs.</li>
+  <li><strong>No accounts or built-in keys:</strong> the repository and installer contain no account, cookie, or service token; downloaded files and manifests remain local.</li>
+  <li><strong>No network takeover:</strong> no CA is installed, no TLS traffic is intercepted or decrypted, no system proxy is changed, and no third-party traffic is captured.</li>
+  <li><strong>Usage boundary:</strong> process only lawful, authorized content; never bypass DRM, paywalls, CAPTCHAs, risk controls, or access controls.</li>
 </ul>
+<p>See <a href="/en/start/#privacy">Privacy &amp; data</a> and <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+</section>
+
+<section id="boundaries">
+<h2 id="s6">Tested scope and platform limits<a class="heading-anchor" href="#s6" aria-label="Link to this section">#</a></h2>
+<ul class="list">
+  <li><strong>Verified:</strong> byte count and SHA-256 of the public download, DMG container/mount, unsigned label and license manifest; hidden native WKWebView first-launch health, resolve, local synthetic-media download, cancel, and error paths. When the product image on this site was captured, the public build shown there also completed one synthetic local resolve and download in a real window.</li>
+  <li><strong>Final-package evidence:</strong> the publisher verified an anonymous public download byte-for-byte, image integrity, architecture, version and licenses. Isolated hidden WKWebView checks passed 11/11, including synthetic loopback download, retry, cancellation and exit cleanup. The final package was not retested in a visible window or by double-click installation. This release was built locally; no successful hosted Release workflow is claimed.</li>
+  <li><strong>Not comprehensively verified:</strong> long-running visible foreground stability, real frame time, long-idle resource use, and every third-party platform extractor/download.</li>
+  <li><strong>Platform coverage:</strong> the 15-platform list is a read-only registry and compliance-probe snapshot. One recorded anonymous public Douyin share-video path does not establish availability for other videos, accounts, or platforms.</li>
+  <li><strong>Not promised:</strong> universal platform coverage, lossless quality, permanent availability, universal watermark removal, or any protected-content bypass.</li>
+</ul>
+<p>See the <a href="/en/platforms/">platform test matrix</a> for the detailed limits.</p>
 </section>
 
 <section>
-<h2 id="s4">Source and developer build<a class="heading-anchor" href="#s4" aria-label="Link to this section">#</a></h2>
-<p>See <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a> for isolated toolchain setup, headless build/tests, manual run steps, and the full list of untested items, and <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/macos-release-signing.md">docs/macos-release-signing.md</a> for signing/notarization policy and release gates. Source and issue tracker: <a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a>.</p>
+<h2 id="s7">Source and build notes<a class="heading-anchor" href="#s7" aria-label="Link to this section">#</a></h2>
+<p>Desktop implementation, hidden native WKWebView checks, and the isolated toolchain are in <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a>; signing and release policy is in <a href="https://github.com/Brath1024/litchi-download/blob/main/docs/macos-release-signing.md">docs/macos-release-signing.md</a>. Source and issues: <a href="https://github.com/Brath1024/litchi-download">github.com/Brath1024/litchi-download</a>.</p>
 </section>
       <nav class="page-nav" aria-label="Docs pagination">
-      <a class="page-nav-link prev" href="/en/start/"><span>← Previous</span><strong>Quick start</strong></a>
-      <a class="page-nav-link next" href="/en/mcp/"><span>Next →</span><strong>MCP quick start</strong></a>
+      <a class="page-nav-link next" href="/en/start/"><span>Next →</span><strong>Help</strong></a>
     </nav>
     </article>
   </div>
   <aside class="docs-toc" aria-label="On this page">
-    <p class="toc-title">ON THIS PAGE</p><ul class="toc-list"><li><a href="#s1">Published artifact (v0.5.0)</a></li><li><a href="#s2">Not published / do not treat as released</a></li><li><a href="#s3">Usage boundaries and untested items</a></li><li><a href="#s4">Source and developer build</a></li></ul>
+    <p class="toc-title">ON THIS PAGE</p><ul class="toc-list"><li><a href="#s1">Current download</a></li><li><a href="#s2">Verify before opening</a></li><li><a href="#s3">Open and first launch</a></li><li><a href="#s4">Common questions and troubleshooting</a><ul><li class="toc-h3"><a href="#s4-1">macOS cannot verify or blocks the app</a></li><li class="toc-h3"><a href="#s4-2">The header does not show “Core connected”</a></li><li class="toc-h3"><a href="#s4-3">Download completes without merged audio or video</a></li><li class="toc-h3"><a href="#s4-4">Login is required or cookie permission is denied</a></li><li class="toc-h3"><a href="#s4-5">Resolve or download fails</a></li></ul></li><li><a href="#s5">Privacy and data boundaries</a></li><li><a href="#s6">Tested scope and platform limits</a></li><li><a href="#s7">Source and build notes</a></li></ul>
   </aside>
 </div>
 <div class="docs-scrim" data-docs-scrim hidden></div>
@@ -184,30 +239,30 @@
         <img class="brand-mark" src="/assets/mark.svg" width="34" height="34" alt="">
         <span class="brand-text">litchi-download<small>OPEN SOURCE · APACHE-2.0</small></span>
       </a>
-      <p>An open-source technical reference for lawful, authorized content workflows. One Python core, thin adapters, strict defaults.</p>
+      <p>An open-source macOS downloader for lawful, authorized content. Resolve, choose a format, queue, and save locally in one clear flow.</p>
     </div>
     <div class="footer-col">
-      <h4>DOCS</h4>
-      <a href="/en/start/">Quick start</a>
-      <a href="/en/macos/">macOS install</a>
+      <h4>USE</h4>
+      <a href="/en/macos/">Download &amp; install</a>
+      <a href="/en/start/">Help</a>
+      <a href="/en/platforms/">Platform limits</a>
+    </div>
+    <div class="footer-col">
+      <h4>DEVELOPERS</h4>
       <a href="/en/mcp/">MCP quick start</a>
-    </div>
-    <div class="footer-col">
-      <h4>REFERENCE</h4>
       <a href="/en/architecture/">Architecture</a>
-      <a href="/en/platforms/">Platform matrix</a>
       <a href="https://github.com/Brath1024/litchi-download">GitHub</a>
     </div>
     <div class="footer-col">
       <h4>PROJECT</h4>
-      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.0">v0.5.0 Release</a>
+      <a href="https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4">v0.5.4 Release</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/LICENSE">Apache-2.0</a>
       <a href="https://github.com/Brath1024/litchi-download/blob/main/SECURITY.md">Security</a>
     </div>
   </div>
   <div class="container footer-bottom">
     <span>© 2026 litchi-download · Apache-2.0</span>
-    <span class="footer-legal">For lawful, authorized content and technical research only. Based on repository docs and release status checked 2026-12-28.</span>
+    <span class="footer-legal">For lawful, authorized content and technical research only. Release status and checksums checked 2026-12-30.</span>
   </div>
 </footer>
 <dialog class="search-dialog" id="search-dialog" aria-labelledby="search-title">
