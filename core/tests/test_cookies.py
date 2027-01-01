@@ -405,6 +405,7 @@ class AdapterCookieBoundaryTest(unittest.TestCase):
         self.assertEqual(status, 200, payload)
         resolve_mock.assert_called_once_with(
             "http://127.0.0.1:9/clip.mp4",
+            include_media_urls=False,
             cookies_from_browser=None,
             cookies_file=str(self.cookie_file),
         )

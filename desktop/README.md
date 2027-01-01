@@ -1,10 +1,24 @@
 # desktop/ — Tauri 2 壳 + Rust/WASM 页面
 
-状态：**0.5.4 发布候选已验证，未打 tag、未发布**（2026-12-29）。已在本机构建并从临时安装目录启动最终候选 `litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg`（36,831,239 bytes，SHA-256 `7a4b60648d737780790600903889672d99f182873fe28dfe27de1ccb3196e406`）：隐藏原生 WKWebView 11/11，最终 DMG 可见前台首启/解析/下载/访达定位、批量队列、取消、断网恢复与重试、重复文件、404 解析重试、`⌘Q` 后核心清理均通过；QuickTime 音画播放在同版功能候选上验证。未修改本机 `/Applications`，不提供 Gatekeeper 绕过指引；真实 rAF/长时稳定性等未测边界见下。
+**当前本地开发版（2027-01-01，未发布安装包）**：桌面启动即显示采集面板，包含批量采集、资源库筛选、标签/备注/采集看板、原链复制、可选本机历史与 JSON/CSV 导出；macOS 包内提供独立 `Contents/MacOS/litchi-mcp` 与 `Contents/Resources/skills/litchi-download`。已在本机构建并安装 0.5.4 未签名开发版；公开 v0.5.4 DMG 仍是较早下载器构建，不含这些改动。不提供 Gatekeeper 绕过指引；真实系统剪贴板、第三方实网批量、长时稳定性等边界见下。
+
+历史发行候选记录（2026-12-29）：公开 v0.5.4 下载器构建的最终候选 `litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg`（36,831,239 bytes，SHA-256 `7a4b60648d737780790600903889672d99f182873fe28dfe27de1ccb3196e406`）通过隐藏原生 WKWebView 11/11，最终 DMG 可见前台首启/解析/下载/访达定位、批量队列、取消、断网恢复与重试、重复文件、404 解析重试、`⌘Q` 后核心清理；QuickTime 音画播放在同版功能候选上验证。该历史记录对应公开包，不代表当前开发版新增能力已发布。
 
 - 技术栈：Tauri 2.13.1 壳 + 页面用 Rust 编译为 WASM（`wasm-bindgen 0.2.131` + `web-sys` 直接操作 DOM），**不使用 TypeScript / React**。
 - 假设：架构文档首选 Leptos CSR；本次为保持依赖链最小、构建可复现，改用 `wasm-bindgen` + `web-sys` 直接构建 DOM，仍满足「页面用 Rust/WASM、不用 TS」。
 - 页面只做展示与交互；解析、格式、下载、取消、任务状态全部经宿主调用 Python 统一核心 REST（`127.0.0.1` 回环），不复制业务逻辑。
+
+## 采集资源库（开发版）
+
+每行粘贴一个获授权的 HTTP(S) 链接，或一段用空格隔开单个链接的分享文案。点击「开始采集」或按 ⌘/Ctrl + Enter。按输入顺序去重后最多 30 条，超限整批不发送。每批使用开始时选择的 Cookie 来源，逐条解析，不自动下载。点击「停止后续」后等待已发出的请求结束，失败和未处理项留在输入框，可修正后继续，不必重跑成功项。
+
+「资源库」按格式展示媒体和封面，每页 40 条。搜索标题、平台、作者或链接，可叠加类型和水印状态。点击作品查看来源详情和下载格式。复制筛选链接会按地址去重；导出保留所有命中行，包含其他页。JSON 保留原值，CSV 使用 UTF-8 BOM、转义引号并防护公式前缀。
+
+在资源库、来源详情或「采集看板」点「标注」编辑标签和备注。每个来源最多 8 个标签，每个 24 字，用逗号或顿号分隔；备注最多 1000 字。相同输入链接的各格式共享标注，重新采集时保留。搜索包含标签与备注。看板按标签分列，多标签来源会在各对应列出现，未打标签的来源归入「未归类」。即使没有媒体原链也可在看板标注。复制和导出仍按匹配的资源行操作，不因多标签重复计入。JSON 的 `tags` 为数组，CSV 的标签列用中文逗号连接，两者均包含备注。
+
+默认只保留本次会话。勾选「本机保留历史」后，最近 30 个来源、解析结果和标注在本机 WebView localStorage 明文保存，不含 Cookie 配置，恢复时不重新联网。原链可能带临时凭据或过期；重复采集同一来源可刷新。取消勾选删除本机历史，保留内存结果。「清空采集」同时清空记录与标注，不删除下载任务或已导出文件。
+
+桌面向本机 `POST /v1/resolve` 显式请求 `includeMediaUrls: true`，默认请求不返回原链值。`formats[].mediaUrl` 可能是流清单、短期签名链接或依赖登录态，复制不包含 Cookie 或请求头。无水印候选是端点标记，不代表已检查画面。
 
 ## 目录
 
@@ -15,7 +29,7 @@ desktop/
   crates/host/                       受限回环核心客户端、QueueStore、100ms 轮询合批、错误脱敏
   crates/host/tests/loopback_core.rs 真实 Python 核心 REST + 合成媒体 fixture 端到端测试
   ui/                                Rust/WASM 页面（ui/src/lib.rs）+ 静态 HTML/CSS/boot.js
-  src-tauri/                         Tauri 2 壳、7 个类型化命令、最小 capability 与 CSP
+  src-tauri/                         Tauri 2 壳、8 个类型化命令、最小 capability 与 CSP
   src-tauri/src/bin/webview-headless.rs
                                      隐藏窗口原生 WKWebView 测试宿主（不 show/focus；仅测试宿主多 seed 命令，并包装 shared cancel_job_impl 与 reveal_download 记录 IPC 时刻/目标路径，不真正打开访达）
   scripts/rust-env.sh                项目隔离工具链环境
@@ -28,7 +42,8 @@ desktop/
 
 ## 桥接与最小权限
 
-- 生产宿主命令（唯一给页面的接口，Tauri IPC，**仅 7 个**）：
+- 生产宿主命令（唯一给页面的接口，Tauri IPC，**仅 8 个**）：
+  - `export_resources(rows, format) -> filename`（仅 JSON/CSV，最多 20000 条、字段内容共 16 MiB。宿主生成文件名，在系统下载目录新建，不接受路径，不覆盖已有文件。隐藏测试宿主改用临时目录并读回核对。）
   - `core_health() -> HealthSummary`
   - `resolve_link(url, cookies_from_browser?, cookies_file?) -> Metadata`（调用核心 `POST /v1/resolve`，返回含 `formats` 的 metadata；两个 Cookie 参数仅在用户显式选择后传入）
   - `submit_download(url, format?, cookies_from_browser?, cookies_file?) -> Task`（`POST /v1/downloads`）
@@ -104,7 +119,7 @@ LITCHI_WEBVIEW_FULL_RUNS=10 node scripts/webview-headless-verify.mjs  # 取消/�
 
 ### 隐藏原生 WKWebView 真实验证（2026-12-28）
 
-方法：`src-tauri/src/bin/webview-headless.rs` 使用与生产相同的 Tauri 2 context/capability/CSP/7 个生产命令（仅测试宿主多 1 个 seed 命令，并用同名包装调用 shared `cancel_job_impl` 记录 IPC 时刻、用 `reveal_download` 测试包装记录目标路径而不打开访达），窗口 `visible:false`、`focus:false`，事件循环前设置 `ActivationPolicy::Accessory`，**从未调用 show/focus**；`scripts/webview-headless-verify.mjs` 启动真实 Python 核心 REST（随机令牌、端口 0）与 ffmpeg 合成 `clip.mp4`/`slow.mp4` 本机回环 fixture，通过 `WebviewWindow::eval_with_callback` 驱动真实打包的 Rust/WASM 页面，真实 WKWebView → 真实 Tauri IPC → Rust 宿主 → 真实 Python 核心。0.5.3 历史运行 `startup` 3 次 + `full` 10 次（`LITCHI_WEBVIEW_FULL_RUNS=10`）全部 `ok:true`；0.5.4 分支运行 `startup` 3 次 + `full` 3 次全部 `ok:true`（覆盖见下）。
+方法：`src-tauri/src/bin/webview-headless.rs` 使用与生产相同的 Tauri 2 context/capability/CSP/8 个生产命令（仅测试宿主多 1 个 seed 命令，并用同名包装调用 shared `cancel_job_impl` 记录 IPC 时刻、用 `reveal_download` 测试包装记录目标路径而不打开访达），窗口 `visible:false`、`focus:false`，事件循环前设置 `ActivationPolicy::Accessory`，**从未调用 show/focus**；`scripts/webview-headless-verify.mjs` 启动真实 Python 核心 REST（随机令牌、端口 0）与 ffmpeg 合成 `clip.mp4`/`slow.mp4` 本机回环 fixture，通过 `WebviewWindow::eval_with_callback` 驱动真实打包的 Rust/WASM 页面，真实 WKWebView → 真实 Tauri IPC → Rust 宿主 → 真实 Python 核心。0.5.3 历史运行 `startup` 3 次 + `full` 10 次（`LITCHI_WEBVIEW_FULL_RUNS=10`）全部 `ok:true`；0.5.4 分支运行 `startup` 3 次 + `full` 3 次全部 `ok:true`（覆盖见下）。
 
 真实路径覆盖（3/3 轮通过）：
 

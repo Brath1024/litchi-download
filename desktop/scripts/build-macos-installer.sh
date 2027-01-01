@@ -123,6 +123,9 @@ source "$DESKTOP_DIR/scripts/rust-env.sh"
 (cd "$DESKTOP_DIR" && cargo build --locked --release -p litchi-desktop-shell --bin litchi-desktop --bin webview-headless)
 cp "$DESKTOP_DIR/target/release/litchi-desktop" "$APP_DIR/Contents/MacOS/litchi-desktop"
 chmod +x "$APP_DIR/Contents/MacOS/litchi-desktop"
+install -m 755 "$DESKTOP_DIR/scripts/litchi-mcp" "$APP_DIR/Contents/MacOS/litchi-mcp"
+mkdir -p "$RESOURCES/skills/litchi-download"
+cp "$REPO_ROOT/skills/litchi-download/SKILL.md" "$RESOURCES/skills/litchi-download/"
 
 echo "== stage bundled Python runtime and pinned core dependencies"
 ditto "$PYTHON_BASE" "$RESOURCES/python"

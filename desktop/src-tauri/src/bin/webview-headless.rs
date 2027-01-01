@@ -321,6 +321,8 @@ async fn run_full(
           queueEmptyVisible: !document.getElementById("queue-empty").hidden,
           queueScrollHidden: document.getElementById("queue-scroll").hidden,
           resolveEmptyVisible: !document.getElementById("resolve-empty").hidden,
+          collectionVisible: !document.getElementById("collection").hidden,
+          noAssetsText: document.getElementById("no-assets").textContent,
           metaHidden: document.getElementById("meta-card").hidden,
           queueCount: document.getElementById("queue-count").textContent
         }))()"##,
@@ -329,6 +331,11 @@ async fn run_full(
     if !initial["queueEmptyVisible"].as_bool().unwrap_or(false)
         || !initial["queueScrollHidden"].as_bool().unwrap_or(false)
         || !initial["resolveEmptyVisible"].as_bool().unwrap_or(false)
+        || !initial["collectionVisible"].as_bool().unwrap_or(false)
+        || !initial["noAssetsText"]
+            .as_str()
+            .map(|text| text.contains("暂无采集内容"))
+            .unwrap_or(false)
         || !initial["metaHidden"].as_bool().unwrap_or(false)
     {
         return Err(format!("initial empty state mismatch: {initial}"));
@@ -404,6 +411,7 @@ async fn run_full(
       const select = document.getElementById("format-select");
       return {
         hidden: card.hidden,
+        mediaUrl: document.querySelector("#resources .media input")?.value,
         title: document.getElementById("meta-title").textContent,
         meta: document.getElementById("meta-meta").textContent,
         options: Array.from(select.options).map((o) => ({ value: o.value, text: o.textContent })),
@@ -419,6 +427,9 @@ async fn run_full(
                 .unwrap_or(false)
     })
     .await?;
+    if resolved["mediaUrl"].as_str() != Some(&clip_url) {
+        return Err("collected media URL does not match the fixture".to_string());
+    }
     if resolved["title"].as_str() != Some("clip") {
         return Err(format!("unexpected resolve title: {resolved}"));
     }
@@ -1155,8 +1166,107 @@ async fn run_full(
     let raf = paging_result["raf"].clone();
     let rss_end_kb = rss_kb();
 
+    let batch_input = format!("{clip_url}\n{clip_url}\n{missing_url}");
+    js(
+        webview,
+        &format!(
+            r#"document.getElementById("url-input").value = {};
+               document.getElementById("resolve-btn").click(); true"#,
+            js_string(&batch_input)
+        ),
+    )
+    .await?;
+    let batch = wait_js(
+        webview,
+        r##"({
+            done: !document.getElementById("resolve-btn").disabled,
+            summary: document.getElementById("batch-summary").textContent,
+            pending: document.getElementById("url-input").value,
+            media: document.querySelector("#resources .media input")?.value
+        })"##,
+        Duration::from_secs(45),
+        |value| value["done"] == true,
+    )
+    .await?;
+    if batch["pending"] != missing_url
+        || batch["media"] != clip_url
+        || !batch["summary"]
+            .as_str()
+            .is_some_and(|text| text.contains("成功 1 · 失败 1"))
+    {
+        return Err(format!("batch did not preserve partial results: {batch}"));
+    }
+
+    let annotated = js(
+        webview,
+        r##"(() => {
+      document.querySelector("#asset-rows .annotate").click();
+      document.getElementById("tags").value = "待剪辑，素材";
+      document.getElementById("note").value = "核对首帧";
+      document.querySelector("#annotation-form [type=submit]").click();
+      document.getElementById("board-tab").click();
+      return document.querySelectorAll("#board article p").length === 2;
+    })()"##,
+    )
+    .await?;
+    if annotated != true {
+        return Err("annotation board did not group the source".into());
+    }
+    for extension in ["json", "csv"] {
+        js(
+            webview,
+            format!(r#"document.getElementById("export-{extension}").click(); true"#),
+        )
+        .await?;
+        let message = wait_js(
+            webview,
+            r#"({ done: !document.getElementById("export-json").disabled, text: document.getElementById("export-state").textContent })"#,
+            Duration::from_secs(5),
+            |value| value["done"] == true,
+        ).await?;
+        if !message["text"]
+            .as_str()
+            .is_some_and(|text| text.ends_with(&format!(".{extension}")))
+        {
+            return Err(format!("resource export failed: {message}"));
+        }
+    }
+
+    let history_ready = js(
+        webview,
+        r#"(() => {
+      if (!window.__collectorTestKey) return false;
+      document.getElementById("keep-history").click();
+      if (!localStorage.getItem(window.__collectorTestKey)) return false;
+      setTimeout(() => location.reload(), 50);
+      return true;
+    })()"#,
+    )
+    .await?;
+    if history_ready != true {
+        return Err("isolated history could not be saved".into());
+    }
+    let restored = wait_js(
+        webview,
+        r##"(() => {
+      if (!document.getElementById("history-state")?.textContent.includes("已恢复")) return false;
+      if (!document.querySelector("#asset-rows .annotation-preview")?.textContent.includes("核对首帧")) return false;
+      const link = document.querySelector("#resources .media input")?.value;
+      document.getElementById("keep-history").click();
+      return localStorage.getItem(window.__collectorTestKey) === null && link;
+    })()"##,
+        Duration::from_secs(10),
+        |value| value.is_string(),
+    )
+    .await?;
+    if restored != clip_url {
+        return Err("history did not restore original media".into());
+    }
+
     Ok(json!({
         "ok": true,
+        "library_verified": true,
+        "batch": batch,
         "mode": "full",
         "elapsed_total_ms": started.elapsed().as_secs_f64() * 1000.0,
         "startup_ms": startup_ms,
@@ -1294,6 +1404,36 @@ async fn run_verification(
     app.exit(code);
 }
 
+#[tauri::command]
+fn export_resources(
+    rows: Vec<litchi_desktop_shell::export::Resource>,
+    format: litchi_desktop_shell::export::ExportFormat,
+) -> Result<String, litchi_desktop_model::BridgeError> {
+    let dir = std::env::temp_dir();
+    let name = litchi_desktop_shell::export::save(&dir, &rows, format)?;
+    let path = dir.join(&name);
+    let contents = std::fs::read_to_string(&path);
+    std::fs::remove_file(path)
+        .map_err(|_| litchi_desktop_model::BridgeError::new("cleanup", "cleanup failed"))?;
+    let contents =
+        contents.map_err(|_| litchi_desktop_model::BridgeError::new("read", "read failed"))?;
+    let valid = if name.ends_with(".json") {
+        serde_json::from_str::<serde_json::Value>(&contents).ok() == Some(serde_json::json!(rows))
+    } else {
+        contents.starts_with('\u{feff}')
+            && contents.contains("/clip.mp4")
+            && contents.contains("待剪辑，素材")
+            && contents.contains("核对首帧")
+    };
+    if !valid {
+        return Err(litchi_desktop_model::BridgeError::new(
+            "mismatch",
+            "export mismatch",
+        ));
+    }
+    Ok(name)
+}
+
 fn main() {
     let started = Instant::now();
     let mode = std::env::var("LITCHI_HEADLESS_MODE").unwrap_or_else(|_| "full".to_string());
@@ -1301,6 +1441,10 @@ fn main() {
     let supervisor = state.supervisor();
     let core_client = state.core_client().ok();
     let mut app = tauri::Builder::default()
+        .append_invoke_initialization_script(format!(
+            "window.__collectorTestKey = 'litchi.test.{}';",
+            std::process::id()
+        ))
         .manage(state)
         .manage(CancelTrace::default())
         .manage(RevealTrace::default())
@@ -1341,6 +1485,7 @@ fn main() {
             litchi_desktop_shell::commands::resolve_link,
             litchi_desktop_shell::commands::submit_download,
             litchi_desktop_shell::commands::pick_cookie_file,
+            export_resources,
             cancel_job,
             reveal_download,
             litchi_desktop_shell::commands::queue_page,

@@ -14,11 +14,32 @@
 - **状态目录与并发**：状态目录默认按用户隔离（目录 `0700`、文件 `0600`），拒绝符号链接/非本人/相对路径并以原子方式写入；AIHOT 队列使用独占文件锁，并发写返回 `queue_busy`。
 - P5 新增 **AIHOT 推送**：CLI `aihot push`、MCP 工具 `push_to_aihot` 与 Python API `litchi_download.aihot.push`；默认 dry-run，**MCP 强制仅 dry-run**（拒绝 `dryRun=false`），真实发送仅保留显式 CLI `--send` 人工路径且须在本机环境配置 `LITCHI_AIHOT_BASE_URL` 与 `LITCHI_AIHOT_INGEST_TOKEN`，来源固定 `sourceId/sourceName=litchi-download`。详见 [`aihot-push.md`](aihot-push.md)；REST/OpenAPI 未新增推送路由。
 - 仅下载使用者有权获取的内容；不绕过访问控制、DRM、付费墙、验证码或风控；采集仍沿用 P3 的仅本机显式授权回环源边界。
-- 平台与实测边界见 [`platform-coverage.md`](platform-coverage.md) 与 [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md)：15 个平台仅为登记 + 2026-12-27 合规探测快照，未运行真实平台 extractor；抖音图文 note 不支持，真实短链 / 媒体 CDN 未测；快手未支持；不承诺全平台覆盖、原画或无水印；本机采集默认关闭且不安装 CA。
+- 平台与实测边界见 [`platform-coverage.md`](platform-coverage.md) 与 [`RELEASE-CHECKLIST.md`](RELEASE-CHECKLIST.md)：15 个平台仅为登记 + 2026-12-27 合规探测快照；抖音公开分享页仅做过有限匿名样本（1 条公开短链元数据与历史 1 条公开视频下载验证），不构成覆盖承诺，图文/图集等不支持；其他平台未运行真实 extractor；快手未支持；不承诺全平台覆盖、原画或统一无水印；本机采集默认关闭且不安装 CA。
 
 下文以 `<repo>` 指代仓库绝对路径（例如 `/<path>/litchi-download`），Python 用 `core/.venv/bin/python`（CPython 3.12，依赖 `yt-dlp==2026.12.12`）。
 
 ## 1. stdio MCP
+
+### macOS 采集器开发版（无需源码、Python 环境或启动窗口）
+
+支持本机 stdio 的客户端可使用以下配置。仅受信客户端添加 `--allow-network`，该开关也开启下载等 URL 工具；不需要联网时用空参数数组。每个客户端自行启动一个进程，不监听端口，不共享桌面历史或任务。
+
+```json
+{
+  "mcpServers": {
+    "litchi-download": {
+      "command": "/Applications/litchi-download.app/Contents/MacOS/litchi-mcp",
+      "args": ["--allow-network"]
+    }
+  }
+}
+```
+
+支持 Skill 的客户端可将 `/Applications/litchi-download.app/Contents/Resources/skills/litchi-download` 目录复制或链接到自己的技能目录。Skill 是操作说明，不代替 MCP 注册。其他系统使用下方源码配置。
+
+调用 `health` 确认 `mcp.networkEnabled`，再用 `resolve_url` 参数 `{"url":"https://v.douyin.com/huYyB1zSRL8/","includeMediaUrls":true}`。读取 `structuredContent` 或解析等价的 `content[0].text`。`statistics` 中 `views/likes/comments/shares/favorites` 缺失为 `null`，仅代表本次平台返回值。原链可能带临时凭据，默认不返回格式原链；不要公开分享。仅元数据不能判断画面、口播或镜头。需要本地视频时在同一会话用作品 URL 和 `format`（选中格式的 `formatId`）调用 `download`，再查 `job_status`。
+
+### 源码启动
 
 启动方式（标准输入输出 JSON-RPC，2.0 / 每行一条消息）：
 
@@ -37,7 +58,7 @@ PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
 
 | 工具 | 输入 | 说明 |
 |---|---|---|
-| `resolve_url` | `url` | 解析为统一 metadata（不下载）；**默认禁用**（`network_disabled`），需启动时 `--allow-network` |
+| `resolve_url` | `url`, `includeMediaUrls?`（布尔，默认 false） | 解析为统一 metadata（不下载），含 `statistics`（缺失为 `null`）与 `formats[].watermark`；默认不返回 `mediaUrl`，显式开启后返回可能带临时凭据的原链；**默认禁用**（`network_disabled`），需启动时 `--allow-network` |
 | `list_formats` | `url` | 返回规范化 formats 列表；**默认禁用**，需 `--allow-network` |
 | `download` | `url`，可选 `format` | 提交异步下载作业（`contracts/task.schema.json`，`kind=download`）；**默认禁用**，需 `--allow-network` |
 | `job_status` | `jobId` | 查询作业；成功时 `payload.manifest` 为 `contracts/manifest.schema.json` 清单 |
@@ -47,9 +68,11 @@ PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
 | `sniff_list` | 无 | 列出当前回环采集会话资源 |
 | `sniff_stop` | 无 | 停止采集并释放端口与临时目录 |
 | `push_to_aihot` | `items`（`title`/`url` 必填，可选 `publishedAt`/`author`），可选 `dryRun`（只能为 `true`，默认 `true`） | 校验并映射为固定 `sourceId/sourceName=litchi-download` 的 AIHOT payload；**强制仅 dry-run**，`dryRun=false` 返回 `aihot_dry_run_only`；实推须人工运行 CLI `aihot push --send` |
-| `health` | 无 | 版本、适配器与依赖状态（`aihot_push.status=available, default_mode=dry-run`） |
+| `health` | 无 | 版本、适配器与依赖状态（`aihot_push.status=available, default_mode=dry-run`），以及 `mcp.networkEnabled` |
 
 URL 仅接受 `http`/`https`，拒绝 URL 凭据与控制字符（这只是输入校验，不作为出站约束）；`format` 仅接受 `[A-Za-z0-9_.+-/*[]=<>:,~ ]{1,120}`；`jobId` 仅接受 `[A-Za-z0-9_-]{1,64}`。所有工具 schema 均为 `additionalProperties: false`，参数错误返回 `isError: true` 的 JSON 错误信封。`sniff_start` schema 无属性，传 `upstream` 等额外字段返回 `invalid_arguments`。
+
+成功调用同时返回 `content[0].text`（JSON 文本）与 `structuredContent`（同结构对象）；旧客户端可解析前者。`statistics.views/likes/comments/shares/favorites` 缺失为 `null`，返回 0 仅代表本次平台返回值，不能据此推断真实播放量或互动率。`mediaUrl` 与 `watermark=false` 只表示格式原链/无水印端点候选，可能过期或带授权参数，不要公开分享；默认 `includeMediaUrls=false`。
 
 ### Claude Code
 
@@ -164,7 +187,7 @@ curl -sS -H "Authorization: Bearer $LITCHI_REST_TOKEN" http://127.0.0.1:8765/ope
 | GET | `/health` | `health` |
 | GET | `/openapi.json` | OpenAPI 3.1 契约（同 `contracts/openapi.json`） |
 | GET | `/v1/platforms` | `platform_matrix` |
-| POST | `/v1/resolve` | `resolve_url`（body：`{"url": "...", "cookiesFromBrowser"?: "...", "cookiesFile"?: "..."}`；默认 403 `network_disabled`，需 `--allow-network`） |
+| POST | `/v1/resolve` | `resolve_url`（body：`{"url": "...", "includeMediaUrls"?: false, "cookiesFromBrowser"?: "...", "cookiesFile"?: "..."}`；默认 403 `network_disabled`，需 `--allow-network`） |
 | POST | `/v1/formats` | `list_formats`（body：`{"url": "...", "cookiesFromBrowser"?: "...", "cookiesFile"?: "..."}`；默认 403 `network_disabled`，需 `--allow-network`） |
 | POST | `/v1/downloads` | `download` 入队（body：`{"url": "...", "format"?: "...", "cookiesFromBrowser"?: "...", "cookiesFile"?: "..."}`，返回 202；默认 403 `network_disabled`，需 `--allow-network`） |
 | GET | `/v1/jobs/{jobId}` | `job_status` |

@@ -306,6 +306,10 @@ fn host_bridge_round_trip_with_loopback_core_and_synthetic_media() {
     assert_eq!(metadata.platform, "generic");
     assert_eq!(metadata.original_url, clip_url);
     assert!(!metadata.formats.is_empty());
+    assert_eq!(
+        metadata.formats[0].media_url.as_deref(),
+        Some(clip_url.as_str())
+    );
     let selected_format = metadata
         .formats
         .iter()

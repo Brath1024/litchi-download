@@ -2,7 +2,7 @@
 
 面向 `https://litchi-download.litchiuniverse.com/` 的官方站点与文档站，零第三方依赖、沿用现有静态构建与 Cloudflare Pages 项目 `litchi-download-docs`。
 
-- 首页：产品用途与真实应用界面、直接下载入口、Apple Silicon / macOS 版本、未签名未公证提示、首次使用 / 排查 / 隐私 / 平台边界摘要与发布状态。
+- 首页：采集器与 Agent 采集定位、启动即显示的采集面板真实截图、直接下载入口、Apple Silicon / macOS 版本、未签名未公证提示、标签/备注/看板与 MCP/Skill 摘要、公开包与 main 开发版边界。
 - 文档：持久侧栏、本页目录（滚动高亮）、搜索（侧栏按钮或 `⌘K` / `Ctrl+K`，索引为 `/assets/search-index.json`）、代码复制按钮、移动端抽屉导航与本页目录、面包屑、上一页 / 下一页。
 - 页面（中英一致）：首页 `/zh/` `/en/`、下载与安装 `/zh/macos/` `/en/macos/`、首次使用与排查 `/zh/start/` `/en/start/`、平台与实测边界 `/zh/platforms/` `/en/platforms/`、MCP 快速入门 `/zh/mcp/` `/en/mcp/`、架构总览 `/zh/architecture/` `/en/architecture/`；含 canonical / hreflang / sitemap / robots（显式允许 `OAI-SearchBot`）。
 - 视觉与 `/zh/` 一起保持荔枝珊瑚 / 青绿 / 石墨、暖纸阅读面板、宋体标题与零依赖系统字体；动效遵循 `prefers-reduced-motion`。
@@ -50,7 +50,8 @@ npx -y wrangler@3.114.17 pages deploy website/public --project-name litchi-downl
 ## 内容口径
 
 - 当前已发布：`v0.5.4` GitHub **prerelease**，2026-12-30 公开的本机干净构建技术预览（unsigned/unnotarized macOS 11.0+ arm64 `.dmg`，38,854,030 bytes）；不捆绑 ffmpeg，Gatekeeper 实测拒绝。最终包未复测可见窗口及双击安装，不宣称托管 Release 工作流成功。下载只指向按标签固定的 Release，禁止用会跳过预发行的 `latest` 代表当前版本。
+- 当前 `main` 开发版（2027-01-01，未发布安装包）：启动即显示采集面板、批量采集、标签/备注/采集看板、原链复制、可选本机历史、JSON/CSV 导出、独立 `litchi-mcp` 与随包 Skill。官网介绍这些开发版能力时必须明确说明公开 v0.5.4 DMG 尚未包含，不得把开发版说成公开 Release。
 - 没有已定下一版本时省略 `nextVersion`，不展示猜测的版本或发布承诺。该字段若存在仍必须为合法版本且不同于当前版本；截图版本独立保留真实 v0.5.3。
 - 同步版本时：更新 `website/release.json` 的 version / tag / publishedAt / checkedAt / nextVersion、DMG 文件名 / 字节数 / SHA-256，再运行构建与检查。版本字段必须完整、非空且合法；`checksumAsset` 只能是同一 Release 内的文件名，`sizeBytes` 必须是正整数，`nextVersion` 不得等于当前版本，日期与 macOS 架构/最低版本也会校验。
-- 截图与发布版本解耦：只更新 `website/release.json` 时，页面仍使用 `website/screenshot.json` 标注现有 `assets/app.png` 的真实版本，不能把旧截图伪称新版。只有重新截取真实界面后，才更新图片与 `website/screenshot.json` 的 version / capturedAt / SHA-256，并重建检查。`assets/app.png` 当前是 2026-12-29 从已安装的 v0.5.3 真实窗口截取的本机合成媒体下载界面；仅裁去底部空白，未重绘界面或伪造结果。图片注明“本机合成媒体验收”，不用于暗示第三方平台实测。
+- 截图与发布版本解耦：只更新 `website/release.json` 时，页面仍使用 `website/screenshot.json` 标注现有 `assets/app.png` 的真实版本，不能把旧截图伪称新版。只有重新截取真实界面后，才更新图片与 `website/screenshot.json` 的 version / capturedAt / SHA-256，并重建检查。`assets/app.png` 当前是 2027-01-01 从本机已安装的 main 开发版 v0.5.4 真实窗口截取的启动空态采集面板；仅裁去底部下载队列区域，未重绘界面或伪造数据，页面明确标注“main 开发版”与“采集面板 · 本机空态”。
 - 平台内容：yt-dlp `2026.12.12` 只读登记 + 2026-12-27 合规探测快照 + 本机合成媒体验收；真实平台只记录 1 条公开抖音分享视频的匿名成功样本，不构成覆盖、持续可用或统一无水印承诺。

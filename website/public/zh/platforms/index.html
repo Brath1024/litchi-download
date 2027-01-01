@@ -153,7 +153,7 @@
 <tr><td>优酷 <code>youku</code></td><td>supported</td><td><code>metadata_found</code></td><td>首页解析到标题、description 与 OpenGraph；会员、付费内容不在范围。</td></tr>
 <tr><td>爱奇艺 <code>iqiyi</code></td><td>supported</td><td><code>metadata_found</code></td><td>首页解析到标题、description 与 JSON-LD；部分内容需要登录或会员。</td></tr>
 <tr><td>腾讯视频 <code>tencent</code></td><td>supported</td><td><code>metadata_found</code></td><td><code>v.qq.com</code> 页面解析到多项静态元数据；VIP 内容不在范围。</td></tr>
-<tr><td>抖音 <code>douyin</code></td><td><strong>partial</strong></td><td><code>有限样本</code></td><td>公开分享视频匿名解析有 1 条成功记录；图文、图集、直播、短链以外的页面形态、账户态与批量尚未验证；不保证持续可用。</td></tr>
+<tr><td>抖音 <code>douyin</code></td><td><strong>partial</strong></td><td><code>有限样本</code></td><td>公开分享视频匿名解析有 1 条成功下载记录；MCP <code>resolve_url</code> 另有 1 条公开短链元数据实测（3 个候选格式，播放量返回 0 不推断实际播放量）；图文、图集、直播、其他页面形态、账户态与批量尚未验证。</td></tr>
 <tr><td>快手 <code>kuaishou</code></td><td><strong>not_supported</strong></td><td><code>skipped_robots</code></td><td>锁定 yt-dlp 无快手 extractor；robots 拒绝探测，未实现或承诺后续支持。</td></tr>
 <tr><td>YouTube <code>youtube</code></td><td>supported</td><td><code>metadata_missing</code></td><td>在 512 KiB 读取上限内未出现静态标题或 OpenGraph，可能被截断；未运行真实 extractor。</td></tr>
 <tr><td>TikTok <code>tiktok</code></td><td>supported</td><td><code>metadata_found</code></td><td>官方账号页只解析到静态标题，没有 OpenGraph；未运行真实 extractor。</td></tr>
@@ -173,6 +173,7 @@
 <ul class="list">
   <li>本机回环合成媒体的解析、格式选择、下载、进度、取消、错误、取消后清理与 manifest SHA-256。</li>
   <li>抖音公开分享视频的 1 条匿名样本：解析、候选格式、临时下载、容器时长与抽帧检查；样本媒体未入库，已删除。</li>
+  <li>MCP <code>resolve_url</code> 对 1 条公开抖音短链做过匿名元数据实测：返回 3 个候选格式（2 个无水印端点候选、1 个带水印），<code>statistics.views</code> 返回 0，仅代表本次返回值，不推断真实播放量。</li>
   <li>macOS v0.5.4 DMG 的公开下载目标、SHA-256、挂载/解包兼容、许可清单，以及隐藏原生 WKWebView 首启/健康/解析/合成下载/取消。</li>
 </ul>
 <h3 id="s3-2">未全面验证<a class="heading-anchor" href="#s3-2" aria-label="链接到本节">#</a></h3>

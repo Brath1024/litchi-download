@@ -28,6 +28,7 @@ window._ROUTER_DATA = {
           {
             "aweme_id": "7723604881277629297",
             "desc": "合成公开分享视频",
+            "statistics": {"play_count": -1, "digg_count": 12, "comment_count": 0, "share_count": 3, "collect_count": true},
             "create_time": 1798378530,
             "author": {"nickname": "合成作者"},
             "video": {
@@ -239,6 +240,10 @@ class DouyinPublicParseTest(unittest.TestCase):
         self.assertEqual(metadata["id"], VIDEO_ID)
         self.assertEqual(metadata["title"], "合成公开分享视频")
         self.assertEqual(
+            metadata["statistics"],
+            {"views": None, "likes": 12, "comments": 0, "shares": 3, "favorites": None},
+        )
+        self.assertEqual(
             metadata["engine"],
             {"name": "litchi-douyin-public", "version": "1.0"},
         )
@@ -250,6 +255,18 @@ class DouyinPublicParseTest(unittest.TestCase):
             ["public-play-1080p", "public-play-720p", "public-playwm-720p"],
         )
         self.assertFalse(metadata["formats"][0]["watermark"])
+        self.assertIsNone(metadata["formats"][0]["mediaUrl"])
+        collected = douyin_public.resolve_public_video(
+            VIDEO_ID,
+            canonical_url=CANONICAL,
+            fetch_html=lambda url: FIXTURE_HTML,
+            include_media_urls=True,
+        )
+        parsed = douyin_public.parse_share_html(FIXTURE_HTML, VIDEO_ID)
+        self.assertEqual(
+            [fmt["mediaUrl"] for fmt in collected["formats"]],
+            [fmt["url"] for fmt in parsed["formats"]],
+        )
         self.assertTrue(metadata["formats"][-1]["watermark"])
         self.assertTrue(
             metadata["formats"][-1]["formatId"].startswith("public-playwm-")

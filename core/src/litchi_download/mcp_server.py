@@ -35,8 +35,25 @@ _URL_PROP = {
 TOOLS: list[dict] = [
     {
         "name": "resolve_url",
-        "description": "Resolve a URL to unified metadata (yt-dlp wrapper, no download).",
-        "inputSchema": _object_schema({"url": _URL_PROP}, ["url"]),
+        "description": (
+            "Collect public video metadata, including Douyin share links, without "
+            "downloading. Returns title, uploader, duration, statistics, thumbnail, "
+            "subtitle tracks and formats. Requires --allow-network."
+        ),
+        "inputSchema": _object_schema(
+            {
+                "url": _URL_PROP,
+                "includeMediaUrls": {
+                    "type": "boolean",
+                    "default": False,
+                    "description": (
+                        "Include temporary, potentially sensitive formats[].mediaUrl "
+                        "for media analysis. watermark=false is a candidate, not proof."
+                    ),
+                },
+            },
+            ["url"],
+        ),
     },
     {
         "name": "list_formats",
@@ -266,7 +283,9 @@ def _call_tool(
                 "network_disabled", operations.NETWORK_DISABLED_MESSAGE
             )
         if name == "resolve_url":
-            result = operations.resolve_url(args["url"])
+            result = operations.resolve_url(
+                args["url"], include_media_urls=args.get("includeMediaUrls", False)
+            )
         elif name == "list_formats":
             result = operations.list_formats(args["url"])
         elif name == "download":
@@ -293,12 +312,16 @@ def _call_tool(
             result = operations.aihot_push(args["items"], dry_run=True)
         else:
             result = operations.health()
+            result["mcp"]["networkEnabled"] = allow_network
     except Exception as exc:  # noqa: BLE001 - MCP boundary returns structured tool errors
         return _tool_error(exc)
-    return {
+    response = {
         "content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
         "isError": False,
     }
+    if isinstance(result, dict):
+        response["structuredContent"] = result
+    return response
 
 
 def handle_message(
@@ -311,7 +334,7 @@ def handle_message(
         return _rpc_error(None, -32600, "invalid request")
     has_id = "id" in message
     request_id = message.get("id")
-    if method.startswith("notifications/"):
+    if not has_id or method.startswith("notifications/"):
         return None
     if method == "initialize":
         params = (

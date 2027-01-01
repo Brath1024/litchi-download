@@ -111,6 +111,36 @@ pub fn validate_url(raw: &str) -> Result<String, BridgeError> {
     Ok(url.to_string())
 }
 
+pub const SOURCE_LIMIT: usize = 30;
+
+pub fn collection_inputs(raw: &str) -> Result<Vec<String>, BridgeError> {
+    let mut inputs = Vec::new();
+    for line in raw.lines().map(str::trim).filter(|line| !line.is_empty()) {
+        let mut links = line.split_whitespace().filter(|word| {
+            word.split_once("://").is_some_and(|(scheme, _)| {
+                scheme.eq_ignore_ascii_case("https") || scheme.eq_ignore_ascii_case("http")
+            })
+        });
+        let input = match (links.next(), links.next()) {
+            (Some(link), None) => link,
+            _ => line,
+        };
+        if !inputs.iter().any(|existing| existing == input) {
+            if inputs.len() == SOURCE_LIMIT {
+                return Err(BridgeError::new(
+                    "invalid_url",
+                    "每批最多 30 个来源，请分批采集。",
+                ));
+            }
+            inputs.push(input.to_owned());
+        }
+    }
+    if inputs.is_empty() {
+        return Err(BridgeError::new("invalid_url", "empty input"));
+    }
+    Ok(inputs)
+}
+
 pub fn validate_format(selector: Option<&str>) -> Result<String, BridgeError> {
     let Some(selector) = selector else {
         return Ok(DEFAULT_FORMAT.to_string());
@@ -207,6 +237,7 @@ pub fn validate_job_id(job_id: &str) -> Result<String, BridgeError> {
 #[serde(rename_all = "camelCase")]
 pub struct FormatOption {
     pub format_id: String,
+    pub media_url: Option<String>,
     pub ext: Option<String>,
     pub width: Option<i64>,
     pub height: Option<i64>,
@@ -768,6 +799,22 @@ mod tests {
     }
 
     #[test]
+    fn collection_preserves_query_order_and_never_truncates_a_batch() {
+        let link = "https://example.test/a%2Fb?sig=a%2Bb&n=1&n=2";
+        assert_eq!(
+            collection_inputs(&format!("分享 {link} 复制打开\r\n\n{link}\ninvalid")).unwrap(),
+            [link, "invalid"]
+        );
+        assert!(collection_inputs(" \n ").is_err());
+        let mut lines = (0..SOURCE_LIMIT)
+            .map(|index| format!("https://example.test/{index}"))
+            .collect::<Vec<_>>();
+        assert_eq!(collection_inputs(&lines.join("\n")).unwrap(), lines);
+        lines.push(link.to_string());
+        assert!(collection_inputs(&lines.join("\n")).is_err());
+    }
+
+    #[test]
     fn validates_urls_like_core() {
         assert_eq!(
             validate_url(" http://127.0.0.1:8000/clip.mp4 ").unwrap(),
@@ -798,6 +845,7 @@ mod tests {
     #[test]
     fn format_labels_distinguish_watermark_candidates() {
         let base = FormatOption {
+            media_url: None,
             format_id: "public-play-1080p".to_string(),
             ext: Some("mp4".to_string()),
             width: Some(1920),

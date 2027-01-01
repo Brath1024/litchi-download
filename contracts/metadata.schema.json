@@ -34,6 +34,12 @@
     "uploader": { "type": ["string", "null"] },
     "durationSeconds": { "type": ["number", "null"], "minimum": 0 },
     "uploadDate": { "type": ["string", "null"] },
+    "statistics": {
+      "type": "object",
+      "required": ["views", "likes", "comments", "shares", "favorites"],
+      "propertyNames": { "enum": ["views", "likes", "comments", "shares", "favorites"] },
+      "additionalProperties": { "type": ["integer", "null"], "minimum": 0 }
+    },
     "thumbnailUrl": { "type": ["string", "null"] },
     "isLive": { "type": "boolean" },
     "formats": {
@@ -57,6 +63,7 @@
         "additionalProperties": false,
         "properties": {
           "formatId": { "type": "string" },
+          "mediaUrl": { "type": ["string", "null"], "description": "Original HTTP(S) format URL or stream manifest, potentially signed and temporary. Null by default." },
           "ext": { "type": ["string", "null"] },
           "width": { "type": ["integer", "null"], "minimum": 0 },
           "height": { "type": ["integer", "null"], "minimum": 0 },

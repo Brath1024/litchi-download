@@ -150,6 +150,7 @@ const MOCK_BRIDGE = String.raw`
         formats: [
           {
             formatId: "137",
+            mediaUrl: "https://example.test/clip.mp4?sig=a%2Bb&part=1&part=2",
             ext: "mp4",
             width: 1920,
             height: 1080,
@@ -165,6 +166,7 @@ const MOCK_BRIDGE = String.raw`
           },
           {
             formatId: "140",
+            mediaUrl: "https://example.test/audio.m4a",
             ext: "m4a",
             width: null,
             height: null,
@@ -188,18 +190,27 @@ const MOCK_BRIDGE = String.raw`
   window.__TAURI_INTERNALS__ = {
     invoke: async (cmd, args = {}) => {
         state.calls.push({ cmd, args: clone(args) });
+        if (cmd === "export_resources") {
+          if (state.failExport) throw { message: "导出失败，请重试" };
+          return "fixture." + args.format;
+        }
         if (cmd === "core_health") {
           return { status: "ok", name: "litchi-download", version: "0.5.4", stage: "P5-aihot-push" };
         }
         if (cmd === "resolve_link") {
-          await new Promise((r) => setTimeout(r, 5));
+          await new Promise((r) => setTimeout(r, args.url.endsWith("/delayed") ? 180 : 5));
           if (state.resolveError) {
             throw state.resolveError;
           }
           if (state.failResolve || String(args.url).includes("fail")) {
             throw { code: "resolve_failed", message: "fixture resolve failure" };
           }
-          return mock.resolveFixture(args.url);
+          const result = mock.resolveFixture(args.url);
+          if (args.url.includes("/batch/")) {
+            result.formats[0].mediaUrl = args.url + "?part=a%2Bb";
+            result.formats[0].watermark = args.url.endsWith("/marked");
+          }
+          return result;
         }
         if (cmd === "pick_cookie_file") {
           return state.pickCookieFile;
@@ -396,6 +407,8 @@ async function main() {
       queueEmptyVisible: !document.getElementById("queue-empty").hidden,
       queueScrollHidden: document.getElementById("queue-scroll").hidden,
       resolveEmptyVisible: !document.getElementById("resolve-empty").hidden,
+      collectionVisible: !document.getElementById("collection").hidden,
+      noAssetsText: document.getElementById("no-assets").textContent,
       metaHidden: document.getElementById("meta-card").hidden,
       cookieDefault: document.getElementById("cookie-browser-select").value,
       cookieOptions: Array.from(document.getElementById("cookie-browser-select").options).map(o => o.value),
@@ -405,6 +418,7 @@ async function main() {
     assert(results.initial.queueEmptyVisible, "queue empty state not visible");
     assert(results.initial.queueScrollHidden, "queue scroll should be hidden when empty");
     assert(results.initial.resolveEmptyVisible, "resolve empty state not visible");
+    assert(results.initial.collectionVisible && results.initial.noAssetsText.includes("暂无采集内容"), "collection panel should be visible before first collection");
     assert(results.initial.metaHidden, "meta card should start hidden");
     assert(results.initial.cookieDefault === "", "cookie source must default to anonymous");
     for (const browser of ["chrome", "safari", "edge", "firefox"]) {
@@ -559,6 +573,42 @@ async function main() {
     assert(results.meta.options[1].value === "137" && results.meta.options[1].text.includes("1920x1080"), "format 137 label mismatch");
     assert(results.meta.options[1].text.includes("1.0 MB"), "format size label mismatch");
     assert(results.meta.options[1].text.includes("无水印候选"), "format watermark=false label missing");
+    results.collection = await evaluate(`(async () => {
+      const sources = document.querySelector("#sources");
+      const change = index => {
+        sources.selectedIndex = index;
+        sources.dispatchEvent(new Event("change"));
+      };
+      change(1);
+      const previous = document.querySelector("#resources input").value;
+      change(0);
+      const copied = [];
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+        writeText: async text => { copied.push(text); }
+      }});
+      document.querySelector("#resources .media button").click();
+      await Promise.resolve();
+      const duplicate = document.querySelector("#resources .media").cloneNode(true);
+      document.querySelector("#resources").append(duplicate);
+      document.querySelector("#copy-media").click();
+      await Promise.resolve();
+      duplicate.remove();
+      const feedback = document.querySelector("#copy-status").textContent;
+      navigator.clipboard.writeText = async () => { throw new Error("denied"); };
+      document.execCommand = () => false;
+      document.querySelector("#copy-media").click();
+      await Promise.resolve();
+      const manual = document.querySelector("#copy-manual");
+      const fallback = !manual.hidden && manual.value === copied[1] && manual.selectionEnd === manual.value.length;
+      delete navigator.clipboard;
+      delete document.execCommand;
+      return { count: sources.length, previous, copied, feedback, fallback };
+    })()`);
+    const collection = results.collection;
+    assert(collection.count === 3 && collection.previous.endsWith("?file-source"), "session sources lost");
+    assert(collection.copied[0] === "https://example.test/clip.mp4?sig=a%2Bb&part=1&part=2", "raw media URL changed");
+    assert(collection.copied[1] === collection.copied[0] + "\nhttps://example.test/audio.m4a", "batch copy mismatch");
+    assert(collection.feedback.includes("已复制 2") && collection.fallback, "clipboard feedback or fallback failed");
     await evaluate(`(() => {
       const select = document.getElementById("format-select");
       select.value = "140";
@@ -788,6 +838,185 @@ async function main() {
     assert(scrollResult.firstIndex >= 4990 && scrollResult.firstIndex <= 5000, `unexpected first index: ${scrollResult.firstIndex}`);
     assert(scrollResult.lastIndex < 5040, `unexpected last index: ${scrollResult.lastIndex}`);
     assert(scrollResult.placeholders === 0, "visible rows still loading");
+    assert(await evaluate(`(() => {
+      document.querySelector("#clear-sources").click();
+      return !document.querySelector("#collection").hidden && !document.querySelector("#sources").length
+        && document.querySelector("#no-assets").textContent.includes("暂无采集内容")
+        && !document.querySelector("#resources input") && !document.querySelector("#copy-manual").value;
+    })()`), "clear retained collected URLs");
+    results.batch = await evaluate(`(async () => {
+      const get = id => document.getElementById(id);
+      const input = get("url-input");
+      const start = get("resolve-btn");
+      const done = async () => {
+        const deadline = performance.now() + 4000;
+        while (start.disabled && performance.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
+        if (start.disabled) throw new Error("batch did not settle");
+      };
+      const base = "https://example.test/batch/";
+      const calls = () => window.__mock.state.calls.filter(call => call.cmd === "resolve_link").length;
+      const before = calls();
+      input.value = ["分享 " + base + "one 打开", base + "one", base + "fail", base + "marked"].join("\\n");
+      input.dispatchEvent(new KeyboardEvent("keydown", {key: "Enter", metaKey: true}));
+      get("resolve-form").dispatchEvent(new Event("submit", {cancelable: true}));
+      await done();
+      const count = calls() - before;
+      const remaining = input.value;
+      const summary = get("batch-summary").textContent;
+      const copied = [];
+      Object.defineProperty(navigator, "clipboard", {configurable: true, value: {
+        writeText: async text => { copied.push(text); }
+      }});
+      get("copy-clean").click();
+      get("copy-session").click();
+      await Promise.resolve();
+      delete navigator.clipboard;
+      get("resolve-retry-btn").click();
+      await done();
+      const retried = calls() - before - count;
+      input.value = [base + "delayed", base + "two", base + "three"].join("\\n");
+      start.click();
+      get("stop-batch").click();
+      await done();
+      const earlyStop = calls() === before + 4 && input.value.split("\\n").length === 3;
+      start.click();
+      const deadline = performance.now() + 2000;
+      while (calls() < before + 5 && performance.now() < deadline) await new Promise(resolve => setTimeout(resolve, 5));
+      get("stop-batch").click();
+      await done();
+      const stopped = get("batch-summary").textContent;
+      const kept = input.value;
+      const afterStop = calls() - before;
+      get("sources").selectedIndex = 1;
+      get("sources").dispatchEvent(new Event("change"));
+      start.click();
+      await done();
+      const resumed = get("sources").length;
+      const allCalls = calls();
+      input.value = Array.from({length:31}, (_, index) => base + index).join("\\n");
+      start.click();
+      const limited = calls() === allCalls && get("resolve-error").textContent.includes("30");
+      return {count, remaining, summary, copied, retried, earlyStop, stopped, kept, afterStop, resumed, limited};
+    })()`);
+    const batch = results.batch;
+    assert(batch.count === 3 && batch.remaining.endsWith("/batch/fail") && batch.summary.includes("成功 2 · 失败 1"), "batch dedup/partial failure");
+    assert(batch.copied[0] === "https://example.test/batch/one?part=a%2Bb", "wrong watermark filter");
+    assert(batch.copied[1].split("\n").length === 3 && batch.copied[1].includes("/marked?"), "session copy lost formats or repeated audio");
+    assert(batch.earlyStop, "stopping before dispatch lost a source or sent a request");
+    assert(batch.retried === 1 && batch.afterStop === 5 && batch.stopped.includes("未处理 2"), "retry or stop sent unexpected requests");
+    assert(batch.kept === "https://example.test/batch/two\nhttps://example.test/batch/three" && batch.resumed === 5, "resume lost pending items");
+    assert(batch.limited, "oversized batch was not rejected before dispatch");
+    results.library = await evaluate(`(async () => {
+      const get = id => document.getElementById(id);
+      const set = (id, value) => {
+        get(id).value = value;
+        get(id).dispatchEvent(new Event("input"));
+      };
+      const count = () => get("asset-rows").rows.length;
+      const privateByDefault = localStorage.length === 0;
+      get("keep-history").click();
+      const saved = JSON.parse(localStorage.getItem(localStorage.key(0)));
+      set("asset-type", "音频");
+      const audio = count();
+      set("asset-mark", "无水印候选");
+      const empty = count() === 0 && get("export-csv").disabled && get("copy-filtered").disabled;
+      set("asset-type", "视频");
+      const clean = count();
+      set("asset-search", "/batch/one");
+      get("asset-rows").querySelector(".annotate").click();
+      const save = get("annotation-form").querySelector('[type="submit"]');
+      get("tags").value = "1,2,3,4,5,6,7,8,9";
+      save.click();
+      const bounded = !get("annotation-error").hidden && get("annotation").open;
+      get("tags").value = " 待剪辑，素材,待剪辑";
+      get("note").value = "保留开头\\n<原始片段>";
+      save.click();
+      get("export-json").click();
+      await new Promise(resolve => setTimeout(resolve, 10));
+      const exported = window.__mock.state.calls.find(call => call.cmd === "export_resources").args;
+      window.__mock.state.failExport = true;
+      get("export-csv").click();
+      await new Promise(resolve => setTimeout(resolve, 10));
+      const failed = get("export-state").textContent.includes("失败") && !get("export-csv").disabled;
+      get("asset-rows").querySelector("button").click();
+      const detail = !get("download-detail").hidden && document.querySelector("#resources input").value.endsWith("/one")
+        && get("format-select").value === "137";
+      get("library-tab").click();
+      get("reset-filter").click();
+      get("board-tab").click();
+      const board = get("board").querySelectorAll("article").length === 6 && get("board").children.length === 3;
+      set("asset-tag", "tag:素材");
+      const grouped = get("asset-total").textContent === "1 个来源 · 2 条资源" && get("board").querySelectorAll("article").length === 1;
+      get("board").querySelector(".annotate").click();
+      get("note").value = "取消修改";
+      get("cancel-annotation").click();
+      get("reset-filter").click();
+      set("asset-search", "保留开头");
+      const shared = get("asset-total").textContent === "1 个来源 · 2 条资源" && get("board").querySelectorAll("article").length === 2;
+      return { privateByDefault, saved: saved.length, audio, empty, clean, exported, failed, detail, bounded, board, grouped, shared };
+    })()`);
+    const library = results.library;
+    assert(library.privateByDefault && library.saved === 5 && library.audio === 5 && library.empty && library.clean === 4, "history or library filters");
+    assert(library.exported.rows.length === 1 && library.exported.rows[0].url.endsWith("/one?part=a%2Bb") && library.failed && library.detail, "filtered export and detail");
+    assert(library.bounded && library.board && library.grouped && library.shared, "annotation or board grouping mismatch");
+    assert(library.exported.rows[0].tags.join(",") === "待剪辑,素材" && library.exported.rows[0].note === "保留开头\n<原始片段>", "annotations missing from export");
+    await cdp.send("Page.reload");
+    await waitFor(`document.getElementById("history-state")?.textContent.includes("已恢复 5")`, "history restore");
+    assert(await evaluate(`!window.__mock.state.calls.some(call => call.cmd === "resolve_link") && document.querySelectorAll("#asset-rows tr").length === 10`), "restore performed network requests or lost formats");
+    await evaluate(`document.getElementById("url-input").value = "https://example.test/batch/one"; document.getElementById("resolve-btn").click(); true`);
+    await waitFor(`!document.getElementById("resolve-btn").disabled && document.querySelector("#asset-rows .annotation-preview")?.textContent.includes("保留开头")`, "refresh preserves source annotations");
+    assert(await evaluate(`(() => {
+      document.querySelector("#asset-rows .annotate").click();
+      const tags = document.getElementById("tags");
+      if (tags.value !== "待剪辑，素材") return false;
+      tags.value = document.getElementById("note").value = "";
+      document.querySelector("#annotation-form [type=submit]").click();
+      return !document.querySelector(".annotation-preview") && document.getElementById("asset-tag").length === 2;
+    })()`), "clearing annotations failed");
+    await evaluate(`(() => {
+      const old = window.__mock.resolveFixture("https://example.test/legacy");
+      old.formats = [];
+      localStorage.setItem(localStorage.key(0), JSON.stringify([[old.url, old]]));
+      return true;
+    })()`);
+    await cdp.send("Page.reload");
+    await waitFor(`document.getElementById("history-state")?.textContent.includes("已恢复 1")`, "legacy history");
+    assert(await evaluate(`(() => {
+      document.getElementById("board-tab").click();
+      const board = document.getElementById("board");
+      board.querySelector(".annotate").click();
+      document.getElementById("tags").value = "待补链";
+      document.querySelector("#annotation-form [type=submit]").click();
+      const valid = board.textContent.includes("待补链") && document.getElementById("export-json").disabled;
+      document.getElementById("library-tab").click();
+      return valid;
+    })()`), "legacy source without media cannot be annotated");
+    await evaluate(`document.getElementById("url-input").value = Array.from({length:30}, (_,index) => "https://example.test/batch/" + index).join("\\n"); document.getElementById("resolve-btn").click(); true`);
+    await waitFor(`document.getElementById("batch-summary").textContent.includes("成功 30")`, "full batch");
+    assert(await evaluate(`(() => {
+      const get = id => document.getElementById(id);
+      if (get("asset-count").textContent !== "60" || get("asset-rows").rows.length !== 40) return false;
+      get("next-page").click();
+      if (get("asset-rows").rows.length !== 20) return false;
+      get("clear-sources").click();
+      if (localStorage.getItem("litchi.collection.v1") !== "[]") return false;
+      get("keep-history").click();
+      return localStorage.getItem("litchi.collection.v1") === null;
+    })()`), "pagination or history deletion failed");
+    assert(await evaluate(`(() => {
+      const original = Storage.prototype.setItem;
+      Storage.prototype.setItem = () => { throw new DOMException("quota", "QuotaExceededError"); };
+      document.getElementById("keep-history").click();
+      Storage.prototype.setItem = original;
+      return !document.getElementById("keep-history").checked && document.getElementById("history-state").textContent.includes("失败");
+    })()`), "storage failure reported success");
+    await evaluate(`localStorage.setItem(["litchi", "collection", "v1"].join("."), "broken"); true`);
+    await cdp.send("Page.reload");
+    await waitFor(`document.getElementById("history-state")?.textContent.includes("损坏")`, "damaged history");
+    await evaluate(`document.getElementById("url-input").value = "https://example.test/clip"; document.getElementById("resolve-btn").click(); true`);
+    await waitFor(`document.getElementById("asset-count").textContent === "2"`, "collect after storage corruption");
+    assert(await evaluate(`localStorage.getItem(localStorage.key(0)) === "broken"`), "corrupted history overwritten without consent");
+    await evaluate(`document.getElementById("keep-history").click(); true`);
     results.pageErrors = await evaluate(`window.__errors || []`);
 
     console.log(JSON.stringify({ ok: true, results }, null, 2));

@@ -19,6 +19,9 @@ try {
   const screenshotFile = path.join(temp, 'website', 'screenshot.json');
   const originalRelease = fs.readFileSync(releaseFile, 'utf8');
   const originalScreenshot = fs.readFileSync(screenshotFile, 'utf8');
+  const originalVersion = JSON.parse(originalRelease).version;
+  const screenshotVersion = JSON.parse(originalScreenshot).version;
+  const changedScreenshotVersion = screenshotVersion === '0.5.99' ? '0.5.98' : '0.5.99';
   const publicDir = path.join(temp, 'website', 'public');
 
   const run = (script) => spawnSync(process.execPath, [path.join('scripts', `${script}-site.mjs`)], {
@@ -79,19 +82,19 @@ try {
   for (const rel of ['zh/index.html', 'en/index.html', 'zh/macos/index.html', 'en/macos/index.html']) {
     const html = fs.readFileSync(path.join(publicDir, rel), 'utf8');
     const description = html.match(/<meta name="description" content="([^"]*)"/)?.[1] || '';
-    assert(description.includes('9.8.7') && !description.includes('0.5.3'), `${rel}: description was not rendered for 9.8.7`);
+    assert(description.includes('9.8.7') && !description.includes(originalVersion), `${rel}: description was not rendered for 9.8.7`);
   }
   const searchIndex = fs.readFileSync(path.join(publicDir, 'assets', 'search-index.json'), 'utf8');
-  assert(!searchIndex.includes('0.5.3'), 'search-index.json retained the previous release version');
+  assert(!searchIndex.includes(originalVersion), 'search-index.json retained the previous release version');
   assert(searchIndex.includes('v9.8.7'), 'search-index.json did not receive the current release version');
   for (const rel of ['zh/index.html', 'en/index.html']) {
     const html = fs.readFileSync(path.join(publicDir, rel), 'utf8');
     const figure = html.match(/<figure class="product-shot">[\s\S]*?<\/figure>/)?.[0] || '';
     const alt = figure.match(/<img[^>]*\balt="([^"]*)"/)?.[1] || '';
     const caption = figure.match(/<figcaption>([\s\S]*?)<\/figcaption>/)?.[1] || '';
-    assert(alt.includes('v0.5.3') && !alt.includes('v9.8.7'), `${rel}: screenshot alt followed the release version`);
-    assert(caption.includes('v0.5.3') && !caption.includes('v9.8.7'), `${rel}: screenshot caption followed the release version`);
-    assert(!html.replace(/<figure class="product-shot">[\s\S]*?<\/figure>/g, '').includes('0.5.3'), `${rel}: stale 0.5.3 outside screenshot figure`);
+    assert(alt.includes(`v${screenshotVersion}`) && !alt.includes('v9.8.7'), `${rel}: screenshot alt followed the release version`);
+    assert(caption.includes(`v${screenshotVersion}`) && !caption.includes('v9.8.7'), `${rel}: screenshot caption followed the release version`);
+    assert(!html.replace(/<figure class="product-shot">[\s\S]*?<\/figure>/g, '').includes(originalVersion), `${rel}: stale ${originalVersion} outside screenshot figure`);
   }
   const allHtml = [];
   const collect = (dir) => {
@@ -104,7 +107,7 @@ try {
   collect(publicDir);
   for (const file of allHtml) {
     const html = fs.readFileSync(file, 'utf8').replace(/<figure class="product-shot">[\s\S]*?<\/figure>/g, '');
-    assert(!html.includes('0.5.3'), `${path.relative(publicDir, file)} retained 0.5.3 outside the screenshot figure`);
+    assert(!html.includes(originalVersion), `${path.relative(publicDir, file)} retained ${originalVersion} outside the screenshot figure`);
   }
   pass('9.8.7 switch clears release residue and preserves the screenshot version');
 
@@ -215,7 +218,7 @@ try {
   stale(
     'detects screenshot version change without rebuild',
     screenshotFile,
-    (value) => { value.version = '0.5.4'; },
+    (value) => { value.version = changedScreenshotVersion; },
     'stale build: screenshot.version',
   );
   fs.writeFileSync(screenshotFile, originalScreenshot);

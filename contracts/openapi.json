@@ -110,6 +110,11 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "includeMediaUrls": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Include temporary media URLs in formats[].mediaUrl. May contain sensitive query parameters."
+                  },
                   "url": {
                     "type": "string",
                     "minLength": 1,

@@ -1,19 +1,38 @@
 <!--
 title: MCP 快速入门 — litchi-download 文档
-description: 为 litchi-download 安装 Python 核心依赖、启动 stdio MCP，并在 Claude Code、Codex、Cursor 中配置 11 个固定工具。URL 网络工具默认禁用，仅显式 --allow-network 开启。
+description: 配置 litchi-download 安装版 litchi-mcp 或源码 stdio MCP，在 Claude Code、Codex、Cursor 接入 11 个工具与随包 Skill。resolve_url 支持互动统计、媒体原链与 structuredContent；默认禁网，仅显式 --allow-network 开启。
 -->
 <section class="hero">
   <p class="eyebrow">Agent 接入 · stdio MCP</p>
   <h1>MCP 快速入门</h1>
-  <p class="lead">litchi-download 通过标准输入输出（stdio）JSON-RPC 2.0 提供 <strong>11 个固定工具</strong>，由 MCP 客户端显式拉起，<strong>不监听网络</strong>。所有工具输入 schema 均为 <code>additionalProperties: false</code>。</p>
+  <p class="lead">litchi-download 通过标准输入输出（stdio）JSON-RPC 2.0 提供 <strong>11 个固定工具</strong>，由 MCP 客户端显式拉起，<strong>不监听网络</strong>。当前 main 开发版的 macOS 包内已提供独立 <code>litchi-mcp</code> 与随包 Skill；所有工具输入 schema 均为 <code>additionalProperties: false</code>。</p>
 </section>
 
 <div class="callout warn">
-  <p><strong>先看默认边界：</strong>URL 解析、格式与下载工具默认禁用（返回 <code>network_disabled</code>），只有受信本机/桌面流程在启动时显式加 <code>--allow-network</code> 才开启；<code>push_to_aihot</code> 强制仅 dry-run；<code>sniff_start</code> 不接受任何参数，只使用操作者配置的回环上游。<strong>真实第三方平台只有有限样本，不等于普遍可用。</strong></p>
+  <p><strong>先看默认边界：</strong>URL 解析、格式与下载工具默认禁用（返回 <code>network_disabled</code>），只有受信本机/桌面流程在启动时显式加 <code>--allow-network</code> 才开启；<code>resolve_url</code> 默认不返回媒体原链，显式 <code>includeMediaUrls=true</code> 后才返回可能带临时凭据的 <code>mediaUrl</code>；<code>push_to_aihot</code> 强制仅 dry-run；<code>sniff_start</code> 不接受任何参数，只使用操作者配置的回环上游。<strong>真实第三方平台只有有限样本，不等于普遍可用。</strong></p>
 </div>
 
 <section>
-<h2>1. 准备依赖</h2>
+<h2>1. 安装版零依赖启动（main 开发版）</h2>
+<p>当前 <code>main</code> 开发版的 macOS 安装包已包含独立 stdio 入口 <code>/Applications/litchi-download.app/Contents/MacOS/litchi-mcp</code> 与 Skill <code>/Applications/litchi-download.app/Contents/Resources/skills/litchi-download</code>，不依赖桌面窗口或本机 Python 环境。公开 v{{release_version}} DMG 为较早下载器构建，尚未包含该入口；使用公开包时请走下方源码启动。</p>
+<p><strong>Claude Code / Cursor</strong>（受信环境显式联网；不需要 URL 工具时删除 <code>--allow-network</code>）：</p>
+<pre><code>{
+  "mcpServers": {
+    "litchi-download": {
+      "command": "/Applications/litchi-download.app/Contents/MacOS/litchi-mcp",
+      "args": ["--allow-network"]
+    }
+  }
+}</code></pre>
+<p><strong>Codex</strong> <code>~/.codex/config.toml</code>：</p>
+<pre><code>[mcp_servers.litchi-download]
+command = "/Applications/litchi-download.app/Contents/MacOS/litchi-mcp"
+args = ["--allow-network"]</code></pre>
+<p>支持 Skill 的客户端可将 <code>/Applications/litchi-download.app/Contents/Resources/skills/litchi-download</code> 复制或链接到自己的技能目录。Skill 是操作说明，不替代 MCP 注册。启动后先调用 <code>health</code>，确认 <code>mcp.networkEnabled</code> 与预期一致。</p>
+</section>
+
+<section>
+<h2>2. 准备源码依赖</h2>
 <p>前置：Python ≥ 3.11（本项目用 uv 管理 CPython 3.12）与 uv；ffmpeg / ffprobe（用于音视频合并与合成测试媒体）；Go ≥ 1.22（仅可选构建采集服务）。以下命令从仓库根目录开始：</p>
 <pre><code>cd core
 uv venv --python 3.12 .venv
@@ -24,7 +43,7 @@ PYTHONPATH=src .venv/bin/python -m litchi_download health</code></pre>
 </section>
 
 <section>
-<h2>2. 启动 stdio MCP</h2>
+<h2>3. 从源码启动 stdio MCP</h2>
 <pre><code>cd &lt;repo&gt;
 PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
   --output-dir /absolute/path/to/downloads
@@ -35,7 +54,7 @@ PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
 </section>
 
 <section>
-<h2>3. 在客户端中配置</h2>
+<h2>4. 在客户端中配置源码入口</h2>
 <p>把 <code>&lt;repo&gt;</code>、<code>&lt;abs&gt;</code> 替换为绝对路径。<strong>Claude Code</strong> 项目根目录 <code>.mcp.json</code>、<strong>Cursor</strong> 项目根目录 <code>.cursor/mcp.json</code>（同一份 JSON）：</p>
 <pre><code>{
   "mcpServers": {
@@ -60,7 +79,7 @@ env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
 <table>
 <thead><tr><th>工具</th><th>输入</th><th>说明</th></tr></thead>
 <tbody>
-<tr><td><code>resolve_url</code></td><td><code>url</code></td><td>解析为统一 metadata（不下载）；默认禁用，需启动时 <code>--allow-network</code></td></tr>
+<tr><td><code>resolve_url</code></td><td><code>url</code>，可选 <code>includeMediaUrls</code>（布尔，默认 <code>false</code>）</td><td>解析为统一 metadata（不下载），含 <code>statistics</code>（views/likes/comments/shares/favorites，缺失为 <code>null</code>）与格式 <code>watermark</code>；默认不返回 <code>mediaUrl</code>，显式开启后返回可能带临时凭据的原链；默认禁用，需启动时 <code>--allow-network</code></td></tr>
 <tr><td><code>list_formats</code></td><td><code>url</code></td><td>返回规范化 formats 列表；默认禁用，需 <code>--allow-network</code></td></tr>
 <tr><td><code>download</code></td><td><code>url</code>，可选 <code>format</code></td><td>提交异步下载作业（<code>contracts/task.schema.json</code>，<code>kind=download</code>）；默认禁用，需 <code>--allow-network</code></td></tr>
 <tr><td><code>job_status</code></td><td><code>jobId</code></td><td>查询作业；成功时 <code>payload.manifest</code> 为 <code>contracts/manifest.schema.json</code> 清单</td></tr>
@@ -70,10 +89,11 @@ env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
 <tr><td><code>sniff_list</code></td><td>无</td><td>列出当前回环采集会话资源</td></tr>
 <tr><td><code>sniff_stop</code></td><td>无</td><td>停止采集并释放端口与临时目录</td></tr>
 <tr><td><code>push_to_aihot</code></td><td><code>items</code>，可选 <code>dryRun</code>（只能为 <code>true</code>）</td><td>校验并映射为固定 <code>sourceId/sourceName=litchi-download</code> 的 AIHOT payload；<strong>强制仅 dry-run</strong>，<code>dryRun=false</code> 返回 <code>aihot_dry_run_only</code></td></tr>
-<tr><td><code>health</code></td><td>无</td><td>版本、适配器与依赖状态（<code>aihot_push.status=available, default_mode=dry-run</code>）</td></tr>
+<tr><td><code>health</code></td><td>无</td><td>版本、适配器与依赖状态（<code>aihot_push.status=available, default_mode=dry-run</code>），以及 <code>mcp.networkEnabled</code></td></tr>
 </tbody>
 </table>
 </div>
+<p>成功调用同时返回 <code>content[0].text</code>（JSON 文本）与 <code>structuredContent</code>（同结构对象），旧客户端可解析前者。互动统计返回 0 仅代表本次平台返回值，不推断真实播放量；<code>watermark=false</code> 只表示无水印端点候选，不代表画面已逐帧核验。原链可能过期或带授权参数，不要公开分享。</p>
 </section>
 
 <section>
@@ -81,6 +101,7 @@ env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
 <ul class="list">
   <li><strong>不监听网络</strong>：MCP 仅 stdio；REST 服务器默认关闭，需 <code>--enable --port</code> 与 <code>LITCHI_REST_TOKEN</code>（≥32 个非空白字符），只绑定 <code>127.0.0.1</code> 并校验 <code>Host</code>/<code>Origin</code>。</li>
   <li><strong>输入校验</strong>：URL 仅接受 <code>http</code>/<code>https</code>，拒绝 URL 凭据与控制字符；<code>format</code>、<code>jobId</code> 均有严格字符集与长度限制；所有工具 schema 为 <code>additionalProperties: false</code>。</li>
+  <li><strong>媒体原链默认关闭</strong>：<code>resolve_url</code> 默认不返回 <code>formats[].mediaUrl</code>；只有调用方显式传入 <code>includeMediaUrls=true</code> 才返回，值可能含临时签名或登录态参数，不要写入公开报告或日志。安装版 <code>litchi-mcp</code> 与源码入口使用同一套边界；Skill 只是操作说明。</li>
   <li><strong>采集上游固定</strong>：<code>sniff_start</code> 只读 <code>LITCHI_CAPTURE_UPSTREAM</code>；不安装 CA、不做 TLS 拦截/解密、不修改系统代理、不采集第三方流量。</li>
   <li><strong>状态与日志</strong>：状态目录按用户隔离（目录 <code>0700</code>、文件 <code>0600</code>、原子写入）；日志不记录令牌、查询参数、请求头或请求体。</li>
   <li><strong>显式开启后的风险</strong>：加 <code>--allow-network</code> 后 yt-dlp 仍可访问任意 <code>http</code>/<code>https</code> 目标，该开关面向受信本机/桌面流程而非沙箱。</li>

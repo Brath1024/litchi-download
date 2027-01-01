@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Architecture overview — litchi-download Docs</title>
-<meta name="description" content="litchi-download architecture: layered structure, entry-point matrix, shared JSON contracts, security model, and the Tauri 2 + Rust/WASM desktop shell.">
+<meta name="description" content="litchi-download architecture: entry-point matrix, shared JSON contracts, security model, Tauri 2 + Rust/WASM collector panel, standalone litchi-mcp, and bundled Skill.">
 <link rel="canonical" href="https://litchi-download.litchiuniverse.com/en/architecture/">
 <link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/architecture/">
 <link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/architecture/">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="litchi-download">
 <meta property="og:title" content="Architecture overview — litchi-download Docs">
-<meta property="og:description" content="litchi-download architecture: layered structure, entry-point matrix, shared JSON contracts, security model, and the Tauri 2 + Rust/WASM desktop shell.">
+<meta property="og:description" content="litchi-download architecture: entry-point matrix, shared JSON contracts, security model, Tauri 2 + Rust/WASM collector panel, standalone litchi-mcp, and bundled Skill.">
 <meta property="og:url" content="https://litchi-download.litchiuniverse.com/en/architecture/">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary">
@@ -117,7 +117,7 @@
       <section class="hero">
   <p class="eyebrow">ARCHITECTURE · SYSTEM MAP</p>
   <h1>Architecture overview</h1>
-  <p class="lead">One Python core reused upward by CLI, stdio MCP, loopback-only REST/OpenAPI, the desktop shell, and AIHOT push. Downward it depends only on the pinned <code>yt-dlp==2026.12.12</code> external dependency (no source copied) and a disabled-by-default local loopback capture service.</p>
+  <p class="lead">One Python core reused upward by CLI, stdio MCP (bundled <code>litchi-mcp</code> + Skill), loopback-only REST/OpenAPI, the desktop collector panel, and AIHOT push. Downward it depends only on the pinned <code>yt-dlp==2026.12.12</code> external dependency (no source copied) and a disabled-by-default local loopback capture service.</p>
 </section>
 
 <div class="callout">
@@ -127,9 +127,9 @@
 <section>
 <h2 id="s1">Design principles<a class="heading-anchor" href="#s1" aria-label="Link to this section">#</a></h2>
 <ul class="list">
-  <li><strong>One core, thin adapters:</strong> CLI, stdio MCP (11 fixed tools), loopback-only REST + OpenAPI (11 routes), and the desktop shell call the same Python core operations and shared JSON contracts.</li>
-  <li><strong>Strict by default:</strong> REST is off by default and binds <code>127.0.0.1</code> only; MCP / REST URL resolve, formats, and download return <code>network_disabled</code> unless the operator passes <code>--allow-network</code>; MCP <code>push_to_aihot</code> is dry-run only.</li>
-  <li><strong>Honest boundaries:</strong> the project does not promise “full platform coverage”, “original / lossless quality”, “watermark removal”, or any protected-content bypass; no third-party platform extractor has been run.</li>
+  <li><strong>One core, thin adapters:</strong> CLI, stdio MCP (11 fixed tools; bundled standalone <code>litchi-mcp</code> + Skill), loopback-only REST + OpenAPI (11 routes), and the desktop collector panel call the same Python core operations and shared JSON contracts.</li>
+  <li><strong>Strict by default:</strong> REST is off by default and binds <code>127.0.0.1</code> only; MCP / REST URL resolve, formats, and download return <code>network_disabled</code> unless the operator passes <code>--allow-network</code>; <code>resolve_url</code> omits media URLs by default; MCP <code>push_to_aihot</code> is dry-run only.</li>
+  <li><strong>Honest boundaries:</strong> the project does not promise “full platform coverage”, “original / lossless quality”, “watermark removal”, or any protected-content bypass; third-party coverage is limited to finite anonymous samples of Douyin public share pages, not universal availability.</li>
 </ul>
 </section>
 
@@ -141,13 +141,13 @@
 <tbody>
 <tr>
   <td><strong>Entry layer</strong></td>
-  <td>CLI · stdio MCP · loopback REST + OpenAPI · desktop · AIHOT push</td>
+  <td>CLI · stdio MCP (bundled litchi-mcp + Skill) · loopback REST + OpenAPI · desktop collector panel · AIHOT push</td>
   <td>Thin human and agent entry points; all reuse the same core operations and contracts without duplicating business logic.</td>
 </tr>
 <tr>
   <td><strong>Core layer</strong></td>
   <td>Unified Python core (<code>core/</code>); external dependency <code>yt-dlp==2026.12.12</code></td>
-  <td>Resolve / formats / download / jobs / cancel / platform matrix / capture control / AIHOT push / health. State is user-isolated (<code>0700</code> / <code>0600</code>, atomic writes, exclusive queue lock).</td>
+  <td>Resolve / formats / engagement statistics / download / jobs / cancel / platform matrix / capture control / AIHOT push / health. State is user-isolated (<code>0700</code> / <code>0600</code>, atomic writes, exclusive queue lock).</td>
 </tr>
 <tr>
   <td><strong>Capture layer</strong></td>
@@ -181,7 +181,7 @@
   <td><strong>stdio MCP</strong></td>
   <td>stdio JSON-RPC 2.0, launched explicitly by an MCP client</td>
   <td>No network listener</td>
-  <td>11 fixed tools, all input schemas <code>additionalProperties: false</code>; URL network tools default to <code>network_disabled</code> (enabled by explicit <code>--allow-network</code>); <code>push_to_aihot</code> is dry-run only; <code>sniff_start</code> takes no arguments and only uses the operator-configured <code>LITCHI_CAPTURE_UPSTREAM</code>.</td>
+  <td>11 fixed tools, all input schemas <code>additionalProperties: false</code>; <code>resolve_url</code> supports <code>includeMediaUrls</code> (default <code>false</code>) and <code>statistics</code>, and returns <code>structuredContent</code>; URL network tools default to <code>network_disabled</code> (enabled by explicit <code>--allow-network</code>, reported by <code>health.mcp.networkEnabled</code>); <code>push_to_aihot</code> is dry-run only; <code>sniff_start</code> takes no arguments and only uses the operator-configured <code>LITCHI_CAPTURE_UPSTREAM</code>. The macOS bundle ships standalone <code>litchi-mcp</code> and a Skill.</td>
 </tr>
 <tr>
   <td><strong>REST + OpenAPI</strong></td>
@@ -191,9 +191,9 @@
 </tr>
 <tr>
   <td><strong>Desktop</strong></td>
-  <td>Tauri 2 shell + Rust/WASM page; 7 typed IPC commands</td>
+  <td>Tauri 2 shell + Rust/WASM collector panel; 8 typed IPC commands on current main (7 in public v0.5.4)</td>
   <td>Explicit open</td>
-  <td>Calls only the fixed loopback core; no shell / fs / http / opener plugins; strict CSP; <code>LITCHI_REST_TOKEN</code> stays in the host process. Hidden-window native WKWebView real IPC is verified; visible foreground window and long-run stability are untested.</td>
+  <td>Collector panel visible on launch; batch collection, tags/notes/board, original-link copy, opt-in local history, and JSON/CSV export; calls only the fixed loopback core or host-generated-file export; no shell / fs / http / opener plugins; strict CSP; <code>LITCHI_REST_TOKEN</code> stays in the host process. Hidden WKWebView and the local development app package are verified; long-run stability is untested.</td>
 </tr>
 <tr>
   <td><strong>AIHOT push</strong></td>
@@ -217,8 +217,8 @@
 <ul class="list">
   <li><strong>Task contract</strong> (<code>contracts/task.schema.json</code>): <code>kind</code> is <code>metadata</code> / <code>capture</code> / <code>push</code> / <code>download</code>; <code>status</code> is <code>queued</code> / <code>running</code> / <code>paused</code> / <code>succeeded</code> / <code>failed</code> / <code>canceled</code>; <code>progress</code> ranges 0–1.</li>
   <li><strong>Download manifest</strong> (<code>contracts/manifest.schema.json</code>): <code>schemaVersion=1.0</code>, written as <code>manifest.json</code> beside downloads; includes source metadata, output directory, files (size and SHA-256), engine (<code>yt-dlp</code> or <code>litchi-capture</code>), and ffmpeg merge info.</li>
-  <li><strong>Metadata and OpenAPI:</strong> <code>contracts/metadata.schema.json</code> normalizes resolve output; <code>contracts/openapi.json</code> is OpenAPI 3.1 with 11 routes.</li>
-  <li><strong>Local state:</strong> state directories are user-isolated with directory mode <code>0700</code>, file mode <code>0600</code>, and atomic writes; symlinks, non-owned directories, and relative paths are rejected; the AIHOT queue uses an exclusive file lock against concurrent writers.</li>
+  <li><strong>Metadata and OpenAPI:</strong> <code>contracts/metadata.schema.json</code> normalizes resolve output including <code>statistics</code> and format <code>watermark</code>; <code>formats[].mediaUrl</code> is <code>null</code> by default and returned only with explicit <code>includeMediaUrls</code>; <code>contracts/openapi.json</code> is OpenAPI 3.1 with 11 routes.</li>
+  <li><strong>Local state:</strong> state directories are user-isolated with directory mode <code>0700</code>, file mode <code>0600</code>, and atomic writes; symlinks, non-owned directories, and relative paths are rejected; the AIHOT queue uses an exclusive file lock against concurrent writers. Desktop tags/notes and opt-in history stay in local WebView storage (history off by default); export creates a new JSON/CSV in Downloads via the host.</li>
   <li><strong>Log boundaries:</strong> tokens, query parameters, request headers, and request bodies are not logged.</li>
 </ul>
 </section>
@@ -228,6 +228,7 @@
 <ul class="list">
   <li><strong>No gateway:</strong> no CA installation, no TLS interception / decryption, no system proxy changes, no third-party traffic capture; no accounts, cookies, or secrets bundled.</li>
   <li><strong>Loopback only:</strong> MCP has no network listener; REST is off by default and binds only <code>127.0.0.1</code>; capture binds only <code>127.0.0.1</code>.</li>
+  <li><strong>Original links and export:</strong> media URLs are omitted unless <code>includeMediaUrls</code> is explicitly set and may carry temporary authorization parameters; exports and local history store plaintext links, so do not share them. The Skill is instructions only.</li>
   <li><strong>Minimal surface:</strong> the download output root is fixed by service startup arguments / environment variables; interfaces accept no arbitrary commands, file paths, or capture upstreams; <code>sniff_start</code> reads only <code>LITCHI_CAPTURE_UPSTREAM</code>.</li>
   <li><strong>Risk after explicit opt-in:</strong> with <code>--allow-network</code>, yt-dlp can still reach arbitrary <code>http</code>/<code>https</code> targets; the switch is for trusted local / desktop flows, not a sandbox. A compromised local process under the same account is outside the token protection model.</li>
 </ul>
@@ -236,14 +237,15 @@
 
 <section>
 <h2 id="s6">Same-stack desktop<a class="heading-anchor" href="#s6" aria-label="Link to this section">#</a></h2>
-<p>The desktop app lives in <code>desktop/</code>: a Tauri 2 shell plus a page written in Rust and compiled to WASM (no TypeScript / React). The production host exposes only seven typed IPC commands:</p>
+<p>The desktop app lives in <code>desktop/</code>: a Tauri 2 shell plus a page written in Rust and compiled to WASM (no TypeScript / React). Current main exposes eight typed IPC commands (the first seven in public v0.5.4):</p>
 <ul class="list">
-  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code> / <code>pick_cookie_file</code> / <code>reveal_download</code>;</li>
+  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code> / <code>pick_cookie_file</code> / <code>reveal_download</code> / <code>export_resources</code>;</li>
+  <li>The collector panel is visible on launch and supports batch collection, tags/notes/board, original-link copy, opt-in local history, and JSON/CSV export; <code>export_resources</code> accepts only JSON/CSV with bounded content and creates a new host-named file without accepting paths or overwriting;</li>
   <li>The cookie source defaults to anonymous and is passed only after an explicit browser selection or native file-picker choice; <code>reveal_download</code> accepts only cached succeeded tasks and resolves paths solely from core task boundaries to reveal in Finder, never arbitrary paths;</li>
   <li>Calls only the fixed loopback core (<code>LITCHI_DESKTOP_CORE_URL</code>, default <code>http://127.0.0.1:8765</code>, allowing only <code>http://127.0.0.1:&lt;port&gt;</code>);</li>
   <li>Manually starting the core requires explicit <code>--allow-network</code> to resolve / download URLs;</li>
-  <li>Implements link resolve, explicit cookie source selection, format selection, explicit resolve/download in-progress states, download progress and queue cancel, actionable Chinese errors and retry, Reveal in Finder after completion, empty / error states, host pagination, and virtual lists;</li>
-  <li>Verified: headless build / tests and hidden-window native WKWebView real IPC checks (first-run health, resolve in-progress state, Chinese errors and retry entry, local synthetic media download and Reveal in Finder target validation, retry after failure, cancel, 10k queue); unverified: visible foreground window, real rAF frame time, 4-hour / 50,000-event run, idle memory / CPU, cooperative cancel when the server is fully stalled, and a real double-click install.</li>
+  <li>Also keeps link resolve, explicit cookie source selection, format selection, download progress and queue cancel, actionable Chinese errors and retry, Reveal in Finder after completion, empty / error states, host pagination, and virtual lists;</li>
+  <li>Verified: Rust model/host/loopback integration/shell, Chrome smoke, hidden native WKWebView tags/board/JSON/CSV/history reload, and the independent arm64 development app package 11/11 with no lingering core; unverified: real system clipboard, real third-party live batch collection, real rAF frame time, 4-hour / 50,000-event run, idle memory / CPU, cooperative cancel when the server is fully stalled, real double-click install, and long-run stability.</li>
 </ul>
 <p class="muted">Details: <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a> and <a href="/en/macos/">macOS install &amp; release status</a>.</p>
 </section>

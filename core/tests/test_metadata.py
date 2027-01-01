@@ -2,13 +2,26 @@ import json
 import unittest
 from pathlib import Path
 
-from litchi_download.metadata import normalize_metadata
+from litchi_download.metadata import normalize_format, normalize_metadata
 from litchi_download.platforms import platform_id_for_url
 
 CONTRACTS = Path(__file__).resolve().parents[2] / "contracts"
 
 
 class MetadataTest(unittest.TestCase):
+    def test_media_links_preserve_query_and_reject_unsafe_values(self):
+        link = "https://example.test/a%2Fb?sig=a%2Bb&part=1&part=2"
+        self.assertIsNone(normalize_format({"url": link})["mediaUrl"])
+        for value in (
+            link,
+            "file:///tmp/x",
+            "https://user@host",
+            "http://[",
+            "https://a/\nb",
+        ):
+            result = normalize_format({"url": value}, include_media_urls=True)
+            self.assertEqual(result["mediaUrl"], link if value == link else None)
+
     def test_normalize_fixture_info(self):
         info = {
             "id": "BV1fixture",

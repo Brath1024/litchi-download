@@ -1,11 +1,11 @@
 <!--
 title: 架构总览 — litchi-download 文档
-description: litchi-download 架构总览：分层结构、入口矩阵、共享 JSON 契约、安全模型与 Tauri 2 + Rust/WASM 桌面端同栈关系，并明确已验证与未验证边界。
+description: litchi-download 架构总览：分层结构、入口矩阵、共享 JSON 契约、安全模型，以及 Tauri 2 + Rust/WASM 采集面板、独立 litchi-mcp 与随包 Skill 的关系和验证边界。
 -->
 <section class="hero">
   <p class="eyebrow">架构 · ARCHITECTURE</p>
   <h1>架构总览</h1>
-  <p class="lead">一套 Python 核心，向上被 CLI、stdio MCP、仅回环 REST/OpenAPI、桌面端与 AIHOT 推送复用；向下只依赖锁定版本的 <code>yt-dlp==2026.12.12</code>（外部依赖，不复制源码）与默认禁用的本机回环采集服务。</p>
+  <p class="lead">一套 Python 核心，向上被 CLI、stdio MCP（安装版 <code>litchi-mcp</code> + Skill）、仅回环 REST/OpenAPI、桌面采集面板与 AIHOT 推送复用；向下只依赖锁定版本的 <code>yt-dlp==2026.12.12</code>（外部依赖，不复制源码）与默认禁用的本机回环采集服务。</p>
 </section>
 
 <div class="callout">
@@ -15,9 +15,9 @@ description: litchi-download 架构总览：分层结构、入口矩阵、共享
 <section>
 <h2>设计原则</h2>
 <ul class="list">
-  <li><strong>一套核心，薄适配器：</strong>CLI、stdio MCP（11 个固定工具）、仅回环 REST + OpenAPI（11 条路由）与桌面端调用同一套 Python 核心操作与共享 JSON 契约。</li>
-  <li><strong>默认收紧：</strong>REST 默认关闭且只监听 <code>127.0.0.1</code>；MCP / REST 的 URL 解析、格式与下载入口默认返回 <code>network_disabled</code>，需操作者显式 <code>--allow-network</code>；MCP <code>push_to_aihot</code> 强制仅 dry-run。</li>
-  <li><strong>如实标注边界：</strong>不提供也不承诺“全平台覆盖”“原画 / 无损”“无水印 / 去水印”或任何受保护内容绕过；未运行任何第三方平台 extractor。</li>
+  <li><strong>一套核心，薄适配器：</strong>CLI、stdio MCP（11 个固定工具；安装包内独立 <code>litchi-mcp</code> 与 Skill）、仅回环 REST + OpenAPI（11 条路由）与桌面采集面板调用同一套 Python 核心操作与共享 JSON 契约。</li>
+  <li><strong>默认收紧：</strong>REST 默认关闭且只监听 <code>127.0.0.1</code>；MCP / REST 的 URL 解析、格式与下载入口默认返回 <code>network_disabled</code>，需操作者显式 <code>--allow-network</code>；<code>resolve_url</code> 默认不返回媒体原链；MCP <code>push_to_aihot</code> 强制仅 dry-run。</li>
+  <li><strong>如实标注边界：</strong>不提供也不承诺“全平台覆盖”“原画 / 无损”“无水印 / 去水印”或任何受保护内容绕过；第三方平台仅抖音公开分享页做过有限匿名样本，不构成普适可用性。</li>
 </ul>
 </section>
 
@@ -29,13 +29,13 @@ description: litchi-download 架构总览：分层结构、入口矩阵、共享
 <tbody>
 <tr>
   <td><strong>入口层</strong></td>
-  <td>CLI · stdio MCP · 仅回环 REST + OpenAPI · 桌面端 · AIHOT 推送</td>
+  <td>CLI · stdio MCP（含安装版 litchi-mcp + Skill）· 仅回环 REST + OpenAPI · 桌面采集面板 · AIHOT 推送</td>
   <td>面向人与 Agent 的薄入口；各入口共享同一套核心操作与契约，不复制业务逻辑。</td>
 </tr>
 <tr>
   <td><strong>核心层</strong></td>
   <td>Python 统一核心（<code>core/</code>）；外部依赖 <code>yt-dlp==2026.12.12</code></td>
-  <td>解析 / 格式 / 下载 / 任务 / 取消 / 平台矩阵 / 采集控制 / AIHOT 推送 / 健康检查；状态目录按用户隔离（<code>0700</code> / <code>0600</code>、原子写入、队列独占锁）。</td>
+  <td>解析 / 格式 / 互动统计 / 下载 / 任务 / 取消 / 平台矩阵 / 采集控制 / AIHOT 推送 / 健康检查；状态目录按用户隔离（<code>0700</code> / <code>0600</code>、原子写入、队列独占锁）。</td>
 </tr>
 <tr>
   <td><strong>采集层</strong></td>
@@ -69,7 +69,7 @@ description: litchi-download 架构总览：分层结构、入口矩阵、共享
   <td><strong>stdio MCP</strong></td>
   <td>stdio JSON-RPC 2.0，由 MCP 客户端显式拉起</td>
   <td>不监听网络</td>
-  <td>11 个固定工具，输入 schema 均为 <code>additionalProperties: false</code>；URL 网络工具默认 <code>network_disabled</code>（显式 <code>--allow-network</code> 开启）；<code>push_to_aihot</code> 强制 dry-run；<code>sniff_start</code> 不接受参数，只使用操作者配置的 <code>LITCHI_CAPTURE_UPSTREAM</code>。</td>
+  <td>11 个固定工具，输入 schema 均为 <code>additionalProperties: false</code>；<code>resolve_url</code> 支持 <code>includeMediaUrls</code>（默认 <code>false</code>）与 <code>statistics</code>，返回 <code>structuredContent</code>；URL 网络工具默认 <code>network_disabled</code>（显式 <code>--allow-network</code> 开启，<code>health.mcp.networkEnabled</code> 如实报告）；<code>push_to_aihot</code> 强制 dry-run；<code>sniff_start</code> 不接受参数，只使用操作者配置的 <code>LITCHI_CAPTURE_UPSTREAM</code>。macOS 包内提供独立 <code>litchi-mcp</code> 与 Skill。</td>
 </tr>
 <tr>
   <td><strong>REST + OpenAPI</strong></td>
@@ -79,9 +79,9 @@ description: litchi-download 架构总览：分层结构、入口矩阵、共享
 </tr>
 <tr>
   <td><strong>桌面端</strong></td>
-  <td>Tauri 2 壳 + Rust/WASM 页面；7 个类型化 IPC 命令</td>
+  <td>Tauri 2 壳 + Rust/WASM 采集面板；当前 main 8 个类型化 IPC 命令（公开 v{{release_version}} 为 7 个）</td>
   <td>显式打开</td>
-  <td>仅调用固定回环核心；不启用 shell / fs / http / opener 插件；严格 CSP；<code>LITCHI_REST_TOKEN</code> 只在宿主进程内使用。隐藏窗口原生 WKWebView 真实 IPC 已验证，可见前台窗口与长时稳定性未测。</td>
+  <td>启动即显示采集面板；支持批量采集、标签/备注/看板、原链复制、可选本机历史与 JSON/CSV 导出；仅调用固定回环核心或宿主生成文件的导出，不启用 shell / fs / http / opener 插件；严格 CSP；<code>LITCHI_REST_TOKEN</code> 只在宿主进程内使用。隐藏 WKWebView 与本地开发版应用包已验证，长时稳定性未测。</td>
 </tr>
 <tr>
   <td><strong>AIHOT 推送</strong></td>
@@ -105,8 +105,8 @@ description: litchi-download 架构总览：分层结构、入口矩阵、共享
 <ul class="list">
   <li><strong>任务契约</strong>（<code>contracts/task.schema.json</code>）：<code>kind</code> 为 <code>metadata</code> / <code>capture</code> / <code>push</code> / <code>download</code>；<code>status</code> 为 <code>queued</code> / <code>running</code> / <code>paused</code> / <code>succeeded</code> / <code>failed</code> / <code>canceled</code>；<code>progress</code> 范围 0–1。</li>
   <li><strong>下载清单</strong>（<code>contracts/manifest.schema.json</code>）：<code>schemaVersion=1.0</code>，随下载文件写入 <code>manifest.json</code>；包含来源元数据、输出目录、文件列表（大小与 SHA-256）、引擎（<code>yt-dlp</code> 或 <code>litchi-capture</code>）与 ffmpeg 合并信息。</li>
-  <li><strong>元数据与 OpenAPI</strong>：<code>contracts/metadata.schema.json</code> 统一解析结果；<code>contracts/openapi.json</code> 为 OpenAPI 3.1，共 11 条路由。</li>
-  <li><strong>本地状态：</strong>状态目录按用户隔离，目录 <code>0700</code>、文件 <code>0600</code>、原子写入；拒绝符号链接、非本人目录与相对路径；AIHOT 队列使用独占文件锁拒绝并发写。</li>
+  <li><strong>元数据与 OpenAPI</strong>：<code>contracts/metadata.schema.json</code> 统一解析结果，含 <code>statistics</code> 与格式 <code>watermark</code>；<code>formats[].mediaUrl</code> 默认 <code>null</code>，仅显式 <code>includeMediaUrls</code> 返回；<code>contracts/openapi.json</code> 为 OpenAPI 3.1，共 11 条路由。</li>
+  <li><strong>本地状态：</strong>状态目录按用户隔离，目录 <code>0700</code>、文件 <code>0600</code>、原子写入；拒绝符号链接、非本人目录与相对路径；AIHOT 队列使用独占文件锁拒绝并发写。桌面标签/备注与可选历史在本机 WebView 保存，历史默认关闭；导出由宿主在下载目录新建 JSON/CSV。</li>
   <li><strong>日志边界：</strong>不记录令牌、查询参数、请求头或请求体。</li>
 </ul>
 </section>
@@ -116,6 +116,7 @@ description: litchi-download 架构总览：分层结构、入口矩阵、共享
 <ul class="list">
   <li><strong>不网关化：</strong>不安装 CA、不做 TLS 拦截 / 解密、不修改系统代理、不采集第三方流量；不内置账号、Cookie 或密钥。</li>
   <li><strong>仅回环：</strong>MCP 不监听网络；REST 默认关闭且只绑定 <code>127.0.0.1</code>；采集服务仅绑定 <code>127.0.0.1</code>。</li>
+  <li><strong>原链与导出：</strong>媒体原链默认不返回，显式 <code>includeMediaUrls</code> 后才返回，可能含临时授权参数；导出与本机历史明文保存原链，请勿公开分享。Skill 仅提供操作说明。</li>
   <li><strong>最小暴露面：</strong>下载输出根目录由服务启动参数 / 环境变量固定；接口不接受任意命令、任意文件路径或任意采集上游；<code>sniff_start</code> 只读 <code>LITCHI_CAPTURE_UPSTREAM</code>。</li>
   <li><strong>显式开启后的风险：</strong>加 <code>--allow-network</code> 后 yt-dlp 仍可访问任意 <code>http</code>/<code>https</code> 目标；该开关面向受信本机 / 桌面流程，而非沙箱。同账号已被入侵的本地进程不在令牌保护模型内。</li>
 </ul>
@@ -124,14 +125,15 @@ description: litchi-download 架构总览：分层结构、入口矩阵、共享
 
 <section>
 <h2>桌面端同栈</h2>
-<p>桌面端位于 <code>desktop/</code>：Tauri 2 壳 + 用 Rust 编译为 WASM 的页面（不用 TypeScript / React），生产宿主仅暴露 7 个类型化 IPC 命令：</p>
+<p>桌面端位于 <code>desktop/</code>：Tauri 2 壳 + 用 Rust 编译为 WASM 的页面（不用 TypeScript / React），当前 main 开发版生产宿主暴露 8 个类型化 IPC 命令（公开 v{{release_version}} 为前 7 个）：</p>
 <ul class="list">
-  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code> / <code>pick_cookie_file</code> / <code>reveal_download</code>；</li>
+  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code> / <code>pick_cookie_file</code> / <code>reveal_download</code> / <code>export_resources</code>；</li>
+  <li>启动即显示采集面板，支持批量采集、标签/备注/采集看板、原链复制、可选本机历史和 JSON/CSV 导出；<code>export_resources</code> 只接受 JSON/CSV 与受限内容，由宿主生成文件名新建文件，不接受页面路径、不覆盖已有文件；</li>
   <li>Cookie 来源默认匿名，仅在用户显式选择浏览器或点击原生文件选择器后随请求传入；<code>reveal_download</code> 仅接受缓存中的成功任务，只从核心任务路径在访达中显示，不接受任意路径；</li>
   <li>只调用固定回环核心（<code>LITCHI_DESKTOP_CORE_URL</code>，默认 <code>http://127.0.0.1:8765</code>，仅允许 <code>http://127.0.0.1:&lt;端口&gt;</code>）；</li>
   <li>人工启动核心时需显式加 <code>--allow-network</code> 才可解析 / 下载 URL；</li>
-  <li>已实现链接解析、显式 Cookie 来源选择、格式选择、解析/下载进行中状态、下载进度与队列取消、失败中文说明与重试、下载完成后在访达中显示、空态 / 错误态、宿主分页与虚拟列表；</li>
-  <li>已验证：无头构建 / 测试、隐藏窗口原生 WKWebView 真实 IPC 验证（首启健康、解析进行中状态、中文错误与重试入口、本机合成媒体下载与在访达中显示目标校验、失败后重试、取消、10k 队列）；未验证：可见前台窗口、真实 rAF 帧时间、4 小时 / 50,000 事件、空闲内存 / CPU、服务端完全停滞时的协作取消、真实双击安装。</li>
+  <li>同时保留链接解析、显式 Cookie 来源选择、格式选择、下载进度与队列取消、失败中文说明与重试、下载完成后在访达中显示、空态 / 错误态、宿主分页与虚拟列表；</li>
+  <li>已验证：Rust model/host/回环集成/shell、Chrome 冒烟、隐藏原生 WKWebView 标注/看板/JSON/CSV/历史重载，以及独立 arm64 开发版应用包 11/11（无残留核心）；未验证：真实系统剪贴板、真实第三方实网批量采集、真实 rAF 帧时间、4 小时 / 50,000 事件、空闲内存 / CPU、服务端完全停滞时的协作取消、真实双击安装与长时稳定性。</li>
 </ul>
 <p class="muted">详见 <a href="https://github.com/Brath1024/litchi-download/blob/main/desktop/README.md">desktop/README.md</a> 与 <a href="/zh/macos/">macOS 安装与发布状态</a>。</p>
 </section>

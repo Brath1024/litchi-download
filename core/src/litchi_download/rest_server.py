@@ -177,13 +177,21 @@ class _Handler(BaseHTTPRequestHandler):
             assert body is not None
             if path == "/v1/resolve":
                 self._require_fields(
-                    body, {"url", "cookiesFromBrowser", "cookiesFile"}, {"url"}
+                    body,
+                    {"url", "cookiesFromBrowser", "cookiesFile", "includeMediaUrls"},
+                    {"url"},
                 )
                 self._require_network()
+                include_urls = body.get("includeMediaUrls", False)
+                if not isinstance(include_urls, bool):
+                    raise operations.OperationError(
+                        "invalid_arguments", "includeMediaUrls must be boolean"
+                    )
                 self._send_json(
                     200,
                     operations.resolve_url(
                         body["url"],
+                        include_media_urls=include_urls,
                         cookies_from_browser=body.get("cookiesFromBrowser"),
                         cookies_file=body.get("cookiesFile"),
                     ),

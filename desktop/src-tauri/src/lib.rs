@@ -1,6 +1,7 @@
 //! Tauri 2 shell exposing a narrow typed command surface over the Python core REST API.
 
 mod core_runtime;
+pub mod export;
 
 use litchi_desktop_host::{CoreClient, CoreConfig, QueueStore};
 use litchi_desktop_model::{
@@ -125,6 +126,19 @@ where
 
 pub mod commands {
     use super::*;
+
+    #[tauri::command]
+    pub async fn export_resources(
+        app: tauri::AppHandle,
+        rows: Vec<export::Resource>,
+        format: export::ExportFormat,
+    ) -> Result<String, BridgeError> {
+        let dir = app
+            .path()
+            .download_dir()
+            .map_err(|_| BridgeError::new("export_failed", "无法定位系统下载目录。"))?;
+        blocking(move || export::save(&dir, &rows, format)).await
+    }
 
     #[tauri::command]
     pub async fn core_health(state: State<'_, AppState>) -> Result<HealthSummary, BridgeError> {
@@ -301,6 +315,7 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             commands::cancel_job,
             commands::queue_page,
             commands::pick_cookie_file,
+            commands::export_resources,
             commands::reveal_download
         ])
         .build(context);

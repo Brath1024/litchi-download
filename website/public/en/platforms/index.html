@@ -153,7 +153,7 @@
 <tr><td>Youku <code>youku</code></td><td>supported</td><td><code>metadata_found</code></td><td>Home page yielded title, description, and OpenGraph; membership and paid content are out of scope.</td></tr>
 <tr><td>iQiyi <code>iqiyi</code></td><td>supported</td><td><code>metadata_found</code></td><td>Home page yielded title, description, and JSON-LD; some content needs login or membership.</td></tr>
 <tr><td>Tencent Video <code>tencent</code></td><td>supported</td><td><code>metadata_found</code></td><td><code>v.qq.com</code> yielded multiple static metadata fields; VIP content is out of scope.</td></tr>
-<tr><td>Douyin <code>douyin</code></td><td><strong>partial</strong></td><td><code>Limited sample</code></td><td>One public share video has a successful anonymous resolve record. Image posts, galleries, live streams, other page shapes, accounts, and batches remain unverified; availability is not guaranteed.</td></tr>
+<tr><td>Douyin <code>douyin</code></td><td><strong>partial</strong></td><td><code>Limited sample</code></td><td>One public share video has a successful anonymous download record; MCP <code>resolve_url</code> also tested one public short link's metadata (3 format candidates; returned views 0 is not inferred as actual plays). Image posts, galleries, live streams, other page shapes, accounts, and batches remain unverified.</td></tr>
 <tr><td>Kuaishou <code>kuaishou</code></td><td><strong>not_supported</strong></td><td><code>skipped_robots</code></td><td>Pinned yt-dlp has no Kuaishou extractor; robots denied probing. No implementation or future-support promise.</td></tr>
 <tr><td>YouTube <code>youtube</code></td><td>supported</td><td><code>metadata_missing</code></td><td>No static title or OpenGraph appeared within the 512 KiB read cap, which may have truncated the page; no real extractor run.</td></tr>
 <tr><td>TikTok <code>tiktok</code></td><td>supported</td><td><code>metadata_found</code></td><td>An official account page yielded only a static title and no OpenGraph; no real extractor run.</td></tr>
@@ -173,6 +173,7 @@
 <ul class="list">
   <li>Resolve, format selection, download, progress, cancel, errors, cancellation cleanup, and manifest SHA-256 for local loopback synthetic media.</li>
   <li>One anonymous public Douyin share-video sample: resolve, candidate formats, temporary download, container duration, and frame checks. The sample media was never committed and was deleted.</li>
+  <li>One anonymous public Douyin short-link metadata call through MCP <code>resolve_url</code>: 3 format candidates (2 no-watermark endpoint candidates, 1 watermarked); <code>statistics.views</code> returned 0, which is only the value from that call and not inferred as the real play count.</li>
   <li>The public macOS v0.5.4 DMG target, SHA-256, mount/unpack compatibility, license manifest, plus hidden native WKWebView launch/health/resolve/synthetic download/cancel checks.</li>
 </ul>
 <h3 id="s3-2">Not comprehensively verified<a class="heading-anchor" href="#s3-2" aria-label="Link to this section">#</a></h3>

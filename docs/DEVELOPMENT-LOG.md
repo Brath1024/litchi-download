@@ -960,3 +960,49 @@
 - 线上链接复验：DMG HTTP 200；重新获取安装页链接的 SHA256SUMS，与前轮公开下载清单 cmp 一致；复用同 URL 同哈希 DMG 再跑 shasum 校验 OK，38,854,030 bytes。未重复下载完整包、未启动应用或重测 GUI。
 - 中英文 README 与项目总结补官网和安装页入口及实际线上证据，清除当前状态中的待发布/待部署表述；前轮旧官网快照与排队状态保留为历史，不改写。仅原四份文档，不改官网或客户端、不合并部署；交总监锁定最终提交合并结案，未签名未公证、Gatekeeper 拒绝和既有未验项继续保留。
 - 文档复核：61 个本地 Markdown 链接有效，新增四个官网页面已实际 HTTP 获取，下载/清单目标已验证；总结无私人绝对路径，git diff --check 通过。
+
+## 2027-01-01 · 会话采集与原链复制（本地开发版）
+
+- 主目录回到 main，原占用 main 的工作树保留在同一提交；只移除已失效的发行工作树记录。
+- 桌面经已鉴权的 `/v1/resolve` 显式请求 `includeMediaUrls`，保留 yt-dlp 与抖音公开解析各格式的 HTTP(S) 原链；默认不返回链接值。会话最多保留 30 个来源，支持切换、清空、单条复制与当前来源媒体链接去重复制。
+- Python 103 项通过（出现既有子进程 ResourceWarning）；Rust model/host 与回环集成、WASM 构建、Chrome 冒烟和隐藏 WKWebView 合成媒体原链比对通过。Chrome 使用剪贴板替身验证参数保真、去重与拒绝后手动复制；未测系统剪贴板或真实第三方链接。未替换已安装应用，未发布。
+
+## 2027-01-01 · 批量采集模式（本地开发版）
+
+- 多行分享文案和链接按序去重，最多 30 个来源。停止后不再派发新请求，失败和未处理项保留在输入框。新增跨来源媒体复制和明确无水印候选筛选。
+- Rust model 10 项通过；Chrome 验证重复提交、失败重试、派发前停止、慢请求中停止和续采、超限拒绝、跨来源去重及水印过滤。720px 无横向溢出，980px 截图复查。隐藏 WKWebView 真实回环批次（重复链接和 404）成功 1、失败 1，保留失败输入和成功原链。独立 arm64 预览应用包验收 11/11，无残留核心。
+- 仅会话内保存，不保证跨重启恢复；剪贴板写入使用测试替身，未实测系统剪贴板、第三方实网批量采集或长时稳定性。未替换已安装应用，未发布。
+
+## 2027-01-01 · 资源库与导出（本地开发版）
+
+- 按格式列出视频、音频、封面和其他资源，搜索与分类、水印状态组合筛选，40 条分页。点击资源切换到对应来源和格式；导出覆盖全部筛选页。历史默认关闭，可选本机明文保存最近 30 个来源，损坏时暂停覆盖。
+- Chrome：30 来源 / 60 行分页、筛选、空态、导出失败、格式定位、重载无网络恢复、清除、容量异常和损坏保护通过，720/980px 无横向溢出。Rust shell 4 项通过。原生隐藏 WKWebView 合成媒体实测临时目录 JSON/CSV 写出与读回、隔离历史重载与删除；独立 arm64 应用包验收 11/11，无残留核心。
+- 未在真实用户下载目录写文件，未测应用完全退出后重启恢复、真实第三方平台或系统剪贴板。未替换已安装版本，未发布。
+
+## 2027-01-01 · 标签、备注与采集看板（本地开发版）
+
+- 资源库支持按来源链接保存标签与备注（每来源最多 8 个标签、每标签 24 字，备注最多 1000 字），旧历史兼容，重复采集保留标注；新增标签筛选与「采集看板」，按标签分列、无标签归入「未归类」，无媒体直链来源也可标注。
+- JSON 导出增加 `tags`、`note`，CSV 增加标签、备注列并保留引号转义与公式前缀防护；多标签来源在看板重复展示，但复制与导出按资源行去重。
+- Chrome 冒烟通过（标签限制、保存/取消、筛选、看板分组、备注搜索、重复采集保留、清空、旧历史与无媒体来源；`pageErrors: []`），720/980px 无横向溢出。Rust shell 4 项通过；原生隐藏 WKWebView 标注、看板分组、JSON/CSV 读写、重载恢复与删除历史通过；独立 arm64 应用包验收 11/11，无残留核心。
+- 未测真实用户系统剪贴板、真实第三方实网批量采集或长时稳定性；未提交、未发布，版本号仍为 0.5.4。
+
+## 2027-01-01 · 启动即显示采集面板（本地开发版）
+
+- 采集面板不再等待首次采集后出现：启动即显示资源库、采集看板、来源详情与下载三个标签页；无数据时展示空态提示，清空后仍保留面板。来源详情空态下禁用复制并提示先采集。
+- Chrome 冒烟通过（初始面板可见、空态文案、清空后仍可见、既有筛选/标注/看板/分页回归；`pageErrors: []`）；`cargo fmt --all -- --check` 与 Rust shell 4 项通过；`headless-smoke` 输出 `ok:true`。
+- 最终 DMG：`desktop/dist-macos/collector-panel-dmg/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg`，SHA-256 `4dda2585384bf7c0e45bf89f692c23e0b4628b29be8668ad875e7ed8f896b823`；`verify-macos-package.mjs` 11/11 通过（含启动即显示采集面板断言、无残留核心）。
+- 已备份并替换 `/Applications/litchi-download.app`（备份 `backups/0.5.4-local-20270101T124921Z`），启动后前台显示「资源库 0 / 采集看板 0 / 来源详情与下载」与空态提示；未提交、未发布。
+
+## 2027-01-01 · Agent 视频采集（本地开发版）
+
+- macOS 包内提供 `Contents/MacOS/litchi-mcp` 与 `Contents/Resources/skills/litchi-download`，独立 stdio 进程不依赖桌面窗口。`resolve_url` 可选 `includeMediaUrls`，新增互动统计、结构化结果和网络状态。仅当前 T3 项目配置 `--allow-network`，其他客户端需自行接入。
+- Python 103 项、Ruff、Skill 校验和 DMG 11/11 通过。Python MCP SDK 1.30.0 验证默认禁网、显式联网、11 个工具和一条公开抖音短链（3 个媒体候选，播放量返回 0，不推断实际播放量）。安装版回环合成视频解析、下载、任务查询、文件与哈希比对通过。未测本轮抖音实网下载或 T3 新会话调用。
+- 已备份并安装本地 0.5.4 未签名开发版，`collector-mcp` DMG SHA-256 `9a4619082ef55b45ef13b519012ef92e3ba05bffca7ac2e5cfd9454c41266d8f`。未发布。
+
+## 2027-01-01 · README、官网同步与 main 提交
+
+- 中英文 README、`SECURITY.md`、`docs/ARCHITECTURE.md`、`docs/PROJECT-SUMMARY.md`、`docs/agent-integration.md` 与 `desktop/README.md` 同步当前 main 开发版：启动即显示采集面板、批量采集、标签/备注/采集看板、原链复制、JSON/CSV 导出、安装包内 `litchi-mcp` 与随包 Skill；明确公开 v0.5.4 DMG 不包含这些改动。
+- 官网中英文首页、MCP、架构、平台、macOS、开始页与真实采集面板空态截图已更新；`website/release.json` 保持公开 v0.5.4 不变，未改公开 Release 附件。`scripts/test-site.mjs` 改为按 `release.json`/`screenshot.json` 动态断言截图版本。
+- 验证：`node scripts/build-site.mjs`、`check-site.mjs`（12 页、452 内部链接、212 外部链接、0 warning）、`test-site.mjs`、Python 103 项、Ruff check/format、`cargo fmt`、Rust model/host/shell 测试与 `headless-smoke.mjs`（`ok:true`，`pageErrors:[]`）通过。
+- 官网已部署 Cloudflare Pages（`938b99bd.litchi-download-docs.pages.dev`）；生产域名 `/zh/`、`/en/`、`/zh/mcp/`、`/en/mcp/`、`/zh/architecture/`、`/en/architecture/`、`/zh/macos/`、`/en/macos/`、`/zh/start/`、`/en/start/`、`/zh/platforms/`、`/en/platforms/` 均 HTTP 200，抽查页面与本地 `website/public` 逐字节一致，下载链接仍指向公开 v0.5.4。
+- 当前全部代码与文档提交并推送至 `origin/main`；未打 tag、未发布新 Release、未改动已安装的本地开发版。

@@ -1,7 +1,8 @@
 use litchi_desktop_model::{
-    format_option_label, validate_cookie_source, validate_format, validate_job_id, validate_url,
-    virtual_window, BridgeError, HealthSummary, JobPage, Metadata, QueueCache, Task, TaskStatus,
-    QUEUE_OVERSCAN, QUEUE_PAGE_SIZE, QUEUE_ROW_HEIGHT, QUEUE_VIEWPORT_HEIGHT,
+    collection_inputs, format_option_label, validate_cookie_source, validate_format,
+    validate_job_id, validate_url, virtual_window, BridgeError, HealthSummary, JobPage, Metadata,
+    QueueCache, Task, TaskStatus, QUEUE_OVERSCAN, QUEUE_PAGE_SIZE, QUEUE_ROW_HEIGHT,
+    QUEUE_VIEWPORT_HEIGHT, SOURCE_LIMIT,
 };
 use std::cell::RefCell;
 use std::collections::BTreeSet;
@@ -11,11 +12,26 @@ use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{spawn_local, JsFuture};
 use web_sys::{Event, HtmlButtonElement, HtmlElement, HtmlInputElement, HtmlSelectElement};
 
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_name = copyCollectedLinks)]
+    fn copy_collected_links(links: &js_sys::Array);
+    #[wasm_bindgen(js_name = loadCollection)]
+    fn load_collection() -> String;
+    #[wasm_bindgen(js_name = invalidHistory)]
+    fn invalid_history();
+    #[wasm_bindgen(js_name = updateCollection, catch)]
+    fn update_collection(json: &str, restoring: bool) -> Result<(), JsValue>;
+}
+
 struct Dom {
     core_pill: HtmlElement,
     core_detail: HtmlElement,
     resolve_form: HtmlElement,
-    url_input: HtmlInputElement,
+    url_input: web_sys::HtmlTextAreaElement,
+    stop_batch: HtmlButtonElement,
+    batch_meter: HtmlElement,
+    batch_summary: HtmlElement,
     resolve_btn: HtmlButtonElement,
     cookie_browser_select: HtmlSelectElement,
     cookie_file_btn: HtmlButtonElement,
@@ -25,6 +41,15 @@ struct Dom {
     resolve_progress: HtmlElement,
     resolve_retry_btn: HtmlButtonElement,
     resolve_empty: HtmlElement,
+    sources: HtmlSelectElement,
+    resources: HtmlElement,
+    source_count: HtmlElement,
+    clear_sources: HtmlButtonElement,
+    copy_media: HtmlButtonElement,
+    copy_session: HtmlButtonElement,
+    copy_clean: HtmlButtonElement,
+    copy_status: HtmlElement,
+    copy_manual: web_sys::HtmlTextAreaElement,
     meta_card: HtmlElement,
     meta_title: HtmlElement,
     meta_meta: HtmlElement,
@@ -43,7 +68,9 @@ struct State {
     health: Option<HealthSummary>,
     core_error: Option<BridgeError>,
     metadata: Option<Metadata>,
+    sources: Vec<(String, Metadata)>,
     resolving: bool,
+    stop_batch: bool,
     submitting: bool,
     retrying: bool,
     revealing: BTreeSet<String>,
@@ -69,13 +96,6 @@ fn by_id_el(doc: &web_sys::Document, id: &str) -> Result<HtmlElement, JsValue> {
     doc.get_element_by_id(id)
         .ok_or_else(|| JsValue::from_str(&format!("missing element #{id}")))?
         .dyn_into::<HtmlElement>()
-        .map_err(|_| JsValue::from_str(&format!("element #{id} has wrong type")))
-}
-
-fn by_id_input(doc: &web_sys::Document, id: &str) -> Result<HtmlInputElement, JsValue> {
-    doc.get_element_by_id(id)
-        .ok_or_else(|| JsValue::from_str(&format!("missing element #{id}")))?
-        .dyn_into::<HtmlInputElement>()
         .map_err(|_| JsValue::from_str(&format!("element #{id} has wrong type")))
 }
 
@@ -341,7 +361,10 @@ impl Ui {
             core_pill: by_id_el(&doc, "core-pill")?,
             core_detail: by_id_el(&doc, "core-detail")?,
             resolve_form: by_id_el(&doc, "resolve-form")?,
-            url_input: by_id_input(&doc, "url-input")?,
+            url_input: by_id_el(&doc, "url-input")?.dyn_into()?,
+            stop_batch: by_id_button(&doc, "stop-batch")?,
+            batch_meter: by_id_el(&doc, "batch-meter")?,
+            batch_summary: by_id_el(&doc, "batch-summary")?,
             resolve_btn: by_id_button(&doc, "resolve-btn")?,
             cookie_browser_select: by_id_select(&doc, "cookie-browser-select")?,
             cookie_file_btn: by_id_button(&doc, "cookie-file-btn")?,
@@ -351,6 +374,15 @@ impl Ui {
             resolve_progress: by_id_el(&doc, "resolve-progress")?,
             resolve_retry_btn: by_id_button(&doc, "resolve-retry-btn")?,
             resolve_empty: by_id_el(&doc, "resolve-empty")?,
+            sources: by_id_select(&doc, "sources")?,
+            resources: by_id_el(&doc, "resources")?,
+            source_count: by_id_el(&doc, "source-count")?,
+            clear_sources: by_id_button(&doc, "clear-sources")?,
+            copy_media: by_id_button(&doc, "copy-media")?,
+            copy_session: by_id_button(&doc, "copy-session")?,
+            copy_clean: by_id_button(&doc, "copy-clean")?,
+            copy_status: by_id_el(&doc, "copy-status")?,
+            copy_manual: by_id_el(&doc, "copy-manual")?.dyn_into()?,
             meta_card: by_id_el(&doc, "meta-card")?,
             meta_title: by_id_el(&doc, "meta-title")?,
             meta_meta: by_id_el(&doc, "meta-meta")?,
@@ -370,7 +402,9 @@ impl Ui {
                 health: None,
                 core_error: None,
                 metadata: None,
+                sources: Vec::new(),
                 resolving: false,
+                stop_batch: false,
                 submitting: false,
                 retrying: false,
                 revealing: BTreeSet::new(),
@@ -537,10 +571,17 @@ impl Ui {
             )
         };
         Self::set_disabled(&self.dom.resolve_btn, resolving);
+        self.dom.url_input.set_read_only(resolving);
+        self.dom.cookie_browser_select.set_disabled(resolving);
+        self.dom
+            .cookie_file_btn
+            .set_disabled(resolving || self.state.borrow().cookie_file_picking);
+        self.dom.cookie_file_clear_btn.set_disabled(resolving);
+        self.dom.clear_sources.set_disabled(resolving);
         self.dom.resolve_btn.set_text_content(Some(if resolving {
             "解析中…"
         } else {
-            "解析链接"
+            "开始采集"
         }));
         self.dom.resolve_progress.set_hidden(!resolving);
         let retry_visible = resolve_error
@@ -567,6 +608,146 @@ impl Ui {
             } else {
                 "下载所选格式"
             }));
+    }
+
+    fn sync_library(&self, restoring: bool) {
+        let state = self.state.borrow();
+        if !matches!(serde_json::to_string(&state.sources), Ok(json) if update_collection(&json, restoring).is_ok())
+        {
+            self.dom
+                .copy_status
+                .set_text_content(Some("资源库更新失败，请重新采集。"));
+        }
+    }
+
+    fn restore_library(&self) {
+        let raw = load_collection();
+        let Ok(sources) = serde_json::from_str::<Vec<(String, Metadata)>>(&raw) else {
+            invalid_history();
+            return;
+        };
+        if sources.len() > SOURCE_LIMIT
+            || sources.iter().any(|(source, metadata)| {
+                validate_url(source).is_err() || validate_url(&metadata.original_url).is_err()
+            })
+        {
+            invalid_history();
+            return;
+        }
+        let mut state = self.state.borrow_mut();
+        state.metadata = sources.first().map(|(_, metadata)| metadata.clone());
+        state.sources = sources;
+        drop(state);
+        self.render_collection(0, true);
+        self.render_meta_card();
+        self.sync_library(true);
+    }
+
+    fn render_collection(&self, selected: usize, refresh: bool) {
+        if let Err(error) = self.populate_collection(selected, refresh) {
+            web_sys::console::error_1(&error);
+            self.dom
+                .copy_status
+                .set_text_content(Some("资源列表加载失败，请重新采集。"));
+        }
+    }
+
+    fn populate_collection(&self, selected: usize, refresh: bool) -> Result<(), JsValue> {
+        let doc = self.dom.sources.owner_document().ok_or(JsValue::NULL)?;
+        let state = self.state.borrow();
+        let count = state.sources.len();
+        self.dom
+            .source_count
+            .set_text_content(Some(&count.to_string()));
+        self.dom.sources.set_text_content(None);
+        let formats = state
+            .sources
+            .iter()
+            .flat_map(|(_, metadata)| &metadata.formats);
+        self.dom
+            .copy_session
+            .set_disabled(!formats.clone().any(|fmt| fmt.media_url.is_some()));
+        let clean_count = formats
+            .filter(|fmt| fmt.watermark == Some(false))
+            .filter_map(|fmt| fmt.media_url.as_deref())
+            .collect::<BTreeSet<_>>()
+            .len();
+        self.dom.copy_clean.set_disabled(clean_count == 0);
+        self.dom
+            .copy_clean
+            .set_text_content(Some(&format!("复制全部无水印候选（{clean_count}）")));
+        for (index, (source, metadata)) in state.sources.iter().enumerate() {
+            let option = doc.create_element("option")?;
+            let title = metadata.title.as_deref().unwrap_or(&metadata.platform);
+            option.set_text_content(Some(&format!("#{} · {title} · {source}", index + 1)));
+            self.dom.sources.append_child(&option)?;
+        }
+        self.dom.sources.set_selected_index(selected as i32);
+        if !refresh {
+            return Ok(());
+        }
+        self.dom.resources.set_text_content(None);
+        self.dom.copy_status.set_text_content(None);
+        self.dom.copy_manual.set_hidden(true);
+        self.dom.copy_manual.set_value("");
+        let Some((source, metadata)) = state.sources.get(selected) else {
+            self.dom.copy_media.set_disabled(true);
+            self.dom.copy_media.set_text_content(Some("未取得媒体原链"));
+            return Ok(());
+        };
+        let row = |label: &str, url: &str, media: bool| -> Result<(), JsValue> {
+            let item = doc.create_element("div")?;
+            item.set_class_name(if media { "resource media" } else { "resource" });
+            let caption = doc.create_element("span")?;
+            caption.set_text_content(Some(label));
+            let field = doc
+                .create_element("input")?
+                .dyn_into::<HtmlInputElement>()?;
+            field.set_read_only(true);
+            field.set_attribute("aria-label", label)?;
+            field.set_value(url);
+            let button = doc.create_element("button")?;
+            button.set_class_name("secondary");
+            button.set_attribute("aria-label", &format!("复制{label}链接"))?;
+            button.set_text_content(Some("复制"));
+            item.append_child(&caption)?;
+            item.append_child(&field)?;
+            item.append_child(&button)?;
+            self.dom.resources.append_child(&item)?;
+            Ok(())
+        };
+        row("来源", source, false)?;
+        if metadata.url != *source {
+            row("作品页", &metadata.url, false)?;
+        }
+        if let Some(cover) = metadata
+            .thumbnail_url
+            .as_deref()
+            .filter(|url| url.starts_with("https://") || url.starts_with("http://"))
+        {
+            row("封面", cover, false)?;
+        }
+        let mut urls = BTreeSet::new();
+        for format in &metadata.formats {
+            if let Some(url) = &format.media_url {
+                let mut label = format_option_label(format);
+                if format.watermark.is_none() && format.video_codec.as_deref() != Some("none") {
+                    label.push_str(" · 水印未知");
+                }
+                row(&label, url, true)?;
+                urls.insert(url);
+            }
+        }
+        self.dom.copy_media.set_disabled(urls.is_empty());
+        self.dom
+            .copy_media
+            .set_text_content(Some(&if urls.is_empty() {
+                "未取得媒体原链".to_string()
+            } else {
+                format!("复制当前来源媒体（{}）", urls.len())
+            }));
+        self.dom.resources.set_scroll_top(0);
+        Ok(())
     }
 
     fn render_meta_card(&self) {
@@ -919,91 +1100,183 @@ impl Ui {
         }
     }
 
-    fn clear_resolve_for_new_request(&self) {
+    fn collect_result(&self, url: String, metadata: Metadata, first: bool) {
         let mut state = self.state.borrow_mut();
-        state.metadata = None;
-        state.resolve_error = None;
-        state.resolving = true;
+        let previous = state
+            .sources
+            .get(self.dom.sources.selected_index() as usize)
+            .map(|(source, _)| source.clone());
+        state.sources.retain(|(source, _)| source != &url);
+        state.sources.insert(0, (url, metadata));
+        state.sources.truncate(SOURCE_LIMIT);
+        let selected = if first {
+            0
+        } else {
+            state
+                .sources
+                .iter()
+                .position(|(source, _)| Some(source) == previous.as_ref())
+                .unwrap_or(0)
+        };
+        if selected == 0 {
+            state.metadata = Some(state.sources[0].1.clone());
+        }
+        drop(state);
+        self.render_collection(selected, selected == 0);
+        self.sync_library(false);
+        if selected == 0 {
+            self.render_meta_card();
+            self.render_resolve_controls();
+        }
     }
 
     fn start_resolve(self: &Rc<Self>) {
-        if self.state.borrow().resolving {
+        if self.state.borrow().resolving || self.state.borrow().cookie_file_picking {
             return;
         }
         let raw = self.dom.url_input.value();
-        let url = match validate_url(&raw) {
-            Ok(url) => url,
-            Err(error) => {
-                {
-                    let mut state = self.state.borrow_mut();
-                    state.metadata = None;
-                    state.resolve_error = Some(error);
+        self.dom.batch_summary.set_hidden(true);
+        let (inputs, (cookie_browser, cookie_file)) =
+            match collection_inputs(&raw).and_then(|inputs| {
+                self.current_cookie_source()
+                    .map(|cookies| (inputs, cookies))
+            }) {
+                Ok(batch) => batch,
+                Err(error) => {
+                    self.state.borrow_mut().resolve_error = Some(error);
+                    self.render_meta_card();
+                    self.render_resolve_error();
+                    self.render_resolve_controls();
+                    return;
                 }
-                self.render_meta_card();
-                self.render_resolve_error();
-                self.render_resolve_controls();
-                return;
-            }
-        };
-        let (cookie_browser, cookie_file) = match self.current_cookie_source() {
-            Ok(source) => source,
-            Err(error) => {
-                {
-                    let mut state = self.state.borrow_mut();
-                    state.metadata = None;
-                    state.resolve_error = Some(error);
-                }
-                self.render_meta_card();
-                self.render_resolve_error();
-                self.render_resolve_controls();
-                return;
-            }
-        };
-        self.clear_resolve_for_new_request();
+            };
+        let total = inputs.len();
+        let batch = raw.lines().filter(|line| !line.trim().is_empty()).count() > 1;
+        {
+            let mut state = self.state.borrow_mut();
+            state.resolve_error = None;
+            state.resolving = true;
+            state.stop_batch = false;
+        }
+        self.dom.stop_batch.set_hidden(total < 2);
+        self.dom.stop_batch.set_disabled(false);
+        self.dom.stop_batch.set_text_content(Some("停止后续"));
+        self.dom.batch_meter.set_hidden(total < 2);
+        let _ = self
+            .dom
+            .batch_meter
+            .set_attribute("max", &total.to_string());
+        let _ = self.dom.batch_meter.set_attribute("value", "0");
         self.set_notice(None);
-        self.render_meta_card();
+        self.dom.resolve_empty.set_hidden(true);
+        if !batch {
+            self.dom.meta_card.set_hidden(true);
+        }
         self.render_resolve_error();
         self.render_resolve_controls();
         let ui = Rc::clone(self);
         spawn_local(async move {
-            let mut pairs: Vec<(&str, JsValue)> = vec![("url", JsValue::from_str(&url))];
-            if let Some(browser) = cookie_browser.as_deref() {
-                pairs.push(("cookiesFromBrowser", JsValue::from_str(browser)));
+            let mut success = 0;
+            let mut pending = Vec::new();
+            let mut errors = Vec::new();
+            for (index, input) in inputs.into_iter().enumerate() {
+                if ui.state.borrow().stop_batch {
+                    pending.push(input);
+                    continue;
+                }
+                ui.dom.resolve_progress.set_text_content(Some(&format!(
+                    "正在解析 {}/{} · 已采集 {success} · 失败 {}",
+                    index + 1,
+                    total,
+                    errors.len()
+                )));
+                ui.dom.stop_batch.set_hidden(index + 1 == total);
+                let result =
+                    Self::resolve_one(&input, cookie_browser.as_deref(), cookie_file.as_deref())
+                        .await;
+                match result {
+                    Ok(metadata) => {
+                        ui.collect_result(input, metadata, success == 0);
+                        success += 1;
+                    }
+                    Err(error) => {
+                        pending.push(input);
+                        errors.push(error);
+                    }
+                }
+                let _ = ui
+                    .dom
+                    .batch_meter
+                    .set_attribute("value", &(index + 1).to_string());
             }
-            if let Some(file) = cookie_file.as_deref() {
-                pairs.push(("cookiesFile", JsValue::from_str(file)));
+            let skipped = pending.len() - errors.len();
+            ui.dom.stop_batch.set_hidden(true);
+            ui.dom.batch_meter.set_hidden(true);
+            if batch || success > 0 {
+                ui.dom.url_input.set_value(&pending.join("\n"));
             }
-            let result = match args_obj(&pairs) {
-                Ok(args) => invoke("resolve_link", args)
-                    .await
-                    .and_then(decode::<Metadata>),
-                Err(err) => Err(err),
+            if batch {
+                let summary = format!(
+                    "成功 {success} · 失败 {} · 未处理 {skipped}{}",
+                    errors.len(),
+                    if pending.is_empty() {
+                        " · 本批完成"
+                    } else {
+                        " · 剩余链接已保留在输入框"
+                    }
+                );
+                ui.dom.batch_summary.set_text_content(Some(&summary));
+                ui.dom.batch_summary.set_hidden(false);
+            }
+            ui.dom
+                .resolve_retry_btn
+                .set_text_content(Some(if skipped > 0 {
+                    "继续采集剩余"
+                } else {
+                    "重试解析"
+                }));
+            let mut state = ui.state.borrow_mut();
+            state.resolving = false;
+            state.resolve_error = if errors.len() > 1 {
+                let lines = errors
+                    .iter()
+                    .enumerate()
+                    .map(|(index, error)| {
+                        format!("剩余第 {} 条：{}", index + 1, friendly_error(error))
+                    })
+                    .collect::<Vec<_>>();
+                Some(BridgeError::new("batch_failed", lines.join("\n")))
+            } else {
+                errors.pop()
             };
-            match result {
-                Ok(metadata) => {
-                    {
-                        let mut state = ui.state.borrow_mut();
-                        state.resolving = false;
-                        state.metadata = Some(metadata);
-                        state.resolve_error = None;
-                    }
-                    ui.render_meta_card();
-                    ui.render_resolve_error();
-                    ui.render_resolve_controls();
-                }
-                Err(error) => {
-                    {
-                        let mut state = ui.state.borrow_mut();
-                        state.resolving = false;
-                        state.metadata = None;
-                        state.resolve_error = Some(error);
-                    }
-                    ui.render_meta_card();
-                    ui.render_resolve_error();
-                    ui.render_resolve_controls();
-                }
+            drop(state);
+            if success == 0 {
+                ui.render_meta_card();
             }
+            ui.render_resolve_error();
+            ui.render_resolve_controls();
         });
+    }
+
+    async fn resolve_one(
+        input: &str,
+        browser: Option<&str>,
+        file: Option<&str>,
+    ) -> Result<Metadata, BridgeError> {
+        if input.chars().any(char::is_whitespace) {
+            return Err(BridgeError::new("invalid_url", "每行请只放一个完整链接。"));
+        }
+        let url = validate_url(input)?;
+        let mut pairs = vec![("url", JsValue::from_str(&url))];
+        if let Some(browser) = browser {
+            pairs.push(("cookiesFromBrowser", JsValue::from_str(browser)));
+        }
+        if let Some(file) = file {
+            pairs.push(("cookiesFile", JsValue::from_str(file)));
+        }
+        invoke("resolve_link", args_obj(&pairs)?)
+            .await
+            .and_then(decode::<Metadata>)
     }
 
     fn start_download(self: &Rc<Self>) {
@@ -1380,6 +1653,78 @@ impl Ui {
     }
 
     fn attach(self: &Rc<Self>) -> Result<(), JsValue> {
+        let ui = Rc::clone(self);
+        let stop = Closure::<dyn FnMut(Event)>::new(move |_: Event| {
+            ui.state.borrow_mut().stop_batch = true;
+            ui.dom.stop_batch.set_disabled(true);
+            ui.dom
+                .stop_batch
+                .set_text_content(Some("当前条目完成后停止"));
+        });
+        self.dom
+            .stop_batch
+            .add_event_listener_with_callback("click", stop.as_ref().unchecked_ref())?;
+        stop.forget();
+
+        for (button, clean_only) in [
+            (&self.dom.copy_session, false),
+            (&self.dom.copy_clean, true),
+        ] {
+            let ui = Rc::clone(self);
+            let copy = Closure::<dyn FnMut(Event)>::new(move |_: Event| {
+                let links = js_sys::Array::new();
+                for (_, metadata) in &ui.state.borrow().sources {
+                    for format in &metadata.formats {
+                        if clean_only && format.watermark != Some(false) {
+                            continue;
+                        }
+                        if let Some(url) = &format.media_url {
+                            links.push(&JsValue::from_str(url));
+                        }
+                    }
+                }
+                copy_collected_links(&links);
+            });
+            button.add_event_listener_with_callback("click", copy.as_ref().unchecked_ref())?;
+            copy.forget();
+        }
+
+        let ui = Rc::clone(self);
+        let select = Closure::<dyn FnMut(Event)>::new(move |event: Event| {
+            let mut state = ui.state.borrow_mut();
+            let index = ui.dom.sources.selected_index() as usize;
+            if event.type_() == "click" {
+                if state.resolving {
+                    return;
+                }
+                state.sources.clear();
+                state.metadata = None;
+                state.resolve_error = None;
+                ui.dom.batch_summary.set_hidden(true);
+            } else {
+                let Some((_, metadata)) = state.sources.get(index) else {
+                    return;
+                };
+                state.metadata = Some(metadata.clone());
+            }
+            drop(state);
+            ui.set_notice(None);
+            ui.render_resolve_error();
+            ui.render_meta_card();
+            ui.render_resolve_controls();
+            ui.render_collection(index, true);
+            if event.type_() == "click" {
+                ui.sync_library(false);
+            }
+        });
+        self.dom
+            .sources
+            .add_event_listener_with_callback("change", select.as_ref().unchecked_ref())?;
+        self.dom
+            .clear_sources
+            .add_event_listener_with_callback("click", select.as_ref().unchecked_ref())?;
+        select.forget();
+
         let submit_ui = Rc::clone(self);
         let submit_handler = Closure::<dyn FnMut(Event)>::wrap(Box::new(move |event: Event| {
             event.prevent_default();
@@ -1551,6 +1896,7 @@ pub fn main() -> Result<(), JsValue> {
     console_error_panic_hook::set_once();
     let ui = Rc::new(Ui::new()?);
     ui.attach()?;
+    ui.restore_library();
     ui.render_resolve_controls();
     ui.render_cookie_controls();
     let checker = Rc::clone(&ui);

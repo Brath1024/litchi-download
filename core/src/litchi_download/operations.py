@@ -421,11 +421,13 @@ def health() -> dict:
 def resolve_url(
     url: str,
     *,
+    include_media_urls: bool = False,
     cookies_from_browser: str | None = None,
     cookies_file: str | None = None,
 ) -> dict:
     return resolve(
         validate_url(url),
+        include_media_urls=include_media_urls,
         cookies_from_browser=cookies_from_browser,
         cookies_file=cookies_file,
     )

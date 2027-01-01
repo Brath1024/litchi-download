@@ -448,6 +448,20 @@ class McpStdioTest(AdapterTestBase):
         self.assertEqual(set(metadata), set(self.metadata_schema["properties"]))
         self.assertEqual(metadata["platform"], "generic")
         self.assertEqual(metadata["engine"]["name"], "yt-dlp")
+        self.assertTrue(health_data["mcp"]["networkEnabled"])
+        self.assertEqual(resolve["structuredContent"], metadata)
+        self.assertIsNone(metadata["formats"][0]["mediaUrl"])
+        source = f"{self.base_url}/clip.mp4?part=a%2Bb&part=2"
+        args = {"url": source, "includeMediaUrls": True}
+        collected = client.call(51, "resolve_url", args)
+        data = collected["structuredContent"]
+        self.assertEqual(data, client.tool_json(collected))
+        self.assertEqual(data["formats"][0]["mediaUrl"], source)
+        self.assertIsNone(data["statistics"]["likes"])
+        invalid = client.call(52, "resolve_url", {**args, "includeMediaUrls": "true"})
+        self.assertEqual(
+            client.tool_json(invalid)["error"]["code"], "invalid_arguments"
+        )
 
         formats = client.call(6, "list_formats", {"url": f"{self.base_url}/clip.mp4"})
         self.assertFalse(formats["isError"])
@@ -556,6 +570,7 @@ class McpStdioTest(AdapterTestBase):
         try:
             for tool, arguments in (
                 ("resolve_url", {"url": f"{self.base_url}/clip.mp4"}),
+                ("resolve_url", {"url": self.base_url, "includeMediaUrls": True}),
                 ("list_formats", {"url": f"{self.base_url}/clip.mp4"}),
                 ("download", {"url": f"{self.base_url}/clip.mp4"}),
             ):
@@ -568,6 +583,7 @@ class McpStdioTest(AdapterTestBase):
                 )
             health = client.call(2, "health", {})
             self.assertFalse(health["isError"])
+            self.assertFalse(health["structuredContent"]["mcp"]["networkEnabled"])
             self.assertEqual(
                 client.tool_json(health)["mcp"]["network_urls"],
                 "disabled-by-default",
@@ -734,6 +750,15 @@ class RestServerTest(AdapterTestBase):
         )
         self.assertEqual(status, 200, metadata)
         self.assertEqual(set(metadata), set(self.metadata_schema["properties"]))
+        self.assertIsNone(metadata["formats"][0]["mediaUrl"])
+        status, collected = self._request(
+            "POST",
+            "/v1/resolve",
+            {"url": clip_url, "includeMediaUrls": True},
+            token=token,
+        )
+        self.assertEqual(status, 200, collected)
+        self.assertEqual(collected["formats"][0]["mediaUrl"], clip_url)
 
         status, formats = self._request(
             "POST", "/v1/formats", {"url": clip_url}, token=token

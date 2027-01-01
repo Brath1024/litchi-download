@@ -397,8 +397,10 @@ def parse_video_item(item: dict) -> dict:
     title = (
         (item.get("desc") or "").strip() if isinstance(item.get("desc"), str) else ""
     )
+    stats = item.get("statistics")
     return {
         "id": aweme_id,
+        "statistics": stats if isinstance(stats, dict) else {},
         "title": title or f"抖音视频 {aweme_id}",
         "uploader": uploader,
         "duration": duration,
@@ -418,6 +420,7 @@ def resolve_public_video(
     *,
     canonical_url: str,
     fetch_html=None,
+    include_media_urls: bool = False,
 ) -> dict:
     fetch_html = fetch_html or _default_fetch_share_html
     share_url = SHARE_BASE_URL.format(video_id=video_id)
@@ -439,11 +442,17 @@ def resolve_public_video(
         "uploader": parsed["uploader"],
         "duration": parsed["duration"],
         "upload_date": parsed["uploadDate"],
+        "view_count": parsed["statistics"].get("play_count"),
+        "like_count": parsed["statistics"].get("digg_count"),
+        "comment_count": parsed["statistics"].get("comment_count"),
+        "repost_count": parsed["statistics"].get("share_count"),
+        "collect_count": parsed["statistics"].get("collect_count"),
         "thumbnail": parsed["thumbnail"],
         "is_live": False,
         "formats": [
             {
                 "format_id": fmt["formatId"],
+                "url": fmt["url"],
                 "ext": fmt.get("ext"),
                 "width": fmt.get("width"),
                 "height": fmt.get("height"),
@@ -466,6 +475,7 @@ def resolve_public_video(
         original_url=canonical_url,
         engine_version=ADAPTER_VERSION,
         engine_name=ENGINE_NAME,
+        include_media_urls=include_media_urls,
     )
 
 

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+resources="$(cd "$(dirname "$0")/../Resources" && pwd)"
+unset PYTHONHOME
+export PYTHONPATH="$resources/core/src:$resources/site-packages"
+exec "$resources/python/bin/python3" -B -P -s -S -m litchi_download.mcp_server "$@"

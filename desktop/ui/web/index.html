@@ -12,7 +12,7 @@
       <header class="topbar">
         <div>
           <h1>litchi-download</h1>
-          <p class="subtitle">本机下载队列 · 仅通过固定回环桥接调用 Python 统一核心</p>
+          <p class="subtitle">媒体采集器 · 收集原链，按需下载</p>
         </div>
         <div class="health">
           <span id="core-pill" class="pill checking" role="status">核心检查中…</span>
@@ -21,18 +21,21 @@
       </header>
       <main>
         <section class="panel" aria-labelledby="resolve-heading">
-          <h2 id="resolve-heading">链接解析</h2>
+          <div class="queue-head">
+            <h2 id="resolve-heading">批量采集</h2>
+            <span class="muted queue-hint">每行一个链接 · 自动去重 · 每批最多 30 条 · ⌘ / Ctrl + Enter 开始</span>
+          </div>
           <form id="resolve-form" class="resolve-row">
             <label class="sr-only" for="url-input">链接</label>
-            <input
+            <textarea
               id="url-input"
-              type="url"
+              rows="2"
               autocomplete="off"
               spellcheck="false"
-              placeholder="粘贴 http(s) 链接（公开页面或本机授权测试源）"
-              maxlength="2048"
-            />
-            <button id="resolve-btn" type="submit">解析链接</button>
+              placeholder="粘贴链接或含链接的分享文案，换行可继续添加"
+            ></textarea>
+            <button id="resolve-btn" type="submit">开始采集</button>
+            <button id="stop-batch" type="button" class="secondary" hidden>停止后续</button>
           </form>
           <div class="cookie-row">
             <label for="cookie-browser-select">Cookie 来源（可选）</label>
@@ -52,17 +55,75 @@
             <button id="cookie-file-clear-btn" type="button" class="secondary" hidden>清除文件</button>
             <span id="cookie-file-label" class="muted cookie-file-label">未选择文件</span>
           </div>
-          <p class="muted cookie-hint">
-            仅在你点击「解析链接」或「下载所选格式」时，把显式选择的本机浏览器或 cookie 文件交给本机
-            yt-dlp；不会自动读取默认浏览器，也不会打印、保存、上传或写入 Cookie。
-          </p>
+          <progress id="batch-meter" aria-label="采集进度" hidden></progress>
           <p id="resolve-progress" class="status-line" role="status" hidden>正在解析链接，请稍候…</p>
+          <p id="batch-summary" class="status-line" role="status" hidden></p>
           <div id="resolve-error" class="error-box" role="alert" hidden></div>
           <button id="resolve-retry-btn" type="button" class="secondary retry-resolve" hidden>重试解析</button>
-          <div id="resolve-empty" class="empty-box">
-            <p>粘贴一个公开或本机授权的链接开始解析。</p>
-            <p class="muted">解析只读取元数据，不会自动下载媒体。</p>
+          <div class="history-bar">
+            <label><input id="keep-history" type="checkbox" autocomplete="off" /> 本机保留历史</label>
+            <span id="history-state" role="status">默认仅本次会话。开启后，含临时凭据的原链也将明文保存在本机。</span>
           </div>
+          <div id="resolve-empty" class="empty-box">
+            <p>粘贴获授权的链接，采集不同格式的媒体地址。</p>
+            <p class="muted">无需下载即可复制。会话内保留最近 30 个来源。</p>
+          </div>
+          <div id="collection">
+            <div class="library-tabs">
+              <button id="library-tab" type="button" aria-pressed="true">资源库 <span id="asset-count" class="count">0</span></button>
+              <button id="board-tab" type="button" aria-pressed="false">采集看板 <span id="board-count" class="count">0</span></button>
+              <button id="detail-tab" type="button" aria-pressed="false">来源详情与下载</button>
+              <button id="clear-sources" class="secondary" type="button">清空采集</button>
+            </div>
+            <div id="library">
+              <div class="filters">
+                <input type="search" id="asset-search" aria-label="搜索资源" placeholder="搜索作品、标签、备注或链接" />
+                <select id="asset-tag" aria-label="按标签筛选"><option value="">全部标签</option></select>
+                <select id="asset-type" aria-label="资源类型">
+                  <option value="">全部类型</option><option>视频</option><option>音频</option><option>封面</option><option>其他</option>
+                </select>
+                <select id="asset-mark" aria-label="水印状态">
+                  <option value="">全部水印状态</option><option>无水印候选</option><option>带水印</option><option>水印未知</option>
+                </select>
+                <button class="secondary" type="button" id="reset-filter">重置</button>
+              </div>
+              <div class="library-scroll" tabindex="0" aria-label="采集资源列表">
+                <table>
+                  <thead><tr><th>作品 / 来源</th><th>类型 / 格式</th><th>水印状态</th><th>操作</th></tr></thead>
+                  <tbody id="asset-rows"></tbody>
+                </table>
+                <p id="no-assets" hidden></p>
+              </div>
+              <div id="board" aria-label="按标签分组的采集看板" tabindex="0" hidden></div>
+              <div class="library-tools">
+                <span id="asset-total" role="status"></span>
+                <button id="prev-page" class="secondary" type="button">上一页</button>
+                <button id="next-page" class="secondary" type="button">下一页</button>
+                <button id="copy-filtered" type="button">复制筛选链接</button>
+                <button id="export-json" class="secondary" type="button">导出 JSON</button>
+                <button id="export-csv" class="secondary" type="button">导出 CSV</button>
+              </div>
+              <div id="export-state" role="status"></div>
+            </div>
+            <div id="detail" hidden>
+            <div class="format-row">
+              <label for="sources">采集来源 <span id="source-count" class="count">0</span></label>
+              <select id="sources"></select>
+              <button id="edit-source" type="button" class="secondary">标签与备注</button>
+            </div>
+            <p id="detail-note" class="muted" hidden></p>
+            <div id="resources" aria-label="原始资源链接"></div>
+            <div class="copy-actions">
+              <button id="copy-media" type="button" class="secondary">复制当前媒体链接</button>
+              <button id="copy-session" class="secondary" type="button">复制所有来源媒体</button>
+              <button id="copy-clean" type="button" title="仅复制本次采集中明确标记为无水印候选的链接">复制全部无水印候选</button>
+            </div>
+            </div>
+            <div id="copy-status" role="status"></div>
+            <textarea id="copy-manual" aria-label="手动复制链接" readonly hidden></textarea>
+            <p class="muted queue-hint">点击作品查看来源并下载。仅保留最近 30 个来源。导出含完整原链，可能过期或含凭据，请勿公开分享。</p>
+          </div>
+          <div id="download-detail" hidden>
           <div id="meta-card" class="meta-card" hidden>
             <div class="meta-head">
               <div class="meta-text">
@@ -77,13 +138,13 @@
             </div>
             <p id="download-status" class="status-line" role="status" hidden></p>
           </div>
+          </div>
         </section>
         <section class="panel queue-panel" aria-labelledby="queue-heading">
           <div class="queue-head">
             <h2 id="queue-heading">
               下载队列 <span id="queue-count" class="count">0</span>
             </h2>
-            <span class="muted queue-hint">长队列仅渲染视口行（虚拟列表 + 分页）</span>
           </div>
           <div id="queue-error" class="error-box" role="alert" hidden></div>
           <div id="queue-empty" class="empty-box">
@@ -110,6 +171,24 @@
         安全边界：仅固定回环 http://127.0.0.1 核心接口；不开放 shell、任意路径、任意本机请求或远端 UI。
       </footer>
     </div>
+    <dialog id="annotation" aria-labelledby="annotation-title">
+      <form id="annotation-form">
+        <h2 id="annotation-title">标签与备注</h2>
+        <p id="annotation-source" class="muted"></p>
+        <label for="tags">标签</label>
+        <input id="tags" type="text" autocomplete="off" placeholder="用逗号分隔，如：待剪辑，产品素材" aria-describedby="tag-help" />
+        <small id="tag-help" class="muted">同一来源的所有格式共享标注 · 最多 8 个标签，每个 24 字</small>
+        <div id="tag-suggestions"></div>
+        <label for="note">备注</label>
+        <textarea id="note" rows="4" maxlength="1000" placeholder="记录选用理由、剪辑位置或后续事项"></textarea>
+        <p id="annotation-error" role="alert" hidden></p>
+        <div class="annotation-actions">
+          <small id="annotation-storage" class="muted"></small>
+          <button type="button" id="cancel-annotation" class="secondary">取消</button>
+          <button type="submit">保存</button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="./boot.js"></script>
   </body>
 </html>

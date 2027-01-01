@@ -210,6 +210,7 @@ impl CoreClient {
         let url = validate_url(url)?;
         let (browser, file) = validate_cookie_source(cookies_from_browser, cookies_file)?;
         let mut payload = serde_json::Map::new();
+        payload.insert("includeMediaUrls".into(), serde_json::Value::Bool(true));
         payload.insert("url".to_string(), serde_json::Value::String(url));
         if let Some(browser) = browser {
             payload.insert(

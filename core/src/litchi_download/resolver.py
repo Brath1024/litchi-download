@@ -29,6 +29,7 @@ def resolve(
     *,
     cookies_from_browser: str | None = None,
     cookies_file: str | None = None,
+    include_media_urls: bool = False,
 ) -> dict:
     cookie_options = normalize_cookie_source(cookies_from_browser, cookies_file)
     try:
@@ -40,7 +41,9 @@ def resolve(
         video_id = douyin_public.video_id_from_canonical_url(url)
         if video_id:
             try:
-                return douyin_public.resolve_public_video(video_id, canonical_url=url)
+                return douyin_public.resolve_public_video(
+                    video_id, canonical_url=url, include_media_urls=include_media_urls
+                )
             except douyin_public.DouyinPublicError:
                 pass
     configure_plugin_dirs()
@@ -78,4 +81,9 @@ def resolve(
         info = next((entry for entry in info.get("entries") or [] if entry), None)
         if info is None:
             raise ResolveError("yt-dlp playlist has no entries")
-    return normalize_metadata(info, original_url=url, engine_version=ytdlp_version())
+    return normalize_metadata(
+        info,
+        original_url=url,
+        engine_version=ytdlp_version(),
+        include_media_urls=include_media_urls,
+    )

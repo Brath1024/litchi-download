@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>MCP quick start — litchi-download Docs</title>
-<meta name="description" content="Set up litchi-download stdio MCP: install dependencies, launch the server, and add 11 fixed tools in Claude Code, Codex, or Cursor. URL tools are off by default.">
+<meta name="description" content="Configure bundled litchi-mcp or source stdio MCP in Claude Code, Codex, or Cursor: 11 tools, bundled Skill, resolve_url statistics and media URLs, network off by default.">
 <link rel="canonical" href="https://litchi-download.litchiuniverse.com/en/mcp/">
 <link rel="alternate" hreflang="zh-CN" href="https://litchi-download.litchiuniverse.com/zh/mcp/">
 <link rel="alternate" hreflang="en" href="https://litchi-download.litchiuniverse.com/en/mcp/">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="litchi-download">
 <meta property="og:title" content="MCP quick start — litchi-download Docs">
-<meta property="og:description" content="Set up litchi-download stdio MCP: install dependencies, launch the server, and add 11 fixed tools in Claude Code, Codex, or Cursor. URL tools are off by default.">
+<meta property="og:description" content="Configure bundled litchi-mcp or source stdio MCP in Claude Code, Codex, or Cursor: 11 tools, bundled Skill, resolve_url statistics and media URLs, network off by default.">
 <meta property="og:url" content="https://litchi-download.litchiuniverse.com/en/mcp/">
 <meta property="og:locale" content="en_US">
 <meta name="twitter:card" content="summary">
@@ -104,7 +104,7 @@
     <article class="doc-sheet">
       <details class="toc-mobile">
         <summary>On this page</summary>
-        <ul class="toc-list"><li><a href="#s1">1. Prepare dependencies</a></li><li><a href="#s2">2. Launch stdio MCP</a></li><li><a href="#s3">3. Configure a client</a></li><li><a href="#s4">Tools (11)</a></li><li><a href="#s5">Security defaults</a></li></ul>
+        <ul class="toc-list"><li><a href="#s1">1. Zero-dependency launch from the app (current main)</a></li><li><a href="#s2">2. Prepare source dependencies</a></li><li><a href="#s3">3. Launch stdio MCP from source</a></li><li><a href="#s4">4. Configure a client for the source entry</a></li><li><a href="#s5">Tools (11)</a></li><li><a href="#s6">Security defaults</a></li></ul>
       </details>
       <nav class="breadcrumbs" aria-label="Breadcrumbs">
       <ol>
@@ -117,15 +117,34 @@
       <section class="hero">
   <p class="eyebrow">Agent integration · stdio MCP</p>
   <h1>MCP quick start</h1>
-  <p class="lead">litchi-download exposes <strong>11 fixed tools</strong> over stdio JSON-RPC 2.0, launched explicitly by the MCP client, with <strong>no network listener</strong>. Every tool schema uses <code>additionalProperties: false</code>.</p>
+  <p class="lead">litchi-download exposes <strong>11 fixed tools</strong> over stdio JSON-RPC 2.0, launched explicitly by the MCP client, with <strong>no network listener</strong>. The current main macOS bundle includes a standalone <code>litchi-mcp</code> and bundled Skill; every tool schema uses <code>additionalProperties: false</code>.</p>
 </section>
 
 <div class="callout warn">
-  <p><strong>Defaults first:</strong> URL resolve, formats, and download tools are disabled by default (returning <code>network_disabled</code>) and require explicit <code>--allow-network</code> at startup for trusted local/desktop flows; <code>push_to_aihot</code> is forced to dry-run only; <code>sniff_start</code> takes no arguments and uses only the operator-configured loopback upstream. <strong>Real third-party platform coverage has only limited sample testing, not a general availability claim.</strong></p>
+  <p><strong>Defaults first:</strong> URL resolve, formats, and download tools are disabled by default (returning <code>network_disabled</code>) and require explicit <code>--allow-network</code> at startup for trusted local/desktop flows; <code>resolve_url</code> omits media URLs unless <code>includeMediaUrls=true</code> is explicitly set, and those URLs may carry temporary credentials; <code>push_to_aihot</code> is forced to dry-run only; <code>sniff_start</code> takes no arguments and uses only the operator-configured loopback upstream. <strong>Real third-party platform coverage has only limited sample testing, not a general availability claim.</strong></p>
 </div>
 
 <section>
-<h2 id="s1">1. Prepare dependencies<a class="heading-anchor" href="#s1" aria-label="Link to this section">#</a></h2>
+<h2 id="s1">1. Zero-dependency launch from the app (current main)<a class="heading-anchor" href="#s1" aria-label="Link to this section">#</a></h2>
+<p>The current <code>main</code> macOS bundle includes a standalone stdio entry at <code>/Applications/litchi-download.app/Contents/MacOS/litchi-mcp</code> and a Skill at <code>/Applications/litchi-download.app/Contents/Resources/skills/litchi-download</code>, with no desktop window or local Python environment required. The public v0.5.4 DMG is an earlier downloader build without this entry; use the source launch below with the public package.</p>
+<p><strong>Claude Code / Cursor</strong> (explicit opt-in for a trusted environment; remove <code>--allow-network</code> if URL tools are not needed):</p>
+<pre><code>{
+  "mcpServers": {
+    "litchi-download": {
+      "command": "/Applications/litchi-download.app/Contents/MacOS/litchi-mcp",
+      "args": ["--allow-network"]
+    }
+  }
+}</code></pre>
+<p><strong>Codex</strong> <code>~/.codex/config.toml</code>:</p>
+<pre><code>[mcp_servers.litchi-download]
+command = "/Applications/litchi-download.app/Contents/MacOS/litchi-mcp"
+args = ["--allow-network"]</code></pre>
+<p>Clients with Skill support can copy or link <code>/Applications/litchi-download.app/Contents/Resources/skills/litchi-download</code> into their skills directory. A Skill is instructions only and does not replace MCP registration. Call <code>health</code> first and confirm <code>mcp.networkEnabled</code> matches the intended mode.</p>
+</section>
+
+<section>
+<h2 id="s2">2. Prepare source dependencies<a class="heading-anchor" href="#s2" aria-label="Link to this section">#</a></h2>
 <p>Prerequisites: Python ≥ 3.11 (managed here with uv / CPython 3.12) and uv; ffmpeg / ffprobe (for audio-video merge and synthetic test media); Go ≥ 1.22 (only for the optional capture service). Run from the repository root:</p>
 <pre><code>cd core
 uv venv --python 3.12 .venv
@@ -136,7 +155,7 @@ PYTHONPATH=src .venv/bin/python -m litchi_download health</code></pre>
 </section>
 
 <section>
-<h2 id="s2">2. Launch stdio MCP<a class="heading-anchor" href="#s2" aria-label="Link to this section">#</a></h2>
+<h2 id="s3">3. Launch stdio MCP from source<a class="heading-anchor" href="#s3" aria-label="Link to this section">#</a></h2>
 <pre><code>cd &lt;repo&gt;
 PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
   --output-dir /absolute/path/to/downloads
@@ -147,7 +166,7 @@ PYTHONPATH=core/src core/.venv/bin/python -m litchi_download mcp \
 </section>
 
 <section>
-<h2 id="s3">3. Configure a client<a class="heading-anchor" href="#s3" aria-label="Link to this section">#</a></h2>
+<h2 id="s4">4. Configure a client for the source entry<a class="heading-anchor" href="#s4" aria-label="Link to this section">#</a></h2>
 <p>Replace <code>&lt;repo&gt;</code> and <code>&lt;abs&gt;</code> with absolute paths. <strong>Claude Code</strong> project <code>.mcp.json</code> and <strong>Cursor</strong> project <code>.cursor/mcp.json</code> use the same JSON:</p>
 <pre><code>{
   "mcpServers": {
@@ -167,12 +186,12 @@ env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
 </section>
 
 <section>
-<h2 id="s4">Tools (11)<a class="heading-anchor" href="#s4" aria-label="Link to this section">#</a></h2>
+<h2 id="s5">Tools (11)<a class="heading-anchor" href="#s5" aria-label="Link to this section">#</a></h2>
 <div class="table-wrap" role="region" aria-label="Data table, scroll horizontally" tabindex="0">
 <table>
 <thead><tr><th>Tool</th><th>Input</th><th>Description</th></tr></thead>
 <tbody>
-<tr><td><code>resolve_url</code></td><td><code>url</code></td><td>Resolve to unified metadata (no download); disabled by default, requires startup <code>--allow-network</code></td></tr>
+<tr><td><code>resolve_url</code></td><td><code>url</code>, optional <code>includeMediaUrls</code> (boolean, default <code>false</code>)</td><td>Resolve to unified metadata (no download), including <code>statistics</code> (views/likes/comments/shares/favorites; missing values are <code>null</code>) and format <code>watermark</code>; no <code>mediaUrl</code> by default, explicit opt-in returns potentially temporary original URLs; disabled by default, requires startup <code>--allow-network</code></td></tr>
 <tr><td><code>list_formats</code></td><td><code>url</code></td><td>Return normalized formats; disabled by default, requires <code>--allow-network</code></td></tr>
 <tr><td><code>download</code></td><td><code>url</code>, optional <code>format</code></td><td>Submit an async download job (<code>contracts/task.schema.json</code>, <code>kind=download</code>); disabled by default, requires <code>--allow-network</code></td></tr>
 <tr><td><code>job_status</code></td><td><code>jobId</code></td><td>Query a job; on success <code>payload.manifest</code> follows <code>contracts/manifest.schema.json</code></td></tr>
@@ -182,17 +201,19 @@ env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
 <tr><td><code>sniff_list</code></td><td>none</td><td>List resources in the current loopback capture session</td></tr>
 <tr><td><code>sniff_stop</code></td><td>none</td><td>Stop capture and release ports and temporary directories</td></tr>
 <tr><td><code>push_to_aihot</code></td><td><code>items</code>, optional <code>dryRun</code> (must be <code>true</code>)</td><td>Validate and map to an AIHOT payload with fixed <code>sourceId/sourceName=litchi-download</code>; <strong>forced to dry-run only</strong>, <code>dryRun=false</code> returns <code>aihot_dry_run_only</code></td></tr>
-<tr><td><code>health</code></td><td>none</td><td>Version, adapter and dependency status (<code>aihot_push.status=available, default_mode=dry-run</code>)</td></tr>
+<tr><td><code>health</code></td><td>none</td><td>Version, adapter and dependency status (<code>aihot_push.status=available, default_mode=dry-run</code>), and <code>mcp.networkEnabled</code></td></tr>
 </tbody>
 </table>
 </div>
+<p>Successful calls return both <code>content[0].text</code> (JSON text) and <code>structuredContent</code> (the same object), so older clients can parse the former. A returned statistic of 0 is only the platform value from this call and does not prove the real play count; <code>watermark=false</code> means a no-watermark endpoint candidate, not a frame-by-frame visual check. Original URLs may expire or carry authorization parameters; do not share them publicly.</p>
 </section>
 
 <section>
-<h2 id="s5">Security defaults<a class="heading-anchor" href="#s5" aria-label="Link to this section">#</a></h2>
+<h2 id="s6">Security defaults<a class="heading-anchor" href="#s6" aria-label="Link to this section">#</a></h2>
 <ul class="list">
   <li><strong>No network listener</strong>: MCP is stdio-only; REST is off by default and requires <code>--enable --port</code> plus <code>LITCHI_REST_TOKEN</code> (≥32 non-whitespace chars), binds <code>127.0.0.1</code> only, and validates <code>Host</code>/<code>Origin</code>.</li>
   <li><strong>Input validation</strong>: URLs accept only <code>http</code>/<code>https</code> and reject credentials and control characters; <code>format</code> and <code>jobId</code> have strict character sets and length limits; all tool schemas use <code>additionalProperties: false</code>.</li>
+  <li><strong>Media URLs are off by default</strong>: <code>resolve_url</code> omits <code>formats[].mediaUrl</code> unless the caller explicitly passes <code>includeMediaUrls=true</code>; those values may contain temporary signatures or session parameters, so do not put them in public reports or logs. The bundled <code>litchi-mcp</code> and source entry enforce the same boundaries; the Skill is instructions only.</li>
   <li><strong>Fixed capture upstream</strong>: <code>sniff_start</code> reads only <code>LITCHI_CAPTURE_UPSTREAM</code>; no CA installation, no TLS interception/decryption, no system proxy changes, no third-party traffic capture.</li>
   <li><strong>State and logs</strong>: per-user state directory (<code>0700</code> dir, <code>0600</code> files, atomic writes); logs record no tokens, query strings, request headers, or bodies.</li>
   <li><strong>Risk after opt-in</strong>: once <code>--allow-network</code> is enabled, yt-dlp can still reach arbitrary <code>http</code>/<code>https</code> targets; this switch is for trusted local/desktop flows, not a sandbox.</li>
@@ -206,7 +227,7 @@ env = { PYTHONPATH = "&lt;repo&gt;/core/src" }</code></pre>
     </article>
   </div>
   <aside class="docs-toc" aria-label="On this page">
-    <p class="toc-title">ON THIS PAGE</p><ul class="toc-list"><li><a href="#s1">1. Prepare dependencies</a></li><li><a href="#s2">2. Launch stdio MCP</a></li><li><a href="#s3">3. Configure a client</a></li><li><a href="#s4">Tools (11)</a></li><li><a href="#s5">Security defaults</a></li></ul>
+    <p class="toc-title">ON THIS PAGE</p><ul class="toc-list"><li><a href="#s1">1. Zero-dependency launch from the app (current main)</a></li><li><a href="#s2">2. Prepare source dependencies</a></li><li><a href="#s3">3. Launch stdio MCP from source</a></li><li><a href="#s4">4. Configure a client for the source entry</a></li><li><a href="#s5">Tools (11)</a></li><li><a href="#s6">Security defaults</a></li></ul>
   </aside>
 </div>
 <div class="docs-scrim" data-docs-scrim hidden></div>
