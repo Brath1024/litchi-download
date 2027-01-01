@@ -1006,3 +1006,9 @@
 - 验证：`node scripts/build-site.mjs`、`check-site.mjs`（12 页、452 内部链接、212 外部链接、0 warning）、`test-site.mjs`、Python 103 项、Ruff check/format、`cargo fmt`、Rust model/host/shell 测试与 `headless-smoke.mjs`（`ok:true`，`pageErrors:[]`）通过。
 - 官网已部署 Cloudflare Pages（`938b99bd.litchi-download-docs.pages.dev`）；生产域名 `/zh/`、`/en/`、`/zh/mcp/`、`/en/mcp/`、`/zh/architecture/`、`/en/architecture/`、`/zh/macos/`、`/en/macos/`、`/zh/start/`、`/en/start/`、`/zh/platforms/`、`/en/platforms/` 均 HTTP 200，抽查页面与本地 `website/public` 逐字节一致，下载链接仍指向公开 v0.5.4。
 - 当前全部代码与文档提交并推送至 `origin/main`；未打 tag、未发布新 Release、未改动已安装的本地开发版。
+
+## 2027-01-01 · main 最新构建打包与安装（本地开发版）
+
+- 从 `main`（`0eaf68f`）重新构建未签名 DMG：`desktop/dist-macos/collector-final-dmg/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg`，38,233,188 bytes，SHA-256 `1ba27e1cb9712c8855e6aba7be4ec5dab024650fced6f363472e8e34edab055e`。
+- `verify-macos-package.mjs` 11/11 通过，无残留核心进程；已备份旧应用至 `backups/0.5.4-local-20270101T140501Z/litchi-download.app`，并以 `ditto` 替换 `/Applications/litchi-download.app`，可执行文件与构建产物逐字节一致。
+- 已启动应用并前台复核：显示「核心已连接 · v0.5.4」、批量采集输入区、资源库/采集看板/来源详情与下载标签页及空态提示。未签名、未公证，未打 tag、未改动公开 Release。
