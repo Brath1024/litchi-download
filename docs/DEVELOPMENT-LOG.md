@@ -1012,3 +1012,10 @@
 - 从 `main`（`0eaf68f`）重新构建未签名 DMG：`desktop/dist-macos/collector-final-dmg/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg`，38,233,188 bytes，SHA-256 `1ba27e1cb9712c8855e6aba7be4ec5dab024650fced6f363472e8e34edab055e`。
 - `verify-macos-package.mjs` 11/11 通过，无残留核心进程；已备份旧应用至 `desktop/dist-macos/backups/0.5.4-local-20270101T140501Z/litchi-download.app`，并以 `ditto` 替换 `/Applications/litchi-download.app`，可执行文件与构建产物逐字节一致。
 - 已启动应用并前台复核：显示「核心已连接 · v0.5.4」、批量采集输入区、资源库/采集看板/来源详情与下载标签页及空态提示。未签名、未公证，未打 tag、未改动公开 Release。
+
+## 2027-01-02 · 抖音视频实测反馈与官网同步部署
+
+- 业主反馈最新本地开发版抖音视频实测通过（2027-01-02，仅有限样本，不代表批量、其他作品或其他平台）；README 中英文、`docs/PROJECT-SUMMARY.md` 与官网中英文首页/平台页同步更新，移除“真实抖音下载未测”的旧表述，保留未验边界。
+- 官网重建与检查：`node scripts/build-site.mjs`、`check-site.mjs`（12 页、452 内部链接、212 外部链接、0 warning）与 `test-site.mjs` 全部通过。
+- 官网已部署 Cloudflare Pages（`76779aae.litchi-download-docs.pages.dev`）；生产域名 12 个中英文页面均 HTTP 200，抽查首页/平台/MCP 页与本地 `website/public` 逐字节一致，新实测文案已上线，下载与清单链接仍指向公开 v0.5.4（SHA-256 未变）。
+- 当前 main 已提交并推送 `origin/main`；未打 tag、未改动公开 Release。
