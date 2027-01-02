@@ -1019,3 +1019,11 @@
 - 官网重建与检查：`node scripts/build-site.mjs`、`check-site.mjs`（12 页、452 内部链接、212 外部链接、0 warning）与 `test-site.mjs` 全部通过。
 - 官网已部署 Cloudflare Pages（`76779aae.litchi-download-docs.pages.dev`）；生产域名 12 个中英文页面均 HTTP 200，抽查首页/平台/MCP 页与本地 `website/public` 逐字节一致，新实测文案已上线，下载与清单链接仍指向公开 v0.5.4（SHA-256 未变）。
 - 当前 main 已提交并推送 `origin/main`；未打 tag、未改动公开 Release。
+
+## 2027-01-02 · 抖音原视频跳转入口（本地开发版）
+
+- 资源库行、采集看板卡片与来源详情对抖音来源新增「原视频」入口：优先使用解析得到的规范作品页链接，经新 IPC `open_douyin_video(url)` 在默认浏览器打开；非抖音来源不显示入口，打开失败在状态区显示中文提示。
+- 宿主校验仅接受 HTTPS 抖音域名白名单（`douyin.com` / `www.douyin.com` / `m.douyin.com` / `v.douyin.com` / `www.iesdouyin.com` / `iesdouyin.com`）、默认端口、无凭据，经 `/usr/bin/open` 打开；拒绝任意 URL 与非抖音站点。生产宿主 IPC 由 8 个增至 9 个，README、SECURITY、架构/项目总结/Agent 接入文档与官网同步。
+- 验证：Rust model 11 / host 2 + 回环集成 1 / shell 4 通过；Chrome 冒烟通过（资源行/看板/来源详情调用、错误态、非抖音隐藏，`pageErrors: []`）；隐藏原生 WKWebView 通过（`open_douyin_verified: true`）；站点构建、链接检查（0 warning）与反例测试通过。
+- 最新未签名 DMG：`desktop/dist-macos/douyin-open-dmg/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg`，SHA-256 `afcda272fbffe2770ae1e9467dd511761fa6822c23cb2d066538675287b13d0d`；`verify-macos-package.mjs` 11/11 通过，无残留核心。已备份并替换 `/Applications/litchi-download.app`（备份 `desktop/dist-macos/backups/0.5.4-local-20270102T010014Z/litchi-download.app`），可执行文件与构建产物一致并已启动。
+- 官网已部署 Cloudflare Pages（`82afd174.litchi-download-docs.pages.dev`）；生产域名 12 个中英文页面 HTTP 200，抽查页面与本地 `website/public` 逐字节一致，下载/校验链接仍指向公开 v0.5.4。未打 tag、未改动公开 Release。

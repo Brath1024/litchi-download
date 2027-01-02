@@ -111,6 +111,43 @@ pub fn validate_url(raw: &str) -> Result<String, BridgeError> {
     Ok(url.to_string())
 }
 
+pub const DOUYIN_OPEN_HOSTS: [&str; 6] = [
+    "www.douyin.com",
+    "douyin.com",
+    "m.douyin.com",
+    "v.douyin.com",
+    "www.iesdouyin.com",
+    "iesdouyin.com",
+];
+
+pub fn validate_douyin_open_url(raw: &str) -> Result<String, BridgeError> {
+    let url = validate_url(raw)?;
+    let (scheme, rest) = url
+        .split_once("://")
+        .ok_or_else(|| BridgeError::new("invalid_douyin_url", "抖音原视频链接格式无效"))?;
+    if !scheme.eq_ignore_ascii_case("https") {
+        return Err(BridgeError::new(
+            "invalid_douyin_url",
+            "仅支持打开 HTTPS 抖音原视频页面",
+        ));
+    }
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    if authority.contains(':') {
+        return Err(BridgeError::new(
+            "invalid_douyin_url",
+            "仅支持默认端口的抖音原视频页面",
+        ));
+    }
+    let host = authority.to_ascii_lowercase();
+    if !DOUYIN_OPEN_HOSTS.contains(&host.as_str()) {
+        return Err(BridgeError::new(
+            "invalid_douyin_url",
+            "仅支持打开抖音原视频页面",
+        ));
+    }
+    Ok(url)
+}
+
 pub const SOURCE_LIMIT: usize = 30;
 
 pub fn collection_inputs(raw: &str) -> Result<Vec<String>, BridgeError> {
@@ -840,6 +877,34 @@ mod tests {
             assert!(validate_url(bad).is_err(), "expected reject: {bad:?}");
         }
         assert!(validate_url(&format!("http://a.com/{}", "x".repeat(MAX_URL_LENGTH))).is_err());
+    }
+
+    #[test]
+    fn validates_douyin_open_urls() {
+        for good in [
+            "https://www.douyin.com/video/7723604881277629297",
+            "https://douyin.com/video/7723604881277629297?from=web",
+            "https://m.douyin.com/video/7723604881277629297",
+            "https://v.douyin.com/AbCd123/",
+            "https://www.iesdouyin.com/share/video/7723604881277629297/",
+            "https://iesdouyin.com/share/video/7723604881277629297/",
+        ] {
+            assert_eq!(validate_douyin_open_url(good).unwrap(), good);
+        }
+        for bad in [
+            "http://www.douyin.com/video/7723604881277629297",
+            "https://example.com/video/7723604881277629297",
+            "https://www.douyin.com.evil.example/video/7723604881277629297",
+            "https://www.douyin.com:8443/video/7723604881277629297",
+            "https://user@www.douyin.com/video/7723604881277629297",
+            "javascript:alert(1)",
+            "file:///tmp/video.mp4",
+        ] {
+            assert!(
+                validate_douyin_open_url(bad).is_err(),
+                "expected reject: {bad:?}"
+            );
+        }
     }
 
     #[test]

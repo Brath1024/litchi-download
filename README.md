@@ -6,7 +6,7 @@
 
 > **下载与当前状态**：[公开 v0.5.4 技术预览](https://github.com/Brath1024/litchi-download/releases/tag/v0.5.4)（[DMG](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg) / [同版校验清单](https://github.com/Brath1024/litchi-download/releases/download/v0.5.4/SHA256SUMS.txt)）。macOS 11+ / Apple Silicon arm64，未获 Developer ID 签名、未公证、Gatekeeper 拒绝，未捆绑 ffmpeg。本包由标签提交 `bbb7985` 的干净检出在本机构建；托管 Release 验证因容量取消，未完成托管发布。公开下载包已通过哈希、镜像/版本/架构/许可检查及隐藏原生 WKWebView 11/11；该公开包未复测可见窗口和双击安装。[中文项目总结与交接](docs/PROJECT-SUMMARY.md)列出大小/哈希、改进、使用与验证边界；[官网](https://litchi-download.litchiuniverse.com/zh/)与[安装页](https://litchi-download.litchiuniverse.com/zh/macos/)已独立核验，下载与校验链接均指向同一公开 v0.5.4。
 >
-> **当前 main 开发版（2027-01-01，未发布安装包）**：桌面启动即显示采集面板，新增批量采集、资源库筛选、原链复制、标签/备注/采集看板、可选本机历史与 JSON/CSV 导出；macOS 包内新增独立 `Contents/MacOS/litchi-mcp` 与随包 Skill。上述改动已在本机 0.5.4 未签名开发版验证并安装，**不在当前公开 v0.5.4 DMG 中**。
+> **当前 main 开发版（2027-01-02，未发布安装包）**：桌面启动即显示采集面板，新增批量采集、资源库筛选、原链复制、标签/备注/采集看板、抖音原视频跳转入口、可选本机历史与 JSON/CSV 导出；macOS 包内新增独立 `Contents/MacOS/litchi-mcp` 与随包 Skill。上述改动已在本机 0.5.4 未签名开发版验证并安装，**不在当前公开 v0.5.4 DMG 中**。
 
 > ⚠️ 仅用于合法、获授权的内容与技术研究。请遵守目标平台服务条款、robots 协议与著作权法律；**不绕过 DRM、付费墙、验证码、风控或访问控制**；不内置账号、Cookie 或任何密钥。自动化验证只使用本机回环合成媒体与 fixtures，不下载第三方媒体。
 
@@ -18,7 +18,7 @@
 - **匿名公开分享页前置（仅公开分享视频）**：抖音短链/分享页先尝试匿名公开分享页 `_ROUTER_DATA` → `play_addr.uri` → 公开 `aweme.snssdk.com/aweme/v1/play/` 候选（0 Cookie、0 签名、仅 Python 标准库，不引入第三方代码；上游 `moehans-official/DouyinSolver` 实测 404 未引入）。SSR 直出 `playwm`/带水印候选显式标 `watermark=true`，默认下载只尝试无端点水印标记候选（`public-play-1080p` → `720p`），不会把带水印候选标成无水印；失败/限流/结构变化回退既有显式本机 Cookie 提示。可用 `LITCHI_DOUYIN_PUBLIC_SSR=0` 禁用；仅对 1 条公开样本真实实测，不承诺普适或永久可用。
 - **显式本机 Cookie（仅用户主动授权）**：桌面「Cookie 来源」可显式选择本机浏览器（Chrome/Safari/Edge/Firefox 等 yt-dlp 支持项）或由用户主动选择 cookie 文件，仅在用户点击解析/下载时于本机交给 yt-dlp；不自动读取默认浏览器，不读取/打印/保存/上传/写入 Cookie，不写入任务 payload/manifest/日志。CLI/API 使用显式 `--cookies-from-browser` / `--cookies-file` 或 `cookiesFromBrowser` / `cookiesFile` 字段；权限/Keychain 失败与 Fresh cookies 均返回可操作中文错误（如 `cookies_required` / `cookies_permission_denied`），不伪装成功。
 - **本机采集受控且有边界**：Go 采集服务默认禁用，只在用户显式 `--enable` + 显式回环 `http://` 上游 + 会话令牌时启动；数据面是固定上游受限反向代理并要求令牌与 Host/Origin 校验。**不安装 CA、不做 TLS 拦截/解密、不修改系统代理、不采集第三方流量**。
-- **桌面采集器（开发版）**：Tauri 2 + Rust/WASM，启动即显示资源库、采集看板、来源详情与下载三个标签页；批量粘贴分享文案/链接（按序去重，最多 30 个来源，停止后保留失败和未处理项），筛选并复制媒体原链（含无水印候选筛选），按来源保存最多 8 个标签与 1000 字备注，在看板按标签分列、无标签归入「未归类」；可选本机明文历史默认关闭，JSON/CSV 导出按资源行去重并包含标签与备注。已发布安装包不含这些开发版改动。
+- **桌面采集器（开发版）**：Tauri 2 + Rust/WASM，启动即显示资源库、采集看板、来源详情与下载三个标签页；批量粘贴分享文案/链接（按序去重，最多 30 个来源，停止后保留失败和未处理项），筛选并复制媒体原链（含无水印候选筛选），按来源保存最多 8 个标签与 1000 字备注，在看板按标签分列、无标签归入「未归类」，抖音来源可在资源行、看板卡片或来源详情一键在默认浏览器打开原视频页面；可选本机明文历史默认关闭，JSON/CSV 导出按资源行去重并包含标签与备注。已发布安装包不含这些开发版改动。
 - **如实标注边界**：不提供也不承诺“全平台覆盖”“原画 / 无损”“无水印 / 去水印”或任何受保护内容绕过。
 
 ## 快速开始
@@ -78,7 +78,7 @@ LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin
 ```text
 ┌──────────────────────────────────────────────────────────────┐
 │ 桌面 UI：Tauri 2 壳 + Rust/WASM 页面（desktop/）            │
-│ 启动即显示采集面板；8 个类型化 IPC → 固定回环核心或本机导出 │
+│ 启动即显示采集面板；9 个类型化 IPC → 回环核心 / 原视频 / 本机导出 │
 │ 令牌留在宿主；采集器支持标签/备注/看板、原链复制与导出     │
 └──────────────────────────────┬───────────────────────────────┘
                                │ 本地回环 HTTP/JSON
@@ -115,9 +115,9 @@ LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin
 
 ### 桌面端（`desktop/`）
 
-- Tauri 2 壳 + Rust/WASM 页面，开发版宿主仅暴露 8 个类型化命令：`core_health` / `resolve_link` / `submit_download` / `cancel_job` / `queue_page` / `pick_cookie_file` / `reveal_download` / `export_resources`；不启用 shell / fs / http / opener 插件，严格 CSP，`LITCHI_REST_TOKEN` 只在宿主进程内使用。
+- Tauri 2 壳 + Rust/WASM 页面，开发版宿主仅暴露 9 个类型化命令：`core_health` / `resolve_link` / `submit_download` / `cancel_job` / `queue_page` / `pick_cookie_file` / `reveal_download` / `export_resources` / `open_douyin_video`；不启用 shell / fs / http / opener 插件，严格 CSP，`LITCHI_REST_TOKEN` 只在宿主进程内使用。`open_douyin_video(url)` 仅接受 HTTPS 抖音域名白名单（默认端口、无凭据），经 `/usr/bin/open` 在默认浏览器打开原视频页面。
 - 只调用固定回环核心（`LITCHI_DESKTOP_CORE_URL`，默认 `http://127.0.0.1:8765`，仅允许 `http://127.0.0.1:<端口>`）；人工启动核心时显式加 `--allow-network` 才可解析/下载 URL。
-- 启动即显示采集面板（资源库、采集看板、来源详情与下载）；支持批量采集（最多 30 个来源、按序去重、停止后续）、资源搜索/类型/水印/标签筛选、媒体原链复制（含无水印候选）、标签/备注与看板分组、可选本机历史（默认关闭）和 JSON/CSV 导出（宿主生成文件名，不接收页面路径）。另保留链接解析、显式 Cookie 来源选择（默认匿名）、格式选择、下载进度与取消、中文错误与重试、在访达中显示、空态/错误态、分页 + 虚拟列表。构建、隔离工具链、手动运行与未测项见 [`desktop/README.md`](desktop/README.md)。
+- 启动即显示采集面板（资源库、采集看板、来源详情与下载）；支持批量采集（最多 30 个来源、按序去重、停止后续）、资源搜索/类型/水印/标签筛选、媒体原链复制（含无水印候选）、标签/备注与看板分组、抖音来源一键打开原视频页面、可选本机历史（默认关闭）和 JSON/CSV 导出（宿主生成文件名，不接收页面路径）。另保留链接解析、显式 Cookie 来源选择（默认匿名）、格式选择、下载进度与取消、中文错误与重试、在访达中显示、空态/错误态、分页 + 虚拟列表。构建、隔离工具链、手动运行与未测项见 [`desktop/README.md`](desktop/README.md)。
 
 ## 已验证 / 未验证矩阵
 
@@ -126,7 +126,7 @@ LITCHI_CAPTURE_BIN="$PWD/../capture/bin/litchi-capture" PYTHONPATH=src .venv/bin
 | Python 核心 + CLI | 103 个本机回环/防御性回归用例通过（skipped=8；含失败分类中文映射、任务错误记录、元数据互动统计与抖音公开分享页匿名 SSR 离线 fixture/水印标记/回退/上限/取消清理回归）；干净虚拟环境安装 `yt-dlp==2026.12.12` 后，本机合成媒体 resolve/download 产生含 SHA-256 的 manifest；仅业主提供的 1 条公开视频做过匿名下载实测（1080p / 37,973,645 bytes，临时媒体已删，见 `docs/douyin-public-ssr-2026-12-28.md`） | 未运行其他第三方平台 extractor；抖音图文/图集/实况/直播/付费/私密等未支持；未批量/多作品验证；不承诺普适或永久可用；快手未支持 |
 | 适配器（MCP / REST / AIHOT） | MCP 11 工具与 REST 11 路由的回环测试、Bearer 鉴权、Host/Origin 校验、URL 网络默认禁用、MCP AIHOT 强制 dry-run；Python MCP SDK 1.30.0 实测默认禁网、显式 `--allow-network`、`structuredContent` 与 1 条公开抖音短链元数据（3 个候选格式，播放量返回 0 不推断实际播放量）；安装版回环合成视频解析/下载/哈希校验通过；AIHOT 仅用 dry-run 与本机专用测试 HTTP 服务验证 | 真实抖音下载、其他公网/多客户端并发压测与 T3 新会话调用未测；未向真实 AIHOT 发写请求；Windows/Linux 锁语义未测 |
 | Go 回环采集 | `gofmt`/`go vet`/`go test`/构建通过；本机回环自制媒体 + 会话令牌 + Host/Origin/限额/停止释放验证 | 仅本机回环明文 `http://`；HTTPS 上游、外部目标、CONNECT、第三方流量、Linux/Windows 运行未测；不装 CA、不做 TLS 拦截/解密 |
-| 桌面前端 | 当前开发版：Rust model 10 / host 2 / 回环集成 1 / shell 4 通过；Chrome 冒烟覆盖启动即显示采集面板、批量采集、筛选、标签/备注、看板分组、搜索、重复采集保留标注、空态与分页；隐藏原生 WKWebView 实测标签/看板、JSON/CSV 写读、历史重载恢复与删除；独立 arm64 开发版应用包验收 11/11、无残留核心；本机已安装并启动该 0.5.4 未签名开发版；业主实测最新开发版抖音视频通过（2027-01-02，仅有限样本）。公开 v0.5.4 包为较早下载器构建，证据见项目总结 | **系统剪贴板、真实第三方实网批量采集、长时稳定性、真实 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU、WebKit XPC 内存、服务端完全停滞时的协作取消未测**；未签名/未公证、Gatekeeper 拒绝，未做真实双击安装；未捆绑 ffmpeg；Linux/Windows 桌面运行未验证 |
+| 桌面前端 | 当前开发版：Rust model 11 / host 2 / 回环集成 1 / shell 4 通过；Chrome 冒烟覆盖启动即显示采集面板、批量采集、筛选、标签/备注、看板分组、搜索、重复采集保留标注、抖音原视频入口与错误态、非抖音隐藏、空态与分页；隐藏原生 WKWebView 实测标签/看板、JSON/CSV 写读、历史重载恢复与删除、`open_douyin_video` 校验；独立 arm64 开发版应用包验收 11/11、无残留核心；本机已安装并启动该 0.5.4 未签名开发版；业主实测最新开发版抖音视频通过（2027-01-02，仅有限样本）。公开 v0.5.4 包为较早下载器构建，证据见项目总结 | **系统剪贴板、真实第三方实网批量采集、长时稳定性、真实 rAF 帧时间、4 小时/50,000 事件与空闲内存/CPU、WebKit XPC 内存、服务端完全停滞时的协作取消未测**；未签名/未公证、Gatekeeper 拒绝，未做真实双击安装；未捆绑 ffmpeg；Linux/Windows 桌面运行未验证 |
 | 平台登记（15 个） | 只读 yt-dlp `2026.12.12` 支持度登记 + 2026-12-27 合规探测快照（`metadata_found` 6、`metadata_missing` 4、`skipped_robots` 5） | **不等同平台可用或覆盖**；未运行 extractor、未读登录态/Cookie、未绕过任何风控/会员/地区限制；详见 [`docs/platform-coverage.md`](docs/platform-coverage.md) |
 | CI / Release | GitHub Actions CI（`test` + `desktop`）在当前 `main` 通过：Go 格式/vet/test/build、ruff、JSON 契约、Python 用例、Rust 格式/model/host/loopback 集成/WASM/壳编译检查；v0.5.4 已作为 GitHub prerelease 公开，附件为 `litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg` 与 `SHA256SUMS.txt` | Release 工作流仅由 `v*` tag 触发；流程包含 gate、CI、arm64 unsigned 构建与隐藏 WebView 验收、独立产物复核和 prerelease 发布；明确标注 unsigned/unnotarized、macOS arm64、系统可能阻止，不提供 Gatekeeper 绕过指引；签名/公证、可见前台长时稳定性与 Windows/Linux 桌面仍未验证 |
 

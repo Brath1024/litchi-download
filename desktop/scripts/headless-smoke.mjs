@@ -89,6 +89,7 @@ const MOCK_BRIDGE = String.raw`
     failResolve: false,
     failSubmit: false,
     revealError: null,
+    openError: null,
     resolveError: null,
     pickCookieFile: "/tmp/cookies.txt",
     nextId: 1,
@@ -134,7 +135,7 @@ const MOCK_BRIDGE = String.raw`
       setJobs(jobs);
     },
     resolveFixture(url) {
-      return {
+      const result = {
         schemaVersion: "1.0",
         platform: "generic",
         extractor: "Generic",
@@ -184,6 +185,13 @@ const MOCK_BRIDGE = String.raw`
         fetchedAt: iso(),
         engine: { name: "yt-dlp", version: "2026.12.12" },
       };
+      if (String(url).includes("douyin.com")) {
+        result.platform = "douyin";
+        result.extractor = "DouyinPublicSSR";
+        result.title = "抖音测试视频";
+        result.formats = [{ ...result.formats[0], mediaUrl: "https://example.test/douyin.mp4" }];
+      }
+      return result;
     },
   };
   window.__mock = mock;
@@ -234,6 +242,10 @@ const MOCK_BRIDGE = String.raw`
           if (state.revealError) throw state.revealError;
           const job = state.jobs.find((item) => item.id === args.jobId);
           if (!job) throw { code: "not_found", message: "未找到该下载任务，请刷新下载队列后重试。" };
+          return null;
+        }
+        if (cmd === "open_douyin_video") {
+          if (state.openError) throw state.openError;
           return null;
         }
         if (cmd === "queue_page") {
@@ -1017,6 +1029,81 @@ async function main() {
     await waitFor(`document.getElementById("asset-count").textContent === "2"`, "collect after storage corruption");
     assert(await evaluate(`localStorage.getItem(localStorage.key(0)) === "broken"`), "corrupted history overwritten without consent");
     await evaluate(`document.getElementById("keep-history").click(); true`);
+    await evaluate(`document.getElementById("clear-sources").click(); true`);
+    await waitFor(`document.getElementById("asset-count").textContent === "0"`, "clear before douyin");
+    await evaluate(`(() => {
+      document.getElementById("url-input").value = "https://www.douyin.com/video/7723604881277629297";
+      document.getElementById("resolve-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await waitFor(`document.getElementById("asset-count").textContent === "1"`, "douyin resolve");
+    await waitFor(`!document.getElementById("resolve-btn").disabled`, "douyin resolve settled");
+    results.douyin = await evaluate(`(async () => {
+      const get = id => document.getElementById(id);
+      const openCalls = () => window.__mock.state.calls.filter(call => call.cmd === "open_douyin_video");
+      const rowButton = document.querySelector("#asset-rows .open-douyin");
+      if (!rowButton) return { missing: true };
+      const beforeRow = openCalls().length;
+      rowButton.click();
+      await new Promise(resolve => setTimeout(resolve, 20));
+      const rowCount = openCalls().length - beforeRow;
+      const rowUrl = openCalls().at(-1)?.args.url || "";
+      const rowStatus = get("copy-status").textContent;
+      document.querySelector("#asset-rows .asset-title").click();
+      const detail = { hidden: get("open-douyin").hidden, disabled: get("open-douyin").disabled };
+      const beforeDetail = openCalls().length;
+      get("open-douyin").click();
+      await new Promise(resolve => setTimeout(resolve, 20));
+      const detailCount = openCalls().length - beforeDetail;
+      window.__mock.state.openError = { code: "open_failed", message: "无法在默认浏览器打开抖音原视频，请复制链接手动打开。" };
+      get("open-douyin").click();
+      await new Promise(resolve => setTimeout(resolve, 20));
+      const errorStatus = get("copy-status").textContent;
+      window.__mock.state.openError = null;
+      get("board-tab").click();
+      const boardButton = get("board").querySelector(".open-douyin");
+      const beforeBoard = openCalls().length;
+      boardButton.click();
+      await new Promise(resolve => setTimeout(resolve, 20));
+      const boardCount = openCalls().length - beforeBoard;
+      return { rowCount, rowUrl, rowStatus, detail, detailCount, errorStatus, boardButton: !!boardButton, boardCount };
+    })()`);
+    assert(
+      results.douyin.rowCount === 1 &&
+        results.douyin.rowUrl === "https://www.douyin.com/video/7723604881277629297" &&
+        results.douyin.rowStatus.includes("已在默认浏览器打开抖音原视频"),
+      "douyin row open entry failed"
+    );
+    assert(
+      !results.douyin.detail.hidden && !results.douyin.detail.disabled &&
+        results.douyin.detailCount === 1 && results.douyin.boardButton && results.douyin.boardCount === 1,
+      "douyin detail/board open entry failed"
+    );
+    assert(
+      results.douyin.errorStatus.includes("无法在默认浏览器打开抖音原视频"),
+      "douyin open error was not shown"
+    );
+    await evaluate(`document.getElementById("clear-sources").click(); true`);
+    await waitFor(`document.getElementById("asset-count").textContent === "0"`, "clear after douyin");
+    await evaluate(`(() => {
+      document.getElementById("url-input").value = "https://example.test/clip.mp4";
+      document.getElementById("resolve-form").dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      return true;
+    })()`);
+    await waitFor(`document.getElementById("asset-count").textContent === "2"`, "generic resolve");
+    results.genericOpen = await evaluate(`(() => {
+      const hasRowButton = !!document.querySelector("#asset-rows .open-douyin");
+      document.querySelector("#asset-rows .asset-title").click();
+      return {
+        hasRowButton,
+        detailHidden: document.getElementById("open-douyin").hidden,
+        detailDisabled: document.getElementById("open-douyin").disabled
+      };
+    })()`);
+    assert(
+      !results.genericOpen.hasRowButton && results.genericOpen.detailHidden && results.genericOpen.detailDisabled,
+      "non-Douyin source exposed the Douyin open entry"
+    );
     results.pageErrors = await evaluate(`window.__errors || []`);
 
     console.log(JSON.stringify({ ok: true, results }, null, 2));

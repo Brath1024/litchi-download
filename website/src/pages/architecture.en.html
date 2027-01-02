@@ -79,9 +79,9 @@ description: litchi-download architecture: entry-point matrix, shared JSON contr
 </tr>
 <tr>
   <td><strong>Desktop</strong></td>
-  <td>Tauri 2 shell + Rust/WASM collector panel; 8 typed IPC commands on current main (7 in public v{{release_version}})</td>
+  <td>Tauri 2 shell + Rust/WASM collector panel; 9 typed IPC commands on current main (7 in public v{{release_version}})</td>
   <td>Explicit open</td>
-  <td>Collector panel visible on launch; batch collection, tags/notes/board, original-link copy, opt-in local history, and JSON/CSV export; calls only the fixed loopback core or host-generated-file export; no shell / fs / http / opener plugins; strict CSP; <code>LITCHI_REST_TOKEN</code> stays in the host process. Hidden WKWebView and the local development app package are verified; long-run stability is untested.</td>
+  <td>Collector panel visible on launch; batch collection, tags/notes/board, original-link copy, a Douyin original-video entry, opt-in local history, and JSON/CSV export; calls only the fixed loopback core, host-generated-file export, or allowlisted Douyin original-video opening; no shell / fs / http / opener plugins; strict CSP; <code>LITCHI_REST_TOKEN</code> stays in the host process. Hidden WKWebView and the local development app package are verified; long-run stability is untested.</td>
 </tr>
 <tr>
   <td><strong>AIHOT push</strong></td>
@@ -125,10 +125,10 @@ description: litchi-download architecture: entry-point matrix, shared JSON contr
 
 <section>
 <h2>Same-stack desktop</h2>
-<p>The desktop app lives in <code>desktop/</code>: a Tauri 2 shell plus a page written in Rust and compiled to WASM (no TypeScript / React). Current main exposes eight typed IPC commands (the first seven in public v{{release_version}}):</p>
+<p>The desktop app lives in <code>desktop/</code>: a Tauri 2 shell plus a page written in Rust and compiled to WASM (no TypeScript / React). Current main exposes nine typed IPC commands (the first seven in public v{{release_version}}):</p>
 <ul class="list">
-  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code> / <code>pick_cookie_file</code> / <code>reveal_download</code> / <code>export_resources</code>;</li>
-  <li>The collector panel is visible on launch and supports batch collection, tags/notes/board, original-link copy, opt-in local history, and JSON/CSV export; <code>export_resources</code> accepts only JSON/CSV with bounded content and creates a new host-named file without accepting paths or overwriting;</li>
+  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code> / <code>pick_cookie_file</code> / <code>reveal_download</code> / <code>export_resources</code> / <code>open_douyin_video</code>;</li>
+  <li>The collector panel is visible on launch and supports batch collection, tags/notes/board, original-link copy, a Douyin original-video entry, opt-in local history, and JSON/CSV export; <code>export_resources</code> accepts only JSON/CSV with bounded content and creates a new host-named file without accepting paths or overwriting; <code>open_douyin_video</code> accepts only HTTPS Douyin allowlisted hosts (default port, no credentials) and opens in the default browser via <code>/usr/bin/open</code>;</li>
   <li>The cookie source defaults to anonymous and is passed only after an explicit browser selection or native file-picker choice; <code>reveal_download</code> accepts only cached succeeded tasks and resolves paths solely from core task boundaries to reveal in Finder, never arbitrary paths;</li>
   <li>Calls only the fixed loopback core (<code>LITCHI_DESKTOP_CORE_URL</code>, default <code>http://127.0.0.1:8765</code>, allowing only <code>http://127.0.0.1:&lt;port&gt;</code>);</li>
   <li>Manually starting the core requires explicit <code>--allow-network</code> to resolve / download URLs;</li>

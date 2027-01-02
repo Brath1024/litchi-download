@@ -2,13 +2,14 @@
 
 核对日期：公开发行核对 2026-12-30；当前 `main` 开发版 2027-01-02。发行源码基线：`bbb7985`（PR #8 合并提交）。本文是当前状态入口；旧日志、候选报告中的“未合并/未打 tag”是当时记录，不代表今天的远端状态。
 
-## 当前 main 开发版（2027-01-01，未发布安装包）
+## 当前 main 开发版（2027-01-02，未发布安装包）
 
 - 桌面启动即显示采集面板：资源库、采集看板、来源详情与下载三个标签页；无数据时显示空态，清空后仍保留面板。
 - 批量采集：多行分享文案/链接按序去重，最多 30 个来源；停止后续保留失败和未处理项；支持搜索、类型/水印/标签筛选、媒体原链复制（含无水印候选）、每来源最多 8 个标签（每个 24 字）与 1000 字备注、看板按标签分列并归入「未归类」。
 - 本机历史默认关闭；开启后在 WebView localStorage 明文保留最近 30 个来源与标注；JSON/CSV 导出包含 `tags`、`note`，按资源行去重。
+- 抖音视频来源在资源库行、采集看板卡片和来源详情提供「原视频」入口，经宿主 `open_douyin_video(url)` 仅接受 HTTPS 抖音域名白名单（默认端口、无凭据），由 `/usr/bin/open` 在默认浏览器打开原视频页面；非抖音来源不显示，失败在界面提示。
 - macOS 包内新增独立 `Contents/MacOS/litchi-mcp`（stdio，11 个工具）与 `Contents/Resources/skills/litchi-download`。`resolve_url` 支持 `includeMediaUrls`、`statistics`、`structuredContent`；`health.mcp.networkEnabled` 反映显式 `--allow-network`。默认禁网，媒体原链默认不返回。
-- 本轮实测：Python 103 项与 Ruff、Skill 校验、独立应用包 11/11 通过；Python MCP SDK 1.30.0 验证默认禁网/显式联网/11 工具及 1 条公开抖音短链元数据（3 个候选格式，播放量返回 0 不推断实际播放量）；安装版回环合成视频解析/下载/哈希校验通过；Chrome 冒烟、隐藏原生 WKWebView 标注/看板/JSON/CSV/历史重载通过；Rust shell 4 项通过。当前本地 `/Applications/litchi-download.app` 为已安装的 0.5.4 未签名开发版，启动后前台可见采集面板。
+- 本轮实测：Python 103 项与 Ruff、Skill 校验、独立应用包 11/11 通过；Python MCP SDK 1.30.0 验证默认禁网/显式联网/11 工具及 1 条公开抖音短链元数据（3 个候选格式，播放量返回 0 不推断实际播放量）；安装版回环合成视频解析/下载/哈希校验通过；Chrome 冒烟覆盖抖音原视频入口/错误态/非抖音隐藏，隐藏原生 WKWebView 标注/看板/JSON/CSV/历史重载与 `open_douyin_video` 校验通过；Rust model 11 / shell 4 项通过。当前本地 `/Applications/litchi-download.app` 为已安装的 0.5.4 未签名开发版，启动后前台可见采集面板。
 - 边界：业主已于 2027-01-02 实测最新本地开发版抖音视频通过（仅有限样本，不代表批量或其他作品）；未测真实用户系统剪贴板、真实第三方实网批量采集、长时稳定性或 T3 新会话调用；未发布公开安装包。**下方公开 v0.5.4 发行包为较早下载器构建，不包含上述开发版改动。**
 
 ## 先下载、再使用
@@ -63,7 +64,7 @@ hdiutil verify litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg
 
 ## 架构与开发入口
 
-Python 统一核心封装外部 yt-dlp；CLI、stdio MCP（11 个固定工具，安装包内独立 `litchi-mcp` + Skill）、回环 REST/OpenAPI（11 条路由）是薄适配器。桌面采用 Tauri 2 + Rust/WASM 页面；公开 v0.5.4 为 **7 个类型化 IPC 命令**，当前 `main` 开发版为 **8 个**（新增 `export_resources`，启动即显示采集面板），令牌留在宿主进程。可选 Go 采集只代理用户显式配置的本机回环 HTTP 测试源。AIHOT 是默认 dry-run 的推送客户端。
+Python 统一核心封装外部 yt-dlp；CLI、stdio MCP（11 个固定工具，安装包内独立 `litchi-mcp` + Skill）、回环 REST/OpenAPI（11 条路由）是薄适配器。桌面采用 Tauri 2 + Rust/WASM 页面；公开 v0.5.4 为 **7 个类型化 IPC 命令**，当前 `main` 开发版为 **9 个**（新增 `export_resources` 与 `open_douyin_video`，启动即显示采集面板），令牌留在宿主进程。可选 Go 采集只代理用户显式配置的本机回环 HTTP 测试源。AIHOT 是默认 dry-run 的推送客户端。
 
 目录：`core/` 核心与适配器，`contracts/` JSON/OpenAPI 契约，`desktop/` 桌面 workspace 与打包，`capture/` 可选采集，`website/` 静态官网。深入阅读：[架构](ARCHITECTURE.md)、[Agent 集成](agent-integration.md)、[安全边界](../SECURITY.md)、[桌面构建](../desktop/README.md)、[发布检查清单](RELEASE-CHECKLIST.md)。架构文档的阶段描述含历史快照，当前版本状态以本页和远端证据为准。
 

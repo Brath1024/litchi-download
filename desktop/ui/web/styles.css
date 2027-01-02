@@ -357,9 +357,9 @@ button:disabled {
   color: var(--muted);
 }
 
-.library-scroll th:nth-child(1) { width: 36%; }
-.library-scroll th:nth-child(2) { width: 25%; }
-.library-scroll th:nth-child(3) { width: 17%; }
+.library-scroll th:nth-child(1) { width: 33%; }
+.library-scroll th:nth-child(2) { width: 23%; }
+.library-scroll th:nth-child(3) { width: 16%; }
 .library-scroll th, .library-scroll td {
   padding: 8px 10px;
   overflow: hidden;
@@ -439,6 +439,7 @@ button:disabled {
 }
 
 .annotate { margin-right: 5px; }
+.open-douyin { margin-right: 5px; }
 .annotation-preview, #board footer span {
   font-size: 12px;
   color: var(--accent);
@@ -508,7 +509,8 @@ button:disabled {
   overflow: hidden;
 }
 #board footer { margin-top: 8px; }
-#board .annotate {
+#board .annotate,
+#board .open-douyin {
   padding: 4px 8px;
   margin: 0;
   font-size: 12px;

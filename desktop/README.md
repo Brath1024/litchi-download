@@ -1,6 +1,6 @@
 # desktop/ — Tauri 2 壳 + Rust/WASM 页面
 
-**当前本地开发版（2027-01-01，未发布安装包）**：桌面启动即显示采集面板，包含批量采集、资源库筛选、标签/备注/采集看板、原链复制、可选本机历史与 JSON/CSV 导出；macOS 包内提供独立 `Contents/MacOS/litchi-mcp` 与 `Contents/Resources/skills/litchi-download`。已在本机构建并安装 0.5.4 未签名开发版；公开 v0.5.4 DMG 仍是较早下载器构建，不含这些改动。不提供 Gatekeeper 绕过指引；真实系统剪贴板、第三方实网批量、长时稳定性等边界见下。
+**当前本地开发版（2027-01-02，未发布安装包）**：桌面启动即显示采集面板，包含批量采集、资源库筛选、标签/备注/采集看板、原链复制、抖音原视频跳转入口、可选本机历史与 JSON/CSV 导出；macOS 包内提供独立 `Contents/MacOS/litchi-mcp` 与 `Contents/Resources/skills/litchi-download`。已在本机构建并安装 0.5.4 未签名开发版；公开 v0.5.4 DMG 仍是较早下载器构建，不含这些改动。不提供 Gatekeeper 绕过指引；真实系统剪贴板、第三方实网批量、长时稳定性等边界见下。
 
 历史发行候选记录（2026-12-29）：公开 v0.5.4 下载器构建的最终候选 `litchi-download-0.5.4-macos-arm64-unsigned-unnotarized.dmg`（36,831,239 bytes，SHA-256 `7a4b60648d737780790600903889672d99f182873fe28dfe27de1ccb3196e406`）通过隐藏原生 WKWebView 11/11，最终 DMG 可见前台首启/解析/下载/访达定位、批量队列、取消、断网恢复与重试、重复文件、404 解析重试、`⌘Q` 后核心清理；QuickTime 音画播放在同版功能候选上验证。该历史记录对应公开包，不代表当前开发版新增能力已发布。
 
@@ -16,6 +16,8 @@
 
 在资源库、来源详情或「采集看板」点「标注」编辑标签和备注。每个来源最多 8 个标签，每个 24 字，用逗号或顿号分隔；备注最多 1000 字。相同输入链接的各格式共享标注，重新采集时保留。搜索包含标签与备注。看板按标签分列，多标签来源会在各对应列出现，未打标签的来源归入「未归类」。即使没有媒体原链也可在看板标注。复制和导出仍按匹配的资源行操作，不因多标签重复计入。JSON 的 `tags` 为数组，CSV 的标签列用中文逗号连接，两者均包含备注。
 
+抖音来源在资源库行、采集看板卡片和来源详情提供「原视频」入口；点击后经宿主 `open_douyin_video(url)` 在默认浏览器打开抖音原视频页面（优先使用解析得到的规范作品页链接）。非抖音来源不显示该入口；打开失败时在采集状态区显示中文提示，可继续复制链接手动打开。
+
 默认只保留本次会话。勾选「本机保留历史」后，最近 30 个来源、解析结果和标注在本机 WebView localStorage 明文保存，不含 Cookie 配置，恢复时不重新联网。原链可能带临时凭据或过期；重复采集同一来源可刷新。取消勾选删除本机历史，保留内存结果。「清空采集」同时清空记录与标注，不删除下载任务或已导出文件。
 
 桌面向本机 `POST /v1/resolve` 显式请求 `includeMediaUrls: true`，默认请求不返回原链值。`formats[].mediaUrl` 可能是流清单、短期签名链接或依赖登录态，复制不包含 Cookie 或请求头。无水印候选是端点标记，不代表已检查画面。
@@ -29,7 +31,7 @@ desktop/
   crates/host/                       受限回环核心客户端、QueueStore、100ms 轮询合批、错误脱敏
   crates/host/tests/loopback_core.rs 真实 Python 核心 REST + 合成媒体 fixture 端到端测试
   ui/                                Rust/WASM 页面（ui/src/lib.rs）+ 静态 HTML/CSS/boot.js
-  src-tauri/                         Tauri 2 壳、8 个类型化命令、最小 capability 与 CSP
+  src-tauri/                         Tauri 2 壳、9 个类型化命令、最小 capability 与 CSP
   src-tauri/src/bin/webview-headless.rs
                                      隐藏窗口原生 WKWebView 测试宿主（不 show/focus；仅测试宿主多 seed 命令，并包装 shared cancel_job_impl 与 reveal_download 记录 IPC 时刻/目标路径，不真正打开访达）
   scripts/rust-env.sh                项目隔离工具链环境
@@ -42,7 +44,7 @@ desktop/
 
 ## 桥接与最小权限
 
-- 生产宿主命令（唯一给页面的接口，Tauri IPC，**仅 8 个**）：
+- 生产宿主命令（唯一给页面的接口，Tauri IPC，**仅 9 个**）：
   - `export_resources(rows, format) -> filename`（仅 JSON/CSV，最多 20000 条、字段内容共 16 MiB。宿主生成文件名，在系统下载目录新建，不接受路径，不覆盖已有文件。隐藏测试宿主改用临时目录并读回核对。）
   - `core_health() -> HealthSummary`
   - `resolve_link(url, cookies_from_browser?, cookies_file?) -> Metadata`（调用核心 `POST /v1/resolve`，返回含 `formats` 的 metadata；两个 Cookie 参数仅在用户显式选择后传入）
@@ -51,6 +53,7 @@ desktop/
   - `queue_page(offset, limit) -> JobPage`（宿主视图缓存分页，`1..=200`，100ms 轮询核心 `GET /v1/jobs/{id}` 合批）
   - `pick_cookie_file() -> Option<String>`（仅用户点击「选择 cookie 文件…」时调起 macOS 原生文件选择器，仅返回路径；取消返回 `null`）
   - `reveal_download(job_id) -> ()`（仅接受已缓存的成功任务 ID；以 payload 输出目录为唯一可信根，manifest `outputDir` 必须一致，文件只接受目录内无 `..` 的相对普通文件，拒绝绝对路径/符号链接/目录外目标；目录目标禁止 `.app` 且统一用 `/usr/bin/open -R` 显示而不激活应用包；不启用 shell/fs 插件、不接受任意 UI 路径；未就绪/不存在/不可信/非 macOS 返回中文错误）
+  - `open_douyin_video(url) -> ()`（仅接受 HTTPS 抖音域名白名单：`www.douyin.com` / `douyin.com` / `m.douyin.com` / `v.douyin.com` / `www.iesdouyin.com` / `iesdouyin.com`，要求默认端口、无凭据；经 `/usr/bin/open` 在默认浏览器打开；拒绝任意 URL 或非抖音站点；失败返回中文错误）
   - 仅测试宿主 `webview-headless.rs` 额外注册 `headless_seed_queue`（给 10k 队列性能测试写入合成任务），并用同名测试包装命令调用与生产完全相同的 `commands::cancel_job_impl`/`reveal_target_from_queue` 记录 IPC 时刻与目标路径（不真正打开访达）；生产 `litchi-desktop` 不注册 seed 命令且直接注册 `cancel_job` 与 `reveal_download`。
 - 核心 URL 网络入口默认禁用：桌面是受信本机合法流程，需由人工启动核心时显式加 `--allow-network`（见下方手动运行），否则 `resolve_link` / `submit_download` 会收到 `network_disabled`；采集与 AIHOT 边界不受影响。
 - 核心地址与令牌只来自宿主进程环境：`LITCHI_DESKTOP_CORE_URL`（默认 `http://127.0.0.1:8765`，仅允许 `http://127.0.0.1:<显式端口>`，拒绝路径/查询/凭据/非回环）与 `LITCHI_REST_TOKEN`（≥32 非空白字符）；令牌不进页面、不进日志、不进错误消息、不进队列，`Debug` 脱敏。
@@ -119,7 +122,7 @@ LITCHI_WEBVIEW_FULL_RUNS=10 node scripts/webview-headless-verify.mjs  # 取消/�
 
 ### 隐藏原生 WKWebView 真实验证（2026-12-28）
 
-方法：`src-tauri/src/bin/webview-headless.rs` 使用与生产相同的 Tauri 2 context/capability/CSP/8 个生产命令（仅测试宿主多 1 个 seed 命令，并用同名包装调用 shared `cancel_job_impl` 记录 IPC 时刻、用 `reveal_download` 测试包装记录目标路径而不打开访达），窗口 `visible:false`、`focus:false`，事件循环前设置 `ActivationPolicy::Accessory`，**从未调用 show/focus**；`scripts/webview-headless-verify.mjs` 启动真实 Python 核心 REST（随机令牌、端口 0）与 ffmpeg 合成 `clip.mp4`/`slow.mp4` 本机回环 fixture，通过 `WebviewWindow::eval_with_callback` 驱动真实打包的 Rust/WASM 页面，真实 WKWebView → 真实 Tauri IPC → Rust 宿主 → 真实 Python 核心。0.5.3 历史运行 `startup` 3 次 + `full` 10 次（`LITCHI_WEBVIEW_FULL_RUNS=10`）全部 `ok:true`；0.5.4 分支运行 `startup` 3 次 + `full` 3 次全部 `ok:true`（覆盖见下）。
+方法：`src-tauri/src/bin/webview-headless.rs` 使用与生产相同的 Tauri 2 context/capability/CSP/9 个生产命令（仅测试宿主多 1 个 seed 命令，并用同名包装调用 shared `cancel_job_impl` 记录 IPC 时刻、用 `reveal_download` 测试包装记录目标路径而不打开访达、用 `open_douyin_video` 测试包装校验抖音域名而不打开浏览器），窗口 `visible:false`、`focus:false`，事件循环前设置 `ActivationPolicy::Accessory`，**从未调用 show/focus**；`scripts/webview-headless-verify.mjs` 启动真实 Python 核心 REST（随机令牌、端口 0）与 ffmpeg 合成 `clip.mp4`/`slow.mp4` 本机回环 fixture，通过 `WebviewWindow::eval_with_callback` 驱动真实打包的 Rust/WASM 页面，真实 WKWebView → 真实 Tauri IPC → Rust 宿主 → 真实 Python 核心。0.5.3 历史运行 `startup` 3 次 + `full` 10 次（`LITCHI_WEBVIEW_FULL_RUNS=10`）全部 `ok:true`；0.5.4 分支运行 `startup` 3 次 + `full` 3 次全部 `ok:true`（覆盖见下）。
 
 真实路径覆盖（3/3 轮通过）：
 

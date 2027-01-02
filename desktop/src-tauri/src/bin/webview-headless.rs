@@ -73,6 +73,11 @@ fn reveal_download(
 }
 
 #[tauri::command]
+fn open_douyin_video(url: String) -> Result<(), BridgeError> {
+    litchi_desktop_model::validate_douyin_open_url(&url).map(|_| ())
+}
+
+#[tauri::command]
 async fn cancel_job(
     state: State<'_, AppState>,
     trace: State<'_, CancelTrace>,
@@ -1263,9 +1268,47 @@ async fn run_full(
         return Err("history did not restore original media".into());
     }
 
+    js(
+        webview,
+        r#"window.__openProbe = "pending";
+           window.__TAURI_INTERNALS__.invoke("open_douyin_video", { url: "https://www.douyin.com/video/7723604881277629297" })
+             .then(() => { window.__openProbe = "ok"; }, () => { window.__openProbe = "error"; });
+           true"#,
+    )
+    .await?;
+    let open_probe = wait_js(
+        webview,
+        r#"window.__openProbe"#,
+        Duration::from_secs(5),
+        |value| value.as_str().is_some_and(|state| state != "pending"),
+    )
+    .await?;
+    if open_probe != "ok" {
+        return Err(format!("open_douyin_video IPC failed: {open_probe}"));
+    }
+    js(
+        webview,
+        r#"window.__openProbe = "pending";
+           window.__TAURI_INTERNALS__.invoke("open_douyin_video", { url: "https://example.com/video/1" })
+             .then(() => { window.__openProbe = "accepted"; }, error => { window.__openProbe = error.code || "rejected"; });
+           true"#,
+    )
+    .await?;
+    let rejected_probe = wait_js(
+        webview,
+        r#"window.__openProbe"#,
+        Duration::from_secs(5),
+        |value| value.as_str().is_some_and(|state| state != "pending"),
+    )
+    .await?;
+    if rejected_probe != "invalid_douyin_url" {
+        return Err(format!("non-Douyin URL was not rejected: {rejected_probe}"));
+    }
+
     Ok(json!({
         "ok": true,
         "library_verified": true,
+        "open_douyin_verified": true,
         "batch": batch,
         "mode": "full",
         "elapsed_total_ms": started.elapsed().as_secs_f64() * 1000.0,
@@ -1488,6 +1531,7 @@ fn main() {
             export_resources,
             cancel_job,
             reveal_download,
+            open_douyin_video,
             litchi_desktop_shell::commands::queue_page,
             headless_seed_queue
         ])

@@ -13,6 +13,49 @@ let cards = [];
 let page = 0;
 let exporting = false;
 let damaged = false;
+let opening = false;
+const douyinHosts = new Set(["www.douyin.com", "douyin.com", "m.douyin.com", "v.douyin.com", "www.iesdouyin.com", "iesdouyin.com"]);
+
+function douyinPageUrl(source, metadata) {
+  for (const candidate of [metadata?.url, source]) {
+    if (typeof candidate !== "string") continue;
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === "https:" && !parsed.port && !parsed.username && !parsed.password &&
+          douyinHosts.has(parsed.hostname.toLowerCase())) return candidate;
+    } catch {}
+  }
+  return "";
+}
+
+async function openDouyin(url) {
+  if (opening || !url) return;
+  opening = true;
+  const status = get("copy-status");
+  status.textContent = "正在打开抖音原视频…";
+  try {
+    await window.__TAURI_INTERNALS__.invoke("open_douyin_video", { url });
+    status.textContent = "已在默认浏览器打开抖音原视频";
+  } catch (error) {
+    status.textContent = error?.message || "无法打开抖音原视频，请复制链接手动打开。";
+  } finally {
+    opening = false;
+  }
+}
+
+function openDouyinButton(index) {
+  const [source, metadata] = sources[index];
+  const url = douyinPageUrl(source, metadata);
+  if (!url) return null;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "secondary open-douyin";
+  button.textContent = "原视频";
+  button.title = "在默认浏览器打开抖音原视频页面";
+  button.setAttribute("aria-label", `打开第 ${index + 1} 个来源的抖音原视频页面`);
+  button.onclick = () => openDouyin(url);
+  return button;
+}
 
 window.loadCollection = () => {
   try {
@@ -87,12 +130,18 @@ function openSource(index, formatId) {
 }
 
 function renderNote() {
-  const metadata = sources[get("sources").selectedIndex]?.[1];
+  const entry = sources[get("sources").selectedIndex];
+  const metadata = entry?.[1];
   const note = get("detail-note");
   note.textContent = metadata
     ? [metadata.tags.join(" · "), metadata.note].filter(Boolean).join("\n")
     : "暂无采集来源。粘贴上方链接开始采集后，可在这里查看原始链接与下载。";
   note.hidden = !note.textContent;
+  const open = get("open-douyin");
+  const url = entry ? douyinPageUrl(entry[0], metadata) : "";
+  open.hidden = !url;
+  open.disabled = !url;
+  open.onclick = url ? () => openDouyin(url) : null;
 }
 get("sources").addEventListener("change", renderNote);
 
@@ -239,7 +288,8 @@ function renderBoard() {
       const footer = document.createElement("footer");
       const other = document.createElement("span");
       other.textContent = metadata.tags.filter(value => value !== tag).map(value => `#${value}`).join(" ");
-      footer.append(other, annotateButton(index));
+      const open = openDouyinButton(index);
+      footer.append(other, ...(open ? [open] : []), annotateButton(index));
       card.append(footer);
       column.append(card);
     }
@@ -286,7 +336,10 @@ function render() {
     copy.textContent = "复制";
     copy.setAttribute("aria-label", `复制${asset.title} ${format.textContent}原链`);
     copy.onclick = () => window.copyCollectedLinks([asset.url]);
-    row.insertCell().append(annotateButton(asset.index), copy);
+    const actions = row.insertCell();
+    const open = openDouyinButton(asset.index);
+    if (open) actions.append(open);
+    actions.append(annotateButton(asset.index), copy);
   }
   get("asset-count").textContent = assets.length;
   get("no-assets").hidden = matches.length > 0;

@@ -5,8 +5,8 @@ pub mod export;
 
 use litchi_desktop_host::{CoreClient, CoreConfig, QueueStore};
 use litchi_desktop_model::{
-    reveal_target, validate_cookie_source, validate_job_id, BridgeError, HealthSummary, JobPage,
-    Metadata, Task,
+    reveal_target, validate_cookie_source, validate_douyin_open_url, validate_job_id, BridgeError,
+    HealthSummary, JobPage, Metadata, Task,
 };
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -111,6 +111,36 @@ fn open_in_file_manager(_target: &Path) -> Result<(), BridgeError> {
     Err(BridgeError::new(
         "reveal_unavailable",
         "当前平台暂不支持在文件管理器中显示保存位置。",
+    ))
+}
+
+#[cfg(target_os = "macos")]
+fn open_external_url(url: &str) -> Result<(), BridgeError> {
+    use std::process::Command;
+
+    let output = Command::new("/usr/bin/open")
+        .arg(url)
+        .output()
+        .map_err(|_| {
+            BridgeError::new(
+                "open_failed",
+                "无法启动默认浏览器打开抖音原视频，请复制链接手动打开。",
+            )
+        })?;
+    if !output.status.success() {
+        return Err(BridgeError::new(
+            "open_failed",
+            "无法在默认浏览器打开抖音原视频，请复制链接手动打开。",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(not(target_os = "macos"))]
+fn open_external_url(_url: &str) -> Result<(), BridgeError> {
+    Err(BridgeError::new(
+        "open_unavailable",
+        "当前平台暂不支持直接打开抖音原视频，请复制链接手动打开。",
     ))
 }
 
@@ -232,6 +262,15 @@ pub mod commands {
         })
         .await
     }
+
+    #[tauri::command]
+    pub async fn open_douyin_video(url: String) -> Result<(), BridgeError> {
+        blocking(move || {
+            let url = validate_douyin_open_url(&url)?;
+            open_external_url(&url)
+        })
+        .await
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -316,7 +355,8 @@ pub fn run(context: tauri::Context<tauri::Wry>) {
             commands::queue_page,
             commands::pick_cookie_file,
             commands::export_resources,
-            commands::reveal_download
+            commands::reveal_download,
+            commands::open_douyin_video
         ])
         .build(context);
     let cleanup = Arc::clone(&supervisor);

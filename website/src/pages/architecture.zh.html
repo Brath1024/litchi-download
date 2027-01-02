@@ -79,9 +79,9 @@ description: litchi-download 架构总览：分层结构、入口矩阵、共享
 </tr>
 <tr>
   <td><strong>桌面端</strong></td>
-  <td>Tauri 2 壳 + Rust/WASM 采集面板；当前 main 8 个类型化 IPC 命令（公开 v{{release_version}} 为 7 个）</td>
+  <td>Tauri 2 壳 + Rust/WASM 采集面板；当前 main 9 个类型化 IPC 命令（公开 v{{release_version}} 为 7 个）</td>
   <td>显式打开</td>
-  <td>启动即显示采集面板；支持批量采集、标签/备注/看板、原链复制、可选本机历史与 JSON/CSV 导出；仅调用固定回环核心或宿主生成文件的导出，不启用 shell / fs / http / opener 插件；严格 CSP；<code>LITCHI_REST_TOKEN</code> 只在宿主进程内使用。隐藏 WKWebView 与本地开发版应用包已验证，长时稳定性未测。</td>
+  <td>启动即显示采集面板；支持批量采集、标签/备注/看板、原链复制、抖音原视频入口、可选本机历史与 JSON/CSV 导出；仅调用固定回环核心、宿主生成文件的导出或经白名单校验的抖音原视频打开，不启用 shell / fs / http / opener 插件；严格 CSP；<code>LITCHI_REST_TOKEN</code> 只在宿主进程内使用。隐藏 WKWebView 与本地开发版应用包已验证，长时稳定性未测。</td>
 </tr>
 <tr>
   <td><strong>AIHOT 推送</strong></td>
@@ -125,10 +125,10 @@ description: litchi-download 架构总览：分层结构、入口矩阵、共享
 
 <section>
 <h2>桌面端同栈</h2>
-<p>桌面端位于 <code>desktop/</code>：Tauri 2 壳 + 用 Rust 编译为 WASM 的页面（不用 TypeScript / React），当前 main 开发版生产宿主暴露 8 个类型化 IPC 命令（公开 v{{release_version}} 为前 7 个）：</p>
+<p>桌面端位于 <code>desktop/</code>：Tauri 2 壳 + 用 Rust 编译为 WASM 的页面（不用 TypeScript / React），当前 main 开发版生产宿主暴露 9 个类型化 IPC 命令（公开 v{{release_version}} 为前 7 个）：</p>
 <ul class="list">
-  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code> / <code>pick_cookie_file</code> / <code>reveal_download</code> / <code>export_resources</code>；</li>
-  <li>启动即显示采集面板，支持批量采集、标签/备注/采集看板、原链复制、可选本机历史和 JSON/CSV 导出；<code>export_resources</code> 只接受 JSON/CSV 与受限内容，由宿主生成文件名新建文件，不接受页面路径、不覆盖已有文件；</li>
+  <li><code>core_health</code> / <code>resolve_link</code> / <code>submit_download</code> / <code>cancel_job</code> / <code>queue_page</code> / <code>pick_cookie_file</code> / <code>reveal_download</code> / <code>export_resources</code> / <code>open_douyin_video</code>；</li>
+  <li>启动即显示采集面板，支持批量采集、标签/备注/采集看板、原链复制、抖音原视频入口、可选本机历史和 JSON/CSV 导出；<code>export_resources</code> 只接受 JSON/CSV 与受限内容，由宿主生成文件名新建文件，不接受页面路径、不覆盖已有文件；<code>open_douyin_video</code> 仅接受 HTTPS 抖音域名白名单（默认端口、无凭据）并经 <code>/usr/bin/open</code> 在默认浏览器打开；</li>
   <li>Cookie 来源默认匿名，仅在用户显式选择浏览器或点击原生文件选择器后随请求传入；<code>reveal_download</code> 仅接受缓存中的成功任务，只从核心任务路径在访达中显示，不接受任意路径；</li>
   <li>只调用固定回环核心（<code>LITCHI_DESKTOP_CORE_URL</code>，默认 <code>http://127.0.0.1:8765</code>，仅允许 <code>http://127.0.0.1:&lt;端口&gt;</code>）；</li>
   <li>人工启动核心时需显式加 <code>--allow-network</code> 才可解析 / 下载 URL；</li>
